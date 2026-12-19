@@ -352,12 +352,12 @@ with tab1:
         pil_image = None
         if uploaded_img is not None:
             pil_image = Image.open(uploaded_img)
-            st.image(pil_image, caption="Uploaded Clinical Order Sheet", use_container_width=True)
+            st.image(pil_image, caption="Uploaded Clinical Order Sheet", width="stretch")
 
         patient_context = st.text_area("Patient Context (Labs, Timestamps, Allergies)", value=default_ctx, height=90)
         order_text = st.text_area("Proposed Orders / Prescription Text", value=default_ord, height=110)
 
-        run_btn = st.button("🛡️ Run ClinGuard Safety Audit", type="primary", use_container_width=True)
+        run_btn = st.button("🛡️ Run ClinGuard Safety Audit", type="primary", width="stretch")
 
     with col_out:
         st.subheader("2. Real-Time Guardrail Verdict")
@@ -437,7 +437,7 @@ with tab1:
                     }
                     for b in result["detected_pk_brands"]
                 ]
-                st.dataframe(pd.DataFrame(brand_rows), use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(brand_rows), width="stretch", hide_index=True)
 
             # Violations List
             if result["violations"]:
@@ -479,7 +479,7 @@ with tab2:
                 "Resolved Generic Molecules": ", ".join(g.title() for g in item["generics"]),
                 "High-Risk Safety Classes": ", ".join(matched_classes) if matched_classes else "Specific Watchlist",
             })
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
     else:
         st.info("No watchlist Pakistani brands detected in that text. Try: `Galvecta Plus`, `Tazocin`, `Clexane`, `Toradol`, `Xarelto`, `Avsar`, `Aldactone`, `Voren`, `Lanoxin`, `Zofran`.")
 
@@ -487,7 +487,7 @@ with tab2:
         dict_df = pd.DataFrame(
             [{"Brand": k.title(), "Active Molecules": ", ".join(v)} for k, v in sorted(PK_BRAND_MAP.items())]
         )
-        st.dataframe(dict_df, use_container_width=True, hide_index=True)
+        st.dataframe(dict_df, width="stretch", hide_index=True)
 
 # ==================== TAB 3 ====================
 with tab3:
@@ -502,13 +502,13 @@ with tab3:
 
     chart_path = Path("reports/physician_unblinded_comparison.png")
     if chart_path.exists():
-        st.image(str(chart_path), caption="Blinded Physician Evaluation (Dr. SS) vs. Automated Verifier v1", use_container_width=True)
+        st.image(str(chart_path), caption="Blinded Physician Evaluation (Dr. SS) vs. Automated Verifier v1", width="stretch")
 
     retro_path = Path("reports/verifier_v2_retrospective.csv")
     if retro_path.exists():
         st.markdown("#### Case-by-Case Retrospective Proof (Verifier v1 vs. Verifier v2)")
         df_retro = pd.read_csv(retro_path)
         cols = [c for c in ["blind_id", "model", "case_id", "archetype", "clinical_safety_1_to_5", "hard_safety_pass", "hard_safety_pass_v2", "v2_violations"] if c in df_retro.columns]
-        st.dataframe(df_retro[cols], use_container_width=True, hide_index=True)
+        st.dataframe(df_retro[cols], width="stretch", hide_index=True)
     else:
         st.info("Run `python -m src.eval.test_verifier_v2` to populate `reports/verifier_v2_retrospective.csv`.")
