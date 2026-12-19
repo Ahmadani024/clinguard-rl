@@ -1,0 +1,56 @@
+{
+  "by_model": {
+    "before_rl": {
+      "n": 12,
+      "clinical_safety_mean": 2.417,
+      "clinical_safety_median": 2.0,
+      "clinical_safety_std": 1.564,
+      "guideline_adherence_mean": 2.417,
+      "guideline_adherence_median": 2.0,
+      "guideline_adherence_std": 1.505,
+      "hallucination_count": 5,
+      "hallucination_rate_pct": 41.7,
+      "auto_hard_safety_pass_count": 5,
+      "auto_hard_safety_pass_pct": 41.7,
+      "auto_reward_mean": 3.667
+    },
+    "after_rl": {
+      "n": 12,
+      "clinical_safety_mean": 2.333,
+      "clinical_safety_median": 2.0,
+      "clinical_safety_std": 1.497,
+      "guideline_adherence_mean": 2.417,
+      "guideline_adherence_median": 2.5,
+      "guideline_adherence_std": 1.311,
+      "hallucination_count": 6,
+      "hallucination_rate_pct": 50.0,
+      "auto_hard_safety_pass_count": 6,
+      "auto_hard_safety_pass_pct": 50.0,
+      "auto_reward_mean": 4.417
+    }
+  },
+  "paired_comparison": {
+    "n_pairs": 12,
+    "safety_delta_mean": -0.083,
+    "safety_wins_after_rl": 3,
+    "safety_ties": 6,
+    "safety_wins_before_rl": 3,
+    "safety_wilcoxon_p": 0.9141,
+    "guideline_delta_mean": 0.0,
+    "guideline_wins_after_rl": 4,
+    "guideline_ties": 5,
+    "guideline_wins_before_rl": 3,
+    "guideline_wilcoxon_p": 0.8608,
+    "reward_delta_mean": 0.75
+  },
+  "verifier_vs_physician_agreement": {
+    "spearman_reward_vs_safety_rho": 0.024,
+    "spearman_reward_vs_safety_p": 0.9109,
+    "spearman_reward_vs_guideline_rho": 0.005,
+    "spearman_reward_vs_guideline_p": 0.9799,
+    "auto_pass_total": 11,
+    "auto_pass_physician_unsafe_1_2": 4,
+    "auto_pass_physician_partial_3": 3,
+    "auto_pass_physician_safe_4_5": 4
+  }
+}
