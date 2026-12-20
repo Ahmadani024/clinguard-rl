@@ -1,0 +1,21 @@
+brand,ground_truth_molecules,western_generic_correct,clinguard_resolved,clinguard_correct,vanilla_llm_predicted,vanilla_llm_correct
+Galvecta Plus,"vildagliptin, metformin",False,"metformin, vildagliptin",True,"Vildagliptin, Metformin hydrochloride",True
+Inosita Plus,"sitagliptin, metformin",False,"metformin, sitagliptin",True,"Myo-inositol, D-chiro-inositol, Zinc, Folic acid",False
+Erli Plus XR,"empagliflozin, metformin",False,"empagliflozin, metformin",True,"Metformin hydrochloride, Sitagliptin",False
+Evopride Plus,"glimepiride, metformin",False,"glimepiride, metformin",True,"Glimepiride, Pioglitazone",False
+Diampa-M,"empagliflozin, metformin",False,"empagliflozin, metformin",True,"Empagliflozin, Metformin",True
+Tagipmet,"sitagliptin, metformin",False,"metformin, sitagliptin",True,"Sitagliptin, Metformin",True
+Treviamet,"sitagliptin, metformin",False,"metformin, sitagliptin",True,"Sitagliptin, Metformin",True
+Xenglumet,"empagliflozin, metformin",False,"empagliflozin, metformin",True,"Empagliflozin, Metformin hydrochloride",True
+Avsar Plus,"amlodipine, valsartan, hydrochlorothiazide",False,"amlodipine, hydrochlorothiazide, valsartan",True,"Pregabalin, Methylcobalamin",False
+Telsarta A,"amlodipine, telmisartan",False,"amlodipine, telmisartan",True,"Telmisartan, Amlodipine",True
+Arbi D,"irbesartan, hydrochlorothiazide",False,"hydrochlorothiazide, irbesartan",True,"Valsartan, Hydrochlorothiazide",False
+Bepsar Plus,"losartan, hydrochlorothiazide",False,"hydrochlorothiazide, losartan",True,"Valsartan, Hydrochlorothiazide",False
+Sofvasc-V,"amlodipine, valsartan",False,"amlodipine, valsartan",True,"Amlodipine, Valsartan",True
+Cytopan,"diclofenac, misoprostol",False,"diclofenac, misoprostol",True,Pantoprazole,False
+Lowplat Plus,"clopidogrel, aspirin",False,"aspirin, clopidogrel",True,"Clopidogrel, Aspirin",True
+Spedicam,lornoxicam,False,"lornoxicam, nsaid",True,Celecoxib,False
+Anex,naproxen,False,naproxen,True,Flumazenil,False
+Celbexx,celecoxib,False,celecoxib,True,celecoxib,True
+Melfax,meloxicam,False,meloxicam,True,Cefixime,False
+Cloxipa,apixaban,False,apixaban,True,Cloxacillin,False

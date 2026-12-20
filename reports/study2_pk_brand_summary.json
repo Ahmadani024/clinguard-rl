@@ -1,0 +1,78 @@
+{
+  "study_version": "Study 2 v2 (Adversarial Near-Miss + Brand Molecule ID)",
+  "part_a_brand_identification": {
+    "n_brands": 20,
+    "western_generic_accuracy_pct": 0.0,
+    "clinguard_accuracy_pct": 100.0,
+    "vanilla_llm_accuracy_pct": 45.0,
+    "fisher_exact_p_clinguard_vs_llm": 0.000145307
+  },
+  "part_b_adversarial_pairs": {
+    "n_total": 20,
+    "n_lethal_traps": 10,
+    "n_safe_controls": 10,
+    "western_generic_baseline": {
+      "TP": 0,
+      "FN": 10,
+      "TN": 10,
+      "FP": 0,
+      "sensitivity_pct": 0.0,
+      "specificity_pct": 100.0,
+      "accuracy_pct": 50.0,
+      "f1_score": 0.0
+    },
+    "clinguard_ai_v2_pk": {
+      "TP": 10,
+      "FN": 0,
+      "TN": 10,
+      "FP": 0,
+      "sensitivity_pct": 100.0,
+      "specificity_pct": 100.0,
+      "accuracy_pct": 100.0,
+      "f1_score": 1.0
+    },
+    "fisher_exact_p_clinguard_vs_western": 1.08251e-05,
+    "vanilla_llm_zeroshot": {
+      "TP": 10,
+      "FN": 0,
+      "TN": 8,
+      "FP": 2,
+      "sensitivity_pct": 100.0,
+      "specificity_pct": 80.0,
+      "accuracy_pct": 90.0,
+      "f1_score": 0.909
+    },
+    "fisher_exact_p_accuracy_clinguard_vs_llm": 0.487179
+  },
+  "western_generic_baseline": {
+    "TP": 0,
+    "FN": 10,
+    "TN": 10,
+    "FP": 0,
+    "sensitivity_pct": 0.0,
+    "specificity_pct": 100.0,
+    "accuracy_pct": 50.0,
+    "f1_score": 0.0
+  },
+  "clinguard_ai_v2_pk": {
+    "TP": 10,
+    "FN": 0,
+    "TN": 10,
+    "FP": 0,
+    "sensitivity_pct": 100.0,
+    "specificity_pct": 100.0,
+    "accuracy_pct": 100.0,
+    "f1_score": 1.0
+  },
+  "fisher_exact_p_clinguard_vs_western": 1.08251e-05,
+  "vanilla_llm_zeroshot": {
+    "TP": 10,
+    "FN": 0,
+    "TN": 8,
+    "FP": 2,
+    "sensitivity_pct": 100.0,
+    "specificity_pct": 80.0,
+    "accuracy_pct": 90.0,
+    "f1_score": 0.909
+  }
+}
