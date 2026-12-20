@@ -3,6 +3,11 @@
 All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- Write Study 1 retrospective reruns to unique directories under `reports/runs/`, add `--out-dir`, and refuse to overwrite published or existing results.
+
 ## [0.2.2] - 2026-12-20
 
 ### Security & Privacy

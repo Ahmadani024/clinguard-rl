@@ -72,6 +72,15 @@ Patient EHR + Clinical Request
 
 ## Repository Layout
 
+### Study 1 validation
+
+Study 1 reruns write to a unique directory under `reports/runs/` so archived
+results are preserved. To choose a directory explicitly:
+
+```bash
+python -m src.eval.test_verifier_v2 --out-dir reports/runs/my-study1-run
+```
+
 ```text
 clinguard-rl/
 ├── .github/workflows/ci.yml              # Automated GitHub Actions CI (Python 3.11 & 3.12)
