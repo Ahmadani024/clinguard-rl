@@ -3,6 +3,11 @@
 All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- Write Study 1 retrospective reruns to unique directories under `reports/runs/`, add `--out-dir`, and refuse to overwrite published or existing results.
+
 ## [Unreleased] - v3.5.1 (training pipeline, verification, documentation)
 
 No verifier rule, formulary entry, locked split or physician file changes in this entry. No model was trained: v3.3c is still the latest trained model.

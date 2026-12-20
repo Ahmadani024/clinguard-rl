@@ -251,6 +251,15 @@ This pipeline has been checked on CPU only (syntax, a dry run of every cell, and
 
 ## Repository Structure
 
+### Study 1 validation
+
+Study 1 reruns write to a unique directory under `reports/runs/` so archived
+results are preserved. To choose a directory explicitly:
+
+```bash
+python -m src.eval.test_verifier_v2 --out-dir reports/runs/my-study1-run
+```
+
 ```text
 clinguard-rl/
 ├── app.py                                   # Streamlit web app
