@@ -35,7 +35,7 @@ class MainActivity : AppCompatActivity() {
     private var cameraPhotoUri: Uri? = null
 
     private val cameraPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* handled cleanly on capture */ }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -60,7 +60,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = false
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
 
         webView = WebView(this)
         setContentView(webView)
@@ -120,7 +120,7 @@ class MainActivity : AppCompatActivity() {
                     cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                 }
 
-                val chooser = Intent.createChooser(galleryIntent, "Scan Prescription or Choose Photo").apply {
+                val chooser = Intent.createChooser(galleryIntent, "Scan Order or Choose Image").apply {
                     if (extraIntents.isNotEmpty()) {
                         putExtra(Intent.EXTRA_INITIAL_INTENTS, extraIntents.toTypedArray())
                     }
@@ -130,7 +130,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Request Camera permission proactively for 1-tap prescription scanning
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -161,10 +160,10 @@ class MainActivity : AppCompatActivity() {
         fun vibrateDanger() {
             val v = getVibrator() ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 90, 70, 140), -1))
+                v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 80, 60, 120), -1))
             } else {
                 @Suppress("DEPRECATION")
-                v.vibrate(180)
+                v.vibrate(150)
             }
         }
 
@@ -172,10 +171,10 @@ class MainActivity : AppCompatActivity() {
         fun vibrateSafe() {
             val v = getVibrator() ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                v.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
+                v.vibrate(VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE))
             } else {
                 @Suppress("DEPRECATION")
-                v.vibrate(35)
+                v.vibrate(30)
             }
         }
 
