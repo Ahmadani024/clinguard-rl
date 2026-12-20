@@ -28,6 +28,9 @@ jobs:
       - name: Syntax check
         run: python -m py_compile app.py src/rewards/pk_brands.py src/rewards/clinical_safety_v2.py src/eval/run_study2_pk_benchmark.py
 
+      - name: Check Android and Python formulary consistency
+        run: python -m unittest discover -s tests -v
+
       - name: Run deterministic Study 2 verification
         run: |
           python -m src.eval.run_study2_pk_benchmark --out-dir /tmp/ci_study2
