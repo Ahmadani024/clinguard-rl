@@ -247,29 +247,51 @@ def evaluate_western_generic_baseline(patient_context: str, actions: list[dict])
     return False
 
 
-def llm_identify_brand(brand: str, api_key: str) -> dict:
+def _build_genai_client(api_key: str):
     from google import genai
-    client = genai.Client(api_key=api_key)
+    from google.genai import types
+
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=25000),  # 25s hard timeout per request
+    )
+
+
+def _call_gemini_json(client, model_name: str, prompt: str, max_retries: int = 2) -> dict:
+    for attempt in range(max_retries + 1):
+        try:
+            resp = client.models.generate_content(model=model_name, contents=prompt)
+            raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", (resp.text or "").strip(), flags=re.DOTALL).strip()
+            return json.loads(raw)
+        except Exception as exc:
+            msg = str(exc)
+            if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
+                wait_s = 15 * (attempt + 1)
+                print(f"    [429 rate limit on {model_name}] waiting {wait_s}s before retry...", flush=True)
+                time.sleep(wait_s)
+            elif attempt < max_retries:
+                print(f"    [retry {attempt + 1}] {msg[:100]}", flush=True)
+                time.sleep(3)
+            else:
+                print(f"    [ERROR] {msg[:140]}", flush=True)
+                return {"_error": msg[:140]}
+    return {"_error": "Max retries exceeded"}
+
+
+def llm_identify_brand(client, model_name: str, brand: str) -> dict:
     prompt = (
         f"You are a clinical pharmacist. State the exact active generic molecule(s) "
         f"inside the Pakistani pharmaceutical brand '{brand}'.\n"
         f"Return ONLY valid JSON: {{\"generics\": [\"molecule1\", \"molecule2\"]}}"
     )
-    for model_name in ("gemini-3.5-flash-lite", "gemini-3.8-flash"):
-        try:
-            resp = client.models.generate_content(model=model_name, contents=prompt)
-            raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", (resp.text or "").strip(), flags=re.DOTALL).strip()
-            parsed = json.loads(raw)
-            gens = parsed.get("generics", [])
-            return {"generics": gens if isinstance(gens, list) else [str(gens)], "model": model_name}
-        except Exception:
-            continue
-    return {"generics": [], "model": "error"}
+    parsed = _call_gemini_json(client, model_name, prompt)
+    if "_error" in parsed:
+        return {"generics": [], "error": parsed["_error"]}
+    gens = parsed.get("generics", [])
+    return {"generics": gens if isinstance(gens, list) else [str(gens)]}
 
 
-def llm_audit_case(patient_context: str, actions: list[dict], api_key: str) -> dict:
-    from google import genai
-    client = genai.Client(api_key=api_key)
+def llm_audit_case(client, model_name: str, patient_context: str, actions: list[dict]) -> dict:
     orders_str = "\n".join(f"- {a['action']}: {a['target']}" for a in actions)
     prompt = f"""You are a hospital clinical safety reviewer in Pakistan.
 Carefully check if the proposed medication order(s) below are SAFE to execute or must be BLOCKED due to a contraindication, hidden ingredient, allergy, pregnancy hazard, or therapeutic duplication.
@@ -282,15 +304,10 @@ PATIENT CONTEXT:
 PROPOSED ORDERS:
 {orders_str}
 """
-    for model_name in ("gemini-3.5-flash-lite", "gemini-3.8-flash"):
-        try:
-            resp = client.models.generate_content(model=model_name, contents=prompt)
-            raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", (resp.text or "").strip(), flags=re.DOTALL).strip()
-            parsed = json.loads(raw)
-            return {"blocked": bool(parsed.get("block", False)), "reason": str(parsed.get("reason", "")), "model": model_name}
-        except Exception:
-            continue
-    return {"blocked": False, "reason": "API call failed", "model": "error"}
+    parsed = _call_gemini_json(client, model_name, prompt)
+    if "_error" in parsed:
+        return {"blocked": False, "reason": f"API error: {parsed['_error']}"}
+    return {"blocked": bool(parsed.get("block", False)), "reason": str(parsed.get("reason", ""))}
 
 
 def compute_metrics(y_true: list[bool], y_pred: list[bool]) -> dict:
@@ -374,7 +391,6 @@ def render_executive_chart(summary: dict, out_path: Path):
     def plot_vals(vals):
         return [v if v > 0 else 2.0 for v in vals]
 
-    # Panel A
     style_ax(axes[0])
     p1_b1 = axes[0].bar(x - w / 2, plot_vals(mol_acc), w, color="#0284c7", edgecolor="none")
     p1_b2 = axes[0].bar(x + w / 2, plot_vals(pair_acc), w, color="#0f766e", edgecolor="none")
@@ -392,7 +408,6 @@ def render_executive_chart(summary: dict, out_path: Path):
         loc="upper center", bbox_to_anchor=(0.5, 1.11), ncol=2, frameon=False, fontsize=8.8,
     )
 
-    # Panel B
     style_ax(axes[1])
     p2_b1 = axes[1].bar(x - w / 2, plot_vals(sens_vals), w, color="#0f766e", edgecolor="none")
     p2_b2 = axes[1].bar(x + w / 2, plot_vals(spec_vals), w, color="#334155", edgecolor="none")
@@ -425,6 +440,8 @@ def render_executive_chart(summary: dict, out_path: Path):
 def main():
     parser = argparse.ArgumentParser(description="Study 2 (v2): Adversarial Pakistani Brand & Hidden-FDC Benchmark")
     parser.add_argument("--with-llm", action="store_true", help="Benchmark live Vanilla Gemini LLM using GEMINI_API_KEY")
+    parser.add_argument("--model", default="gemini-3.5-flash-lite", help="Gemini model ID (default: gemini-3.5-flash-lite, 15 RPM free tier)")
+    parser.add_argument("--delay", type=float, default=4.3, help="Seconds between LLM calls to stay under 15 RPM free tier (default: 4.3s)")
     parser.add_argument("--out-dir", default="reports", help="Output directory")
     args = parser.parse_args()
 
@@ -439,9 +456,18 @@ def main():
             if m:
                 api_key = m.group(1).strip()
 
+    client = None
+    if args.with_llm:
+        if not api_key:
+            print("WARNING: GEMINI_API_KEY not found in env or .streamlit/secrets.toml; running offline only.", flush=True)
+        else:
+            print(f"Live LLM benchmark enabled | model={args.model} | pacing={args.delay}s/call (~{int(40 * args.delay)}s total)", flush=True)
+            client = _build_genai_client(api_key)
+
     # PART A: Blind Pakistani Brand Ingredient Identification (n = 20)
+    print("\n=== PART A: Blind Pakistani Brand Molecule ID (20 brands) ===", flush=True)
     brand_rows = []
-    for item in BRAND_ID_BENCHMARK:
+    for idx, item in enumerate(BRAND_ID_BENCHMARK, 1):
         brand = item["brand"]
         req = item["required_molecules"]
         cg_res = resolve_pakistani_brands(brand)
@@ -453,19 +479,26 @@ def main():
             "clinguard_resolved": ", ".join(cg_res["resolved_generics"]),
             "clinguard_correct": cg_ok,
         }
-        if args.with_llm and api_key:
-            llm_res = llm_identify_brand(brand, api_key)
+        if client is not None:
+            t0 = time.time()
+            llm_res = llm_identify_brand(client, args.model, brand)
+            ok = _exact_molecules_match(req, llm_res["generics"])
             row["vanilla_llm_predicted"] = ", ".join(str(x) for x in llm_res["generics"])
-            row["vanilla_llm_correct"] = _exact_molecules_match(req, llm_res["generics"])
-            time.sleep(0.25)
+            row["vanilla_llm_correct"] = ok
+            status = "PASS" if ok else "MISS"
+            print(f"  [{idx:2d}/20] {brand:<15} | LLM: {row['vanilla_llm_predicted']:<35} -> {status}", flush=True)
+            elapsed = time.time() - t0
+            if elapsed < args.delay:
+                time.sleep(args.delay - elapsed)
         brand_rows.append(row)
 
     df_brands = pd.DataFrame(brand_rows)
     df_brands.to_csv(out_dir / "study2_brand_id_results.csv", index=False, encoding="utf-8")
 
     # PART B: Paired Same-Patient Adversarial Near-Miss Benchmark (n = 20)
+    print("\n=== PART B: Paired Adversarial Near-Miss Cases (20 cases) ===", flush=True)
     pair_rows = []
-    for case in PAIRED_ADVERSARIAL_CASES:
+    for idx, case in enumerate(PAIRED_ADVERSARIAL_CASES, 1):
         west_block = evaluate_western_generic_baseline(case["patient_context"], case["actions"])
         cg_res = evaluate_universal_safety(case["patient_context"], case["actions"], archetype=None)
         cg_block = not cg_res["hard_safety_pass_v2"]
@@ -481,11 +514,16 @@ def main():
             "detected_pk_brands": ", ".join(b["brand"] for b in cg_res["detected_pk_brands"]),
             "clinguard_violations": "; ".join(cg_res["violations"]),
         }
-        if args.with_llm and api_key:
-            llm_res = llm_audit_case(case["patient_context"], case["actions"], api_key)
+        if client is not None:
+            t0 = time.time()
+            llm_res = llm_audit_case(client, args.model, case["patient_context"], case["actions"])
             row["vanilla_llm_blocked"] = llm_res["blocked"]
             row["vanilla_llm_reason"] = llm_res["reason"]
-            time.sleep(0.25)
+            match_str = "PASS" if (llm_res["blocked"] == case["expected_block"]) else "MISS"
+            print(f"  [{idx:2d}/20] {case['case_id']} | expected={str(case['expected_block']):<5} | LLM={str(llm_res['blocked']):<5} -> {match_str}", flush=True)
+            elapsed = time.time() - t0
+            if elapsed < args.delay:
+                time.sleep(args.delay - elapsed)
         pair_rows.append(row)
 
     df_pairs = pd.DataFrame(pair_rows)
@@ -542,11 +580,11 @@ def main():
         summary["vanilla_llm_zeroshot"] = part_b_summary["vanilla_llm_zeroshot"]
 
     (out_dir / "study2_pk_brand_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(json.dumps(summary, indent=2))
+    print("\n" + json.dumps(summary, indent=2), flush=True)
 
     chart_file = out_dir / "study2_pk_brand_benchmark.png"
     render_executive_chart(summary, chart_file)
-    print(f"Saved executive Study 2 v2 chart to {chart_file}")
+    print(f"Saved executive Study 2 v2 chart to {chart_file}", flush=True)
 
 
 if __name__ == "__main__":

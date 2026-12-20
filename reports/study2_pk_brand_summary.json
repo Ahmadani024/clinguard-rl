@@ -4,8 +4,8 @@
     "n_brands": 20,
     "western_generic_accuracy_pct": 0.0,
     "clinguard_accuracy_pct": 100.0,
-    "vanilla_llm_accuracy_pct": 45.0,
-    "fisher_exact_p_clinguard_vs_llm": 0.000145307
+    "vanilla_llm_accuracy_pct": 40.0,
+    "fisher_exact_p_clinguard_vs_llm": 4.50952e-05
   },
   "part_b_adversarial_pairs": {
     "n_total": 20,

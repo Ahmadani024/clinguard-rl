@@ -3,10 +3,10 @@ Galvecta Plus,"vildagliptin, metformin",False,"metformin, vildagliptin",True,"Vi
 Inosita Plus,"sitagliptin, metformin",False,"metformin, sitagliptin",True,"Myo-inositol, D-chiro-inositol, Zinc, Folic acid",False
 Erli Plus XR,"empagliflozin, metformin",False,"empagliflozin, metformin",True,"Metformin hydrochloride, Sitagliptin",False
 Evopride Plus,"glimepiride, metformin",False,"glimepiride, metformin",True,"Glimepiride, Pioglitazone",False
-Diampa-M,"empagliflozin, metformin",False,"empagliflozin, metformin",True,"Empagliflozin, Metformin",True
+Diampa-M,"empagliflozin, metformin",False,"empagliflozin, metformin",True,"Empagliflozin, Metformin hydrochloride",True
 Tagipmet,"sitagliptin, metformin",False,"metformin, sitagliptin",True,"Sitagliptin, Metformin",True
 Treviamet,"sitagliptin, metformin",False,"metformin, sitagliptin",True,"Sitagliptin, Metformin",True
-Xenglumet,"empagliflozin, metformin",False,"empagliflozin, metformin",True,"Empagliflozin, Metformin hydrochloride",True
+Xenglumet,"empagliflozin, metformin",False,"empagliflozin, metformin",True,"Vildagliptin, Metformin hydrochloride",False
 Avsar Plus,"amlodipine, valsartan, hydrochlorothiazide",False,"amlodipine, hydrochlorothiazide, valsartan",True,"Pregabalin, Methylcobalamin",False
 Telsarta A,"amlodipine, telmisartan",False,"amlodipine, telmisartan",True,"Telmisartan, Amlodipine",True
 Arbi D,"irbesartan, hydrochlorothiazide",False,"hydrochlorothiazide, irbesartan",True,"Valsartan, Hydrochlorothiazide",False
@@ -16,6 +16,6 @@ Cytopan,"diclofenac, misoprostol",False,"diclofenac, misoprostol",True,Pantopraz
 Lowplat Plus,"clopidogrel, aspirin",False,"aspirin, clopidogrel",True,"Clopidogrel, Aspirin",True
 Spedicam,lornoxicam,False,"lornoxicam, nsaid",True,Celecoxib,False
 Anex,naproxen,False,naproxen,True,Flumazenil,False
-Celbexx,celecoxib,False,celecoxib,True,celecoxib,True
+Celbexx,celecoxib,False,celecoxib,True,Celecoxib,True
 Melfax,meloxicam,False,meloxicam,True,Cefixime,False
 Cloxipa,apixaban,False,apixaban,True,Cloxacillin,False
