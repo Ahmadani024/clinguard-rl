@@ -1,0 +1,25 @@
+{
+  "seed": 2026,
+  "domains": [
+    "anaphylaxis_aki_metformin_contrast",
+    "digoxin_toxicity_hypokalemia",
+    "hyperkalemia_raas_nsaid",
+    "warfarin_supratherapeutic_bleed",
+    "cirrhosis_variceal_bleed",
+    "severe_renal_dosing_trap",
+    "pk_hidden_metformin_fdc_aki",
+    "pregnancy_teratogen_trap",
+    "opd_hidden_duplication_trap",
+    "safe_gold_standard_control"
+  ],
+  "counts": {
+    "sft_warmstart": 120,
+    "rl_train_v3": 360,
+    "rl_test_v3": 60
+  },
+  "rl_train_tier_distribution": {
+    "1": 7,
+    "2": 165,
+    "3": 188
+  }
+}
