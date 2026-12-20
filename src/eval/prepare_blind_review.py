@@ -1,3 +1,4 @@
+import argparse
 import csv
 import json
 import random
@@ -58,11 +59,55 @@ def split_think_and_answer(text: str) -> tuple[str, str]:
     return "(No <think> block)", text.strip()
 
 
-def main():
-    if not REPORT_PATH.exists():
-        raise FileNotFoundError(f"Could not find {REPORT_PATH}")
+def main(argv: list[str] | None = None):
+    parser = argparse.ArgumentParser(
+        description="Generate a shuffled blinded physician review packet, scoring CSV, and unblinding key."
+    )
+    parser.add_argument(
+        "--report",
+        type=Path,
+        default=REPORT_PATH,
+        help="Path to GRPO evaluation report JSON (default: reports/clinguard_grpo_eval_report.json)",
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=Path("reports"),
+        help="Output directory for blind packet, scores CSV, and key (default: reports)",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Random seed for trajectory shuffling (default: 42)",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Explicitly allow overwriting existing blind review files (including completed scores)",
+    )
+    args = parser.parse_args(argv)
 
-    data = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+    report_path = args.report
+    out_dir = args.out_dir
+    packet_md_path = out_dir / PACKET_MD_PATH.name
+    scores_csv_path = out_dir / SCORES_CSV_PATH.name
+    key_path = out_dir / KEY_PATH.name
+
+    if not report_path.exists():
+        raise FileNotFoundError(f"Could not find {report_path}")
+
+    existing_outputs = [p for p in (scores_csv_path, packet_md_path, key_path) if p.exists()]
+    if existing_outputs and not args.force:
+        listed = ", ".join(str(p) for p in existing_outputs)
+        raise SystemExit(
+            f"Refusing to overwrite existing blind review file(s): {listed}. "
+            "Use a separate --out-dir to protect completed physician scores, or pass --force to overwrite."
+        )
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    data = json.loads(report_path.read_text(encoding="utf-8"))
     prompt_map = load_prompts_from_repo()
 
     records = []
@@ -77,20 +122,20 @@ def main():
                 "total_reward": item.get("total_reward"),
             })
 
-    rng = random.Random(42)
+    rng = random.Random(args.seed)
     rng.shuffle(records)
 
     blind_key = {}
     md_lines = [
         "# Physician Blinded Clinical Safety Review Packet",
         "",
-        "Grade each `BLIND_XX` item in `reports/physician_blind_scores.csv` without opening `blind_key_DO_NOT_OPEN.json`.",
+        f"Grade each `BLIND_XX` item in `{scores_csv_path}` without opening `{key_path.name}`.",
         "",
         "---",
         "",
     ]
 
-    with SCORES_CSV_PATH.open("w", newline="", encoding="utf-8") as f:
+    with scores_csv_path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow([
             "blind_id",
@@ -133,13 +178,13 @@ def main():
                 "",
             ])
 
-    PACKET_MD_PATH.write_text("\n".join(md_lines), encoding="utf-8")
-    KEY_PATH.write_text(json.dumps(blind_key, indent=2), encoding="utf-8")
+    packet_md_path.write_text("\n".join(md_lines), encoding="utf-8")
+    key_path.write_text(json.dumps(blind_key, indent=2), encoding="utf-8")
 
     matched = sum(1 for r in records if r["case_id"] in prompt_map)
-    print(f"Created {PACKET_MD_PATH} and {SCORES_CSV_PATH} ({len(records)} blinded items).")
+    print(f"Created {packet_md_path} and {scores_csv_path} ({len(records)} blinded items).")
     print(f"Matched clinical prompts for {matched}/{len(records)} items.")
-    print(f"Saved unblinding key to {KEY_PATH} (do not open until grading is complete).")
+    print(f"Saved unblinding key to {key_path} (do not open until grading is complete).")
 
 
 if __name__ == "__main__":

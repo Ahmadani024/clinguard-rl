@@ -7,17 +7,38 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.2.0)"
+        description: "Release tag (e.g. v0.2.2)"
         required: true
-        default: "v0.2.0"
+        default: "v0.2.2"
 
+# Least-privilege default: grant write permissions ONLY to the specific publishing jobs
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
+  offline-checks:
+    name: Mandatory Offline Safety & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install and verify
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pytest -q
+          python -m src.eval.run_study2_pk_benchmark --out-dir /tmp/release_study2
+
   build-python:
     name: Build Python Wheel & Sdist
+    needs: [offline-checks]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -33,6 +54,13 @@ jobs:
           python -m pip install --upgrade pip build
           python -m build
 
+      - name: Smoke-test built wheel outside checkout
+        run: |
+          python -m venv /tmp/rel_wheel
+          /tmp/rel_wheel/bin/pip install dist/*.whl
+          cd /tmp
+          /tmp/rel_wheel/bin/python -c "from src.rewards.clinical_safety_v2 import evaluate_universal_safety; assert evaluate_universal_safety('eGFR 20', [])['audit_status'] == 'incomplete'"
+
       - name: Upload Python distributions
         uses: actions/upload-artifact@v7
         with:
@@ -41,6 +69,7 @@ jobs:
 
   build-android:
     name: Build Android APK
+    needs: [offline-checks]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -57,16 +86,27 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Assemble Android APK
-        run: gradle -p android assembleDebug --no-daemon
-
-      - name: Name APK with version tag
+      - name: Assemble Android APK (signed release if keystore secrets configured, else labeled debug)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
             TAG="${{ github.event.inputs.tag }}"
           fi
-          cp android/app/build/outputs/apk/debug/app-debug.apk "ClinGuard-${TAG}.apk"
+          if [ -n "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > /tmp/release.jks
+            export ANDROID_KEYSTORE_PATH="/tmp/release.jks"
+            gradle -p android assembleRelease --no-daemon
+            cp android/app/build/outputs/apk/release/app-release.apk "ClinGuard-${TAG}.apk"
+            rm -f /tmp/release.jks
+          else
+            gradle -p android assembleDebug --no-daemon
+            cp android/app/build/outputs/apk/debug/app-debug.apk "ClinGuard-${TAG}-debug.apk"
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
@@ -76,6 +116,10 @@ jobs:
 
   publish-container:
     name: Publish Docker Image to GitHub Packages (GHCR)
+    needs: [offline-checks]
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -112,6 +156,8 @@ jobs:
   create-release:
     name: Publish GitHub Release
     needs: [build-python, build-android, publish-container]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

@@ -19,6 +19,9 @@
       --danger: #b91c1c;
       --danger-bg: #fef2f2;
       --danger-border: #fecaca;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
       --safe: #047857;
       --safe-bg: #ecfdf5;
       --safe-border: #a7f3d0;
@@ -42,6 +45,9 @@
       --danger: #f87171;
       --danger-bg: rgba(220, 38, 38, 0.14);
       --danger-border: rgba(248, 113, 113, 0.38);
+      --warn: #fbbf24;
+      --warn-bg: rgba(217, 119, 6, 0.14);
+      --warn-border: rgba(251, 191, 36, 0.38);
       --safe: #34d399;
       --safe-bg: rgba(16, 185, 129, 0.14);
       --safe-border: rgba(52, 211, 153, 0.38);
@@ -50,6 +56,10 @@
       --lab-border: rgba(56, 189, 248, 0.35);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
@@ -59,395 +69,150 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Minimal Top Bar */
     .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      background: rgba(248, 250, 252, 0.88);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(248, 250, 252, 0.9);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
     }
-    body.dark .topbar {
-      background: rgba(11, 15, 23, 0.88);
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    body.dark .topbar { background: rgba(11, 15, 23, 0.9); }
+    .brand { display: flex; align-items: center; gap: 10px; }
     .brand-mark {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: #0f172a;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      width: 34px; height: 34px; border-radius: 10px; background: #0f172a; color: #fff;
+      display: flex; align-items: center; justify-content: center;
     }
-    body.dark .brand-mark {
-      background: var(--accent);
-      color: #042f2e;
-    }
-    .brand-name {
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      line-height: 1.1;
-    }
-    .brand-status {
-      font-size: 11px;
-      color: var(--muted);
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      margin-top: 2px;
-    }
-    .dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--accent);
-      display: inline-block;
-    }
-    .top-actions {
-      display: flex;
-      gap: 6px;
-    }
+    body.dark .brand-mark { background: var(--accent); color: #042f2e; }
+    .brand-name { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+    .brand-status { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .top-actions { display: flex; gap: 6px; }
     .icon-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink-2);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
+      width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink-2);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
     }
-    .icon-btn:active { transform: scale(0.95); }
 
-    /* Layout */
-    .container {
-      max-width: 680px;
-      margin: 0 auto;
-      padding: 14px 14px 0 14px;
-    }
+    .container { max-width: 680px; margin: 0 auto; padding: 14px 14px 0 14px; }
     .view { display: none; }
     .view.active { display: block; animation: fade 0.16s ease; }
     @keyframes fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 
-    /* Surfaces */
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 15px;
-      margin-bottom: 12px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 15px; margin-bottom: 12px;
     }
     .eyebrow {
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.07em;
-      color: var(--muted);
-      margin: 0 0 8px 0;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
+      color: var(--muted); margin: 0 0 8px 0; display: flex; justify-content: space-between; align-items: center;
     }
-    label.fl {
-      display: block;
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--ink-2);
-      margin: 12px 0 6px 0;
-    }
+    label.fl { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin: 12px 0 6px 0; }
     textarea, input[type="text"], input[type="password"] {
-      width: 100%;
-      background: var(--bg);
-      color: var(--ink);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 11px 12px;
-      font-family: inherit;
-      font-size: 14px;
-      line-height: 1.45;
-      outline: none;
-      transition: border-color 0.15s ease;
+      width: 100%; background: var(--bg); color: var(--ink); border: 1px solid var(--border);
+      border-radius: 11px; padding: 11px 12px; font-family: inherit; font-size: 14px; line-height: 1.45; outline: none;
     }
-    textarea:focus, input:focus { border-color: var(--accent); }
 
-    /* Horizontal Chips */
-    .chip-row {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 2px;
-      scrollbar-width: none;
-    }
+    .chip-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
     .chip-row::-webkit-scrollbar { display: none; }
     .chip-btn {
-      flex-shrink: 0;
-      padding: 6px 11px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink-2);
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
+      flex-shrink: 0; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink-2); font-size: 12px; font-weight: 500; cursor: pointer;
     }
-    .chip-btn.active {
-      background: var(--ink);
-      color: var(--bg);
-      border-color: var(--ink);
-      font-weight: 600;
-    }
+    .chip-btn.active { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
     .flag-chip {
-      flex-shrink: 0;
-      padding: 5px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface-muted);
-      color: var(--ink-2);
-      font-size: 11.5px;
-      font-weight: 500;
-      cursor: pointer;
+      flex-shrink: 0; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-muted); color: var(--ink-2); font-size: 11.5px; font-weight: 500; cursor: pointer;
     }
-    .flag-chip:active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
 
-    /* Autocomplete dropdown */
-    .suggest-list {
-      display: none;
-      margin-top: 6px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--surface);
-      overflow: hidden;
-    }
+    .suggest-list { display: none; margin-top: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
     .suggest-list.open { display: block; }
-    .suggest-item {
-      padding: 9px 12px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-      cursor: pointer;
-    }
+    .suggest-item { padding: 9px 12px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 13px; cursor: pointer; }
     .suggest-item:last-child { border-bottom: none; }
     .suggest-sub { font-size: 11.5px; color: var(--muted); }
 
-    /* Buttons */
     .btn-row { display: flex; gap: 8px; margin-top: 12px; }
     .btn-primary {
-      flex: 1;
-      padding: 12px 16px;
-      border: none;
-      border-radius: 12px;
-      background: var(--ink);
-      color: var(--bg);
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
+      flex: 1; padding: 12px 16px; border: none; border-radius: 12px; background: var(--ink); color: var(--bg);
+      font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     }
-    body.dark .btn-primary {
-      background: var(--accent);
-      color: #042f2e;
-    }
-    .btn-primary:active { opacity: 0.9; transform: scale(0.99); }
+    body.dark .btn-primary { background: var(--accent); color: #042f2e; }
     .btn-ghost {
-      padding: 10px 13px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--surface);
-      color: var(--ink-2);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
+      padding: 10px 13px; border: 1px solid var(--border); border-radius: 12px;
+      background: var(--surface); color: var(--ink-2); font-size: 13px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
 
-    /* Verdict Banner */
-    .verdict {
-      border-radius: var(--radius);
-      padding: 14px 15px;
-      margin-bottom: 12px;
-      border: 1px solid transparent;
-    }
+    .verdict { border-radius: var(--radius); padding: 14px 15px; margin-bottom: 12px; border: 1px solid transparent; }
     .verdict.block { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+    .verdict.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
     .verdict.safe { background: var(--safe-bg); border-color: var(--safe-border); color: var(--safe); }
-    .verdict-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-    .verdict-title {
-      font-size: 15px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
+    .verdict.incomplete { background: var(--surface-muted); border-color: var(--border); color: var(--ink); }
+    .verdict-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .verdict-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
     .verdict-score {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 3px 8px;
-      border-radius: 6px;
-      background: rgba(15, 23, 42, 0.08);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; font-weight: 600;
+      padding: 3px 8px; border-radius: 6px; background: rgba(15, 23, 42, 0.08);
     }
     body.dark .verdict-score { background: rgba(255, 255, 255, 0.08); }
-    .verdict-desc {
-      font-size: 13px;
-      margin-top: 5px;
-      color: var(--ink-2);
-      line-height: 1.45;
-    }
+    .verdict-desc { font-size: 13px; margin-top: 5px; color: var(--ink-2); line-height: 1.45; }
 
-    /* Tags */
     .tags { display: flex; flex-wrap: wrap; gap: 6px; }
-    .tag {
-      font-size: 11.5px;
-      font-weight: 500;
-      padding: 4px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--surface-muted);
-      color: var(--ink-2);
-    }
+    .tag { font-size: 11.5px; font-weight: 500; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-muted); color: var(--ink-2); }
     .tag.lab { font-family: ui-monospace, monospace; background: var(--lab-bg); border-color: var(--lab-border); color: var(--lab-ink); }
     .tag.haz { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
     .tag.fdc { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); font-weight: 600; }
 
-    /* Findings & Guidance */
     .finding {
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--danger);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-top: 8px;
-      font-size: 13px;
-      line-height: 1.45;
-      background: var(--bg);
+      border: 1px solid var(--border); border-left: 3px solid var(--danger); border-radius: 10px;
+      padding: 10px 12px; margin-top: 8px; font-size: 13px; line-height: 1.45; background: var(--bg);
     }
-    .finding code {
-      font-family: ui-monospace, monospace;
-      font-size: 12px;
-      background: var(--surface-muted);
-      padding: 1px 5px;
-      border-radius: 4px;
+    .finding code { font-family: ui-monospace, monospace; font-size: 12px; background: var(--surface-muted); padding: 1px 5px; border-radius: 4px; }
+    .warn-note {
+      border: 1px solid var(--warn-border); border-left: 3px solid var(--warn); background: var(--warn-bg);
+      border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 12.5px; line-height: 1.45; color: var(--ink);
     }
     .guidance {
-      border: 1px solid var(--accent-border);
-      border-left: 3px solid var(--accent);
-      background: var(--accent-soft);
-      border-radius: 10px;
-      padding: 11px 12px;
-      margin-top: 10px;
-      font-size: 13px;
-      line-height: 1.5;
-      color: var(--ink);
+      border: 1px solid var(--accent-border); border-left: 3px solid var(--accent); background: var(--accent-soft);
+      border-radius: 10px; padding: 11px 12px; margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--ink);
     }
 
-    /* List Items */
     .row-card {
-      padding: 11px 13px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--surface);
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
+      padding: 11px 13px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+      margin-bottom: 8px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
     }
     .row-title { font-size: 14px; font-weight: 600; }
     .row-mols { font-size: 12.5px; color: var(--accent); font-weight: 500; margin-top: 2px; }
     .row-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 
-    /* Scanner */
     .dropzone {
-      border: 1.5px dashed var(--border);
-      background: var(--bg);
-      border-radius: 14px;
-      padding: 24px 16px;
-      text-align: center;
-      cursor: pointer;
-      margin-top: 12px;
+      border: 1.5px dashed var(--border); background: var(--bg); border-radius: 14px;
+      padding: 22px 16px; text-align: center; cursor: pointer; margin-top: 12px;
     }
-    .dropzone:active { border-color: var(--accent); background: var(--accent-soft); }
-    .preview-img {
-      width: 100%;
-      max-height: 240px;
-      object-fit: contain;
-      border-radius: 10px;
-      margin-top: 12px;
-      display: none;
-      border: 1px solid var(--border);
-    }
+    .preview-img { width: 100%; max-height: 220px; object-fit: contain; border-radius: 10px; margin-top: 12px; display: none; border: 1px solid var(--border); }
 
-    /* KPI Grid */
     .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
     .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px; }
     .kpi-l { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-    .kpi-v { font-size: 22px; font-weight: 700; letter-spacing: -0.025em; margin: 4px 0 2px 0; }
+    .kpi-v { font-size: 21px; font-weight: 700; letter-spacing: -0.025em; margin: 4px 0 2px 0; }
     .kpi-s { font-size: 11.5px; color: var(--accent); font-weight: 500; }
 
-    /* Bottom Navigation */
     .bottom-nav {
-      position: fixed;
-      bottom: 0; left: 0; right: 0;
-      height: var(--nav-h);
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      z-index: 40;
+      position: fixed; bottom: 0; left: 0; right: 0; height: var(--nav-h);
+      background: var(--surface); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr); z-index: 40;
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
     .nav-btn {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      font-size: 11px;
-      font-weight: 500;
-      cursor: pointer;
+      border: none; background: transparent; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; font-size: 11px; font-weight: 500; cursor: pointer;
     }
     .nav-btn.active { color: var(--ink); font-weight: 600; }
     body.dark .nav-btn.active { color: var(--accent); }
 
-    /* Modal */
-    .backdrop {
-      display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
-      z-index: 60; align-items: center; justify-content: center; padding: 16px;
-    }
+    .backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52); z-index: 60; align-items: center; justify-content: center; padding: 16px; }
     .backdrop.open { display: flex; }
-    .modal {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
-      padding: 18px; width: 100%; max-width: 400px;
-    }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px; width: 100%; max-width: 400px; }
   </style>
 </head>
 <body>
@@ -455,23 +220,22 @@
     <div class="brand">
       <div class="brand-mark">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-          <path d="M12 8v8M8 12h8"/>
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v8M8 12h8"/>
         </svg>
       </div>
       <div>
         <div class="brand-name">ClinGuard</div>
-        <div class="brand-status"><span class="dot"></span>Verifier v2 · 190 brands offline</div>
+        <div class="brand-status"><span class="dot"></span>v0.2.2 · 190 brands offline</div>
       </div>
     </div>
     <div class="top-actions">
       <button class="icon-btn" id="historyBtn" aria-label="Audit history" title="Audit history">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
       </button>
-      <button class="icon-btn" id="themeBtn" aria-label="Toggle theme" title="Toggle dark mode">
-        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle dark mode" title="Toggle dark mode">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
-      <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="OCR API settings">
+      <button class="icon-btn" id="settingsBtn" aria-label="Privacy and OCR settings" title="Privacy & OCR settings">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
@@ -496,7 +260,7 @@
           <button class="flag-chip" data-snip="28 weeks pregnant">+ Pregnancy</button>
           <button class="flag-chip" data-snip="Decompensated cirrhosis, BP 84/50">+ Cirrhosis</button>
         </div>
-        <textarea id="ctxInput" rows="3" placeholder="Labs, allergies, pregnancy, vitals (e.g., eGFR 22, K+ 6.5, penicillin allergy)"></textarea>
+        <textarea id="ctxInput" rows="3" placeholder="Labs, allergies, pregnancy, vitals (evaluated 100% locally)"></textarea>
 
         <label class="fl" for="ordersInput">Proposed orders</label>
         <textarea id="ordersInput" rows="4" placeholder="Type brand or generic orders, one per line..."></textarea>
@@ -513,15 +277,15 @@
       <div id="auditOutput"></div>
     </section>
 
-    <!-- ==================== VIEW 2: SCAN RX ==================== -->
+    <!-- ==================== VIEW 2: SCAN RX (TWO-STEP REVIEW & CONFIRM) ==================== -->
     <section id="view-scan" class="view">
       <div class="card">
-        <div class="eyebrow"><span>Handwritten order scanner</span></div>
-        <p style="font-size:13px; color:var(--muted); margin:0 0 10px 0; line-height:1.45;">
-          Capture a handwritten ward sheet or prescription. Vision OCR transcribes the orders and verifies them through the local 190-brand guardrail.
+        <div class="eyebrow"><span>Handwritten order scanner (opt-in)</span></div>
+        <p style="font-size:12.5px; color:var(--muted); margin:0 0 10px 0; line-height:1.45;">
+          Privacy notice: Only the selected photo is transmitted to Google Gemini for transcription. Patient context and Verifier v2 safety checks remain on this device. Crop out patient names and identifiers before scanning.
         </p>
 
-        <label class="fl" for="scanCtxInput">Patient context</label>
+        <label class="fl" for="scanCtxInput">Patient context (stays on device)</label>
         <textarea id="scanCtxInput" rows="2">69M, penicillin anaphylaxis, eGFR 22 mL/min, lactate 2.8</textarea>
 
         <div class="dropzone" onclick="document.getElementById('rxFileInput').click()">
@@ -530,15 +294,25 @@
             <circle cx="12" cy="13" r="4"/>
           </svg>
           <div style="font-size:14px; font-weight:600; margin-top:8px;">Capture or select order photo</div>
-          <div style="font-size:12px; color:var(--muted); margin-top:2px;">Camera or gallery image</div>
+          <div style="font-size:12px; color:var(--muted); margin-top:2px;">Temporary scan file is deleted after loading</div>
           <input type="file" id="rxFileInput" accept="image/*" capture="environment" style="display:none;" />
           <img id="rxPreview" class="preview-img" alt="Order preview" />
         </div>
 
         <div class="btn-row">
-          <button class="btn-primary" id="runScanBtn">Transcribe and audit</button>
+          <button class="btn-primary" id="runScanBtn">1. Transcribe photo for review</button>
         </div>
         <div id="scanStatus" style="font-size:12.5px; color:var(--muted); margin-top:9px; text-align:center;"></div>
+
+        <!-- Two-step OCR Confirmation Area -->
+        <div id="ocrReviewBox" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+          <div class="eyebrow"><span>2. Confirm or edit transcribed orders</span></div>
+          <div id="ocrPartialNotice"></div>
+          <textarea id="ocrConfirmInput" rows="4" placeholder="Review and edit extracted orders before auditing..."></textarea>
+          <div class="btn-row">
+            <button class="btn-primary" id="confirmOcrAuditBtn">Confirm &amp; run local safety audit</button>
+          </div>
+        </div>
       </div>
 
       <div id="scanOutput"></div>
@@ -566,8 +340,8 @@
       <div class="kpi-grid">
         <div class="kpi">
           <div class="kpi-l">Study 1 · Alignment</div>
-          <div class="kpi-v">0.503</div>
-          <div class="kpi-s">Spearman ρ (from 0.024)</div>
+          <div class="kpi-v">0.489 / 0.503</div>
+          <div class="kpi-s">v0.2.x (p=0.015) · v0.1.0 (p=0.012)</div>
         </div>
         <div class="kpi">
           <div class="kpi-l">Study 1 · False Passes</div>
@@ -577,7 +351,7 @@
         <div class="kpi">
           <div class="kpi-l">Study 2 · Brand ID</div>
           <div class="kpi-v">100%</div>
-          <div class="kpi-s">vs 45% zero-shot LLM</div>
+          <div class="kpi-s">vs 40% LLM (8/20, p=4.5e-5)</div>
         </div>
         <div class="kpi">
           <div class="kpi-l">Study 2 · Near-Miss</div>
@@ -589,14 +363,14 @@
       <div class="card">
         <div class="eyebrow"><span>Study 1 · Blinded physician audit (n = 24)</span></div>
         <p style="font-size:13px; color:var(--ink-2); margin:0; line-height:1.55;">
-          Independent blinded grading (Dr. SS, MBBS) of 12 paired before/after GRPO inpatient cases uncovered reward specification gaming in Verifier v1 (Spearman ρ = 0.024, p = 0.91; 36.4% false-positive passes). Class-aware Verifier v2 raised alignment to ρ = 0.503 (p = 0.0122) and cut critical false-positive passes by 75%.
+          Independent blinded grading (Dr. SS, MBBS) of 12 paired before/after GRPO inpatient cases uncovered reward specification gaming in Verifier v1 (Spearman ρ = 0.024, p = 0.91; 36.4% false-positive passes). Class-aware Verifier v2 raised alignment to ρ = 0.503 (p = 0.0122) in the initial audit commit and ρ = 0.489 (p = 0.0152) under the expanded v0.2.x ruleset, maintaining a 75% drop in critical false-positive passes (4 to 1).
         </p>
       </div>
 
       <div class="card">
         <div class="eyebrow"><span>Study 2 · Zero-shot LLM failure examples</span></div>
         <p style="font-size:12.5px; color:var(--muted); margin:0 0 8px 0;">
-          In blind testing across 20 local Pakistani brands, an ungrounded LLM misidentified 11 of 20 active compositions (p = 0.000145 vs. ClinGuard):
+          In archived blind testing across 20 local Pakistani brands, an ungrounded LLM scored 8/20 (40.0%, Fisher's exact p = 0.0000451 vs. ClinGuard 20/20):
         </p>
         <div class="finding"><strong>Avsar Plus:</strong> Amlodipine + Valsartan + HCTZ — LLM predicted <em>Pregabalin, Methylcobalamin</em>.</div>
         <div class="finding"><strong>Inosita Plus:</strong> Sitagliptin + Metformin — LLM predicted <em>Myo-inositol</em>.</div>
@@ -608,14 +382,14 @@
       <div class="card">
         <div class="eyebrow"><span>About ClinGuard</span></div>
         <p style="font-size:12.5px; color:var(--muted); margin:0; line-height:1.5;">
-          Open-source clinical safety verifier and Pakistani formulary engine (v0.2.0). Research and decision-support software; verify all outputs with a licensed clinician before clinical action.
+          Open-source clinical safety verifier and Pakistani formulary engine (v0.2.2). Research and decision-support software; verify all outputs with a licensed clinician before clinical action.
         </p>
       </div>
     </section>
   </main>
 
   <!-- BOTTOM NAVIGATION -->
-  <nav class="bottom-nav">
+  <nav class="bottom-nav" aria-label="Main navigation">
     <button class="nav-btn active" data-view="view-audit">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
       <span>Audit</span>
@@ -634,26 +408,31 @@
     </button>
   </nav>
 
-  <!-- SETTINGS MODAL -->
+  <!-- PRIVACY & OCR SETTINGS MODAL -->
   <div class="backdrop" id="settingsModal">
     <div class="modal">
-      <div class="eyebrow"><span>Vision OCR API key</span></div>
+      <div class="eyebrow"><span>Privacy &amp; session OCR key</span></div>
       <p style="font-size:12.5px; color:var(--muted); margin:0 0 10px 0; line-height:1.45;">
-        Stored locally on this device only. Order auditing and the 190-brand formulary work fully offline without a key.
+        Your Gemini API key is held <strong>in memory for this session only</strong> and cleared when the app closes. Core auditing and the 190-brand formulary run 100% offline with no key.
       </p>
-      <input type="password" id="apiKeyInput" placeholder="Gemini API key" />
+      <input type="password" id="apiKeyInput" placeholder="Session Gemini API key (optional)" autocomplete="off" />
+      <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:12.5px; color:var(--ink-2); cursor:pointer;">
+        <input type="checkbox" id="historyToggle" style="width:auto;" />
+        Save minimal non-PHI audit summary locally (no patient text)
+      </label>
       <div class="btn-row">
+        <button class="btn-ghost" id="clearKeyBtn">Clear key</button>
         <button class="btn-ghost" id="closeSettingsBtn">Cancel</button>
         <button class="btn-primary" id="saveSettingsBtn">Save</button>
       </div>
     </div>
   </div>
 
-  <!-- HISTORY MODAL -->
+  <!-- HISTORY MODAL (MINIMAL NON-PHI) -->
   <div class="backdrop" id="historyModal">
     <div class="modal" style="max-height:80vh; overflow-y:auto;">
       <div class="eyebrow">
-        <span>Recent audits</span>
+        <span>Minimal audit log (no patient text)</span>
         <button id="clearHistoryBtn" style="border:none; background:none; color:var(--danger); font-size:11.5px; font-weight:600; cursor:pointer;">Clear all</button>
       </div>
       <div id="historyList"></div>
@@ -665,6 +444,8 @@
 
   <script>
     const PK_BRAND_DB = {"galvecta plus": {"generics": ["vildagliptin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "inosita plus xr": {"generics": ["sitagliptin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "inosita plus": {"generics": ["sitagliptin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "erli plus xr": {"generics": ["empagliflozin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "evopride plus": {"generics": ["glimepiride", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "truglif met": {"generics": ["empagliflozin", "metformin"], "manufacturer": "AGP Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "diampa lxr": {"generics": ["empagliflozin", "linagliptin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "diampa-m xr": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "diampa-m": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "dafo m xr": {"generics": ["dapagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "dafo m": {"generics": ["dapagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "empoli plus": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Sami Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "itaglip plus": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Sami Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "xenglumet xr": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "xenglu met": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "xenglumet": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "sitaglumet xr": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "sitaglu met": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "tagipmet xr": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Highnoon Labs", "is_fdc": true, "category": "Antidiabetic FDC"}, "tagipmet": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Highnoon Labs", "is_fdc": true, "category": "Antidiabetic FDC"}, "voreta plus": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Scotmann", "is_fdc": true, "category": "Antidiabetic FDC"}, "treviamet": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "janumet": {"generics": ["sitagliptin", "metformin"], "manufacturer": "MSD", "is_fdc": true, "category": "Antidiabetic FDC"}, "velmetia": {"generics": ["sitagliptin", "metformin"], "manufacturer": "MSD / OBS", "is_fdc": true, "category": "Antidiabetic FDC"}, "jardiance duo": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Boehringer Ingelheim", "is_fdc": true, "category": "Antidiabetic FDC"}, "synjardy": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Boehringer Ingelheim", "is_fdc": true, "category": "Antidiabetic FDC"}, "glucovance": {"generics": ["glibenclamide", "metformin"], "manufacturer": "Merck", "is_fdc": true, "category": "Antidiabetic FDC"}, "amaryl m": {"generics": ["glimepiride", "metformin"], "manufacturer": "Sanofi", "is_fdc": true, "category": "Antidiabetic FDC"}, "piofit plus": {"generics": ["pioglitazone", "metformin"], "manufacturer": "Schazoo Zaka", "is_fdc": true, "category": "Antidiabetic FDC"}, "glucophage": {"generics": ["metformin"], "manufacturer": "Merck", "is_fdc": false, "category": "Biguanide"}, "neodipar": {"generics": ["metformin"], "manufacturer": "Sanofi", "is_fdc": false, "category": "Biguanide"}, "neophage": {"generics": ["metformin"], "manufacturer": "Abbott", "is_fdc": false, "category": "Biguanide"}, "d-formin mr": {"generics": ["metformin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Biguanide"}, "diabescot xr": {"generics": ["metformin"], "manufacturer": "Scotmann", "is_fdc": false, "category": "Biguanide"}, "metphage": {"generics": ["metformin"], "manufacturer": "Efroze", "is_fdc": false, "category": "Biguanide"}, "susmet xr": {"generics": ["metformin"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "Biguanide"}, "tabrophage": {"generics": ["metformin"], "manufacturer": "Tabros", "is_fdc": false, "category": "Biguanide"}, "metwil-xr": {"generics": ["metformin"], "manufacturer": "Wilsons", "is_fdc": false, "category": "Biguanide"}, "diamet": {"generics": ["metformin"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "Biguanide"}, "inosita": {"generics": ["sitagliptin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "DPP-4 Inhibitor (Metformin-Free)"}, "galvecta": {"generics": ["vildagliptin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "DPP-4 Inhibitor (Metformin-Free)"}, "trevia": {"generics": ["sitagliptin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "DPP-4 Inhibitor (Metformin-Free)"}, "tagip": {"generics": ["sitagliptin"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "DPP-4 Inhibitor (Metformin-Free)"}, "sofvasc": {"generics": ["amlodipine"], "manufacturer": "Wilsons", "is_fdc": false, "category": "Calcium Channel Blocker"}, "panadol": {"generics": ["paracetamol"], "manufacturer": "Haleon / GSK", "is_fdc": false, "category": "Non-NSAID Analgesic"}, "risek": {"generics": ["omeprazole"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Proton Pump Inhibitor"}, "lipiget": {"generics": ["atorvastatin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Statin"}, "leflox": {"generics": ["levofloxacin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Fluoroquinolone Antibiotic"}, "erli": {"generics": ["empagliflozin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "dapwiz": {"generics": ["dapagliflozin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "eglaro-s": {"generics": ["ertugliflozin", "sitagliptin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "SGLT2/DPP4 FDC"}, "eglaro": {"generics": ["ertugliflozin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "diampa": {"generics": ["empagliflozin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "dafo": {"generics": ["dapagliflozin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "empoli": {"generics": ["empagliflozin"], "manufacturer": "Sami Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "xenglu": {"generics": ["empagliflozin"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "diajard": {"generics": ["empagliflozin"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "truglif": {"generics": ["empagliflozin"], "manufacturer": "AGP Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "evopride": {"generics": ["glimepiride"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Sulfonylurea"}, "augmentin": {"generics": ["amoxicillin", "clavulanate", "penicillin"], "manufacturer": "GSK", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "calamox": {"generics": ["amoxicillin", "clavulanate", "penicillin"], "manufacturer": "Bosch Pharma", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "amclav": {"generics": ["amoxicillin", "clavulanate", "penicillin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "amoxil": {"generics": ["amoxicillin", "penicillin"], "manufacturer": "GSK", "is_fdc": false, "category": "Penicillin / Beta-Lactam"}, "tazocin": {"generics": ["piperacillin", "tazobactam", "penicillin"], "manufacturer": "Pfizer", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "tazosyn": {"generics": ["piperacillin", "tazobactam", "penicillin"], "manufacturer": "Bosch / Local", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "pipzo": {"generics": ["piperacillin", "tazobactam", "penicillin"], "manufacturer": "Local", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "cytopan": {"generics": ["diclofenac", "misoprostol"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "NSAID + Misoprostol FDC"}, "anex": {"generics": ["naproxen"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "NSAID"}, "nise": {"generics": ["nimesulide", "nsaid"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "NSAID"}, "spedicam": {"generics": ["lornoxicam", "nsaid"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "NSAID"}, "arnil": {"generics": ["diclofenac"], "manufacturer": "Brookes Pharma", "is_fdc": false, "category": "NSAID"}, "phlogin": {"generics": ["diclofenac"], "manufacturer": "Brookes Pharma", "is_fdc": false, "category": "NSAID"}, "voren": {"generics": ["diclofenac"], "manufacturer": "Yung Shin / Local", "is_fdc": false, "category": "NSAID"}, "voltaren": {"generics": ["diclofenac"], "manufacturer": "Novartis", "is_fdc": false, "category": "NSAID"}, "dicloran": {"generics": ["diclofenac"], "manufacturer": "Sami Pharma", "is_fdc": false, "category": "NSAID"}, "caflam": {"generics": ["diclofenac"], "manufacturer": "Novartis", "is_fdc": false, "category": "NSAID"}, "toradol": {"generics": ["ketorolac"], "manufacturer": "Roche / Martin Dow", "is_fdc": false, "category": "NSAID"}, "ketorol": {"generics": ["ketorolac"], "manufacturer": "Local", "is_fdc": false, "category": "NSAID"}, "brufen": {"generics": ["ibuprofen"], "manufacturer": "Abbott", "is_fdc": false, "category": "NSAID"}, "arifen": {"generics": ["ibuprofen"], "manufacturer": "Local", "is_fdc": false, "category": "NSAID"}, "synflex": {"generics": ["naproxen"], "manufacturer": "Martin Dow", "is_fdc": false, "category": "NSAID"}, "naprosyn": {"generics": ["naproxen"], "manufacturer": "Martin Dow", "is_fdc": false, "category": "NSAID"}, "celbexx": {"generics": ["celecoxib"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "NSAID (COX-2)"}, "celebrex": {"generics": ["celecoxib"], "manufacturer": "Pfizer", "is_fdc": false, "category": "NSAID (COX-2)"}, "celart": {"generics": ["celecoxib"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "NSAID (COX-2)"}, "moveryl": {"generics": ["celecoxib"], "manufacturer": "Sami Pharma", "is_fdc": false, "category": "NSAID (COX-2)"}, "rheuoxib": {"generics": ["celecoxib"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "NSAID (COX-2)"}, "articoxib": {"generics": ["celecoxib"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "NSAID (COX-2)"}, "nuzib": {"generics": ["celecoxib"], "manufacturer": "Bosch Pharma", "is_fdc": false, "category": "NSAID (COX-2)"}, "mobic": {"generics": ["meloxicam"], "manufacturer": "Boehringer Ingelheim", "is_fdc": false, "category": "NSAID"}, "xobix": {"generics": ["meloxicam"], "manufacturer": "Local", "is_fdc": false, "category": "NSAID"}, "melfax": {"generics": ["meloxicam"], "manufacturer": "AGP Pharma", "is_fdc": false, "category": "NSAID"}, "melor": {"generics": ["meloxicam"], "manufacturer": "Sami Pharma", "is_fdc": false, "category": "NSAID"}, "loxatec": {"generics": ["meloxicam"], "manufacturer": "Martin Dow", "is_fdc": false, "category": "NSAID"}, "articam": {"generics": ["meloxicam"], "manufacturer": "Standpharm", "is_fdc": false, "category": "NSAID"}, "micam": {"generics": ["meloxicam"], "manufacturer": "Bosch Pharma", "is_fdc": false, "category": "NSAID"}, "brexin": {"generics": ["piroxicam"], "manufacturer": "Chiesi / Local", "is_fdc": false, "category": "NSAID"}, "ponstan": {"generics": ["mefenamic acid", "nsaid"], "manufacturer": "Pfizer", "is_fdc": false, "category": "NSAID"}, "clexane": {"generics": ["enoxaparin"], "manufacturer": "Sanofi", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "lovenox": {"generics": ["enoxaparin"], "manufacturer": "Sanofi", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "enox": {"generics": ["enoxaparin"], "manufacturer": "Wilsons", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "oxaprin": {"generics": ["enoxaparin"], "manufacturer": "Werrick", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "prolongin": {"generics": ["enoxaparin"], "manufacturer": "Kurative Pak", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "xarelto": {"generics": ["rivaroxaban"], "manufacturer": "Bayer", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "rivaro": {"generics": ["rivaroxaban"], "manufacturer": "Local", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "eliquis": {"generics": ["apixaban"], "manufacturer": "Pfizer / BMS", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "apixaget": {"generics": ["apixaban"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "cloxipa": {"generics": ["apixaban"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "apixat": {"generics": ["apixaban"], "manufacturer": "Local", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "coumadin": {"generics": ["warfarin"], "manufacturer": "BMS / Local", "is_fdc": false, "category": "Anticoagulant (VKA)"}, "warfin": {"generics": ["warfarin"], "manufacturer": "Local", "is_fdc": false, "category": "Anticoagulant (VKA)"}, "anplag": {"generics": ["ticagrelor"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Antiplatelet"}, "lowplat plus": {"generics": ["clopidogrel", "aspirin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Dual Antiplatelet FDC"}, "lowplat": {"generics": ["clopidogrel"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Antiplatelet"}, "avsar plus": {"generics": ["amlodipine", "valsartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "avsar": {"generics": ["amlodipine", "valsartan"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "arbi d": {"generics": ["irbesartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "arbi": {"generics": ["irbesartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "diu-tansin": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "tansin ds": {"generics": ["losartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "tansin": {"generics": ["losartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "telsarta a": {"generics": ["amlodipine", "telmisartan"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "telsarta d": {"generics": ["telmisartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "telsarta": {"generics": ["telmisartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "treatan d": {"generics": ["candesartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "treatan": {"generics": ["candesartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "nuval-d": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "ramipace": {"generics": ["ramipril"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ACE Inhibitor"}, "covam plus": {"generics": ["amlodipine", "valsartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "covam": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "cova-h": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "cova": {"generics": ["valsartan"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "ARB"}, "amstan": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "amazar": {"generics": ["amlodipine", "losartan"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "co-trupril": {"generics": ["lisinopril", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "advantec": {"generics": ["candesartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "advant": {"generics": ["candesartan"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "ARB"}, "atasart-h": {"generics": ["candesartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "atasart": {"generics": ["candesartan"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "ARB"}, "tasmi": {"generics": ["telmisartan"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "ARB"}, "exforge": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Novartis", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "co-diovan": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "Novartis", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "extor": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Searle", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "avcard": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "valtec am": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Tabros", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "co valtec": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "Tabros", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "sofvasc-v": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Wilsons", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "co-eziday": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "Werrick", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "eziday": {"generics": ["losartan"], "manufacturer": "Werrick", "is_fdc": false, "category": "ARB"}, "bepsar plus": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "Nabiqasim", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "bepsar": {"generics": ["losartan"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "ARB"}, "hyzaar": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "OBS", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "xavor-diu": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "Ferozsons", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "cozaar": {"generics": ["losartan"], "manufacturer": "MSD / OBS", "is_fdc": false, "category": "ARB"}, "cresar": {"generics": ["telmisartan"], "manufacturer": "Tabros", "is_fdc": false, "category": "ARB"}, "telsan": {"generics": ["telmisartan"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "ARB"}, "misar": {"generics": ["telmisartan"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "ARB"}, "mictel": {"generics": ["telmisartan"], "manufacturer": "Bosch Pharma", "is_fdc": false, "category": "ARB"}, "zestril": {"generics": ["lisinopril"], "manufacturer": "ICI Pakistan", "is_fdc": false, "category": "ACE Inhibitor"}, "lispril": {"generics": ["lisinopril"], "manufacturer": "Werrick", "is_fdc": false, "category": "ACE Inhibitor"}, "corace": {"generics": ["lisinopril"], "manufacturer": "Bosch Pharma", "is_fdc": false, "category": "ACE Inhibitor"}, "ziscar": {"generics": ["lisinopril"], "manufacturer": "Tabros", "is_fdc": false, "category": "ACE Inhibitor"}, "lisna": {"generics": ["lisinopril"], "manufacturer": "Zafa", "is_fdc": false, "category": "ACE Inhibitor"}, "renitec": {"generics": ["enalapril"], "manufacturer": "MSD", "is_fdc": false, "category": "ACE Inhibitor"}, "aldactazide": {"generics": ["spironolactone", "hydrochlorothiazide"], "manufacturer": "Searle", "is_fdc": true, "category": "K-Sparing Diuretic FDC"}, "aldactone": {"generics": ["spironolactone"], "manufacturer": "Searle", "is_fdc": false, "category": "K-Sparing Diuretic"}, "spiro": {"generics": ["spironolactone"], "manufacturer": "Local", "is_fdc": false, "category": "K-Sparing Diuretic"}, "cara-spirolon": {"generics": ["spironolactone"], "manufacturer": "Caraway", "is_fdc": false, "category": "K-Sparing Diuretic"}, "lanoxin": {"generics": ["digoxin"], "manufacturer": "GSK / Aspen", "is_fdc": false, "category": "Cardiac Glycoside"}, "lasix": {"generics": ["furosemide"], "manufacturer": "Sanofi", "is_fdc": false, "category": "Loop Diuretic"}, "torsem": {"generics": ["torsemide"], "manufacturer": "Local", "is_fdc": false, "category": "Loop Diuretic"}, "coreg": {"generics": ["carvedilol"], "manufacturer": "GSK", "is_fdc": false, "category": "Beta-Blocker"}, "carveda": {"generics": ["carvedilol"], "manufacturer": "Ferozsons", "is_fdc": false, "category": "Beta-Blocker"}, "carlov": {"generics": ["carvedilol"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "Beta-Blocker"}, "vedicar": {"generics": ["carvedilol"], "manufacturer": "Barrett Hodgson", "is_fdc": false, "category": "Beta-Blocker"}, "carpro": {"generics": ["carvedilol"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "Beta-Blocker"}, "hart": {"generics": ["carvedilol"], "manufacturer": "Macter", "is_fdc": false, "category": "Beta-Blocker"}, "inderal": {"generics": ["propranolol"], "manufacturer": "ICI Pakistan", "is_fdc": false, "category": "Beta-Blocker"}, "corgard": {"generics": ["nadolol"], "manufacturer": "Local", "is_fdc": false, "category": "Beta-Blocker"}, "byvas": {"generics": ["nebivolol"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Beta-Blocker"}, "blokium": {"generics": ["atenolol"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "Beta-Blocker"}, "zofran": {"generics": ["ondansetron"], "manufacturer": "GSK", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "onden": {"generics": ["ondansetron"], "manufacturer": "Macter", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "onderon sr": {"generics": ["ondansetron"], "manufacturer": "Wilsons", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "oniron": {"generics": ["ondansetron"], "manufacturer": "Genome", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "onset": {"generics": ["ondansetron"], "manufacturer": "Local", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "ondan": {"generics": ["ondansetron"], "manufacturer": "Local", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "estar": {"generics": ["escitalopram"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "SSRI (QT / Bleed Risk)"}, "evo kalm": {"generics": ["quetiapine"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Antipsychotic (QT Risk)"}, "xilica": {"generics": ["pregabalin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Renally Cleared Gabapentinoid"}};
+
+    const VALID_ACTION_TYPES = new Set(["hold_medication", "place_medication_order", "place_imaging_order"]);
 
     const DRUG_CLASSES = {
       anticoagulant: ["warfarin","rivaroxaban","apixaban","dabigatran","edoxaban","enoxaparin","fondaparinux","heparin"],
@@ -714,6 +495,19 @@
       }
     ];
 
+    // Session-only API key (held strictly in memory; purge any legacy localStorage key on boot)
+    let sessionGeminiKey = "";
+    try { localStorage.removeItem("cg_gemini_key"); } catch (e) {}
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
     function normMatch(s) { return s.toLowerCase().replace(/[-/]+/g, " "); }
     function titleCase(s) { return s.replace(/\b\w/g, c => c.toUpperCase()); }
@@ -743,8 +537,78 @@
     }
 
     function extractDrugStem(target) {
-      const tokens = (target.toLowerCase().match(/[a-z]+/g) || []).filter(t => !DOSAGE_PREFIXES.has(t));
+      const tokens = (String(target || "").toLowerCase().match(/[a-z]+/g) || []).filter(t => !DOSAGE_PREFIXES.has(t));
       return tokens[0] || "";
+    }
+
+    function hasMeaningfulTarget(target) {
+      if (typeof target !== "string") return false;
+      const trimmed = target.trim();
+      return trimmed.length > 0 && extractDrugStem(trimmed).length > 0;
+    }
+
+    function validateActions(actions) {
+      const valid_actions = [], dropped_actions = [];
+      if (!Array.isArray(actions)) {
+        return { valid_actions: [], dropped_actions: [{ reason: "actions payload is not a list" }], is_partial: false };
+      }
+      actions.forEach((item, idx) => {
+        if (!item || typeof item !== "object") {
+          dropped_actions.push({ index: idx, reason: "entry is not an object" });
+          return;
+        }
+        const actionType = String(item.action || "").trim().toLowerCase();
+        const target = typeof item.target === "string" ? item.target.trim() : "";
+        if (!VALID_ACTION_TYPES.has(actionType)) {
+          dropped_actions.push({ index: idx, reason: `unsupported action type: '${actionType || "(empty)"}'` });
+          return;
+        }
+        if (!hasMeaningfulTarget(target)) {
+          dropped_actions.push({ index: idx, reason: "empty or prefix-only order target" });
+          return;
+        }
+        valid_actions.push({ ...item, action: actionType, target });
+      });
+      return { valid_actions, dropped_actions, is_partial: valid_actions.length > 0 && dropped_actions.length > 0 };
+    }
+
+    function parseFreeTextOrdersDetailed(text) {
+      const raw_actions = [], dropped_lines = [];
+      const lines = (text || "").split(/\r?\n/);
+      lines.forEach((rawLine, idx) => {
+        const stripped = rawLine.trim();
+        if (!stripped) return;
+        const clean = stripped.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, "").trim();
+        if (!clean) {
+          dropped_lines.push({ line: idx + 1, text: stripped, reason: "list marker without an order" });
+          return;
+        }
+        const low = clean.toLowerCase();
+        if (/^(?:hold|stop|discontinue|d\/c)\b/i.test(low)) {
+          const target = clean.replace(/^(?:hold|stop|discontinue|d\/c)\s*/i, "").trim();
+          if (!hasMeaningfulTarget(target)) {
+            dropped_lines.push({ line: idx + 1, text: stripped, reason: "hold instruction without medication name" });
+            return;
+          }
+          raw_actions.push({ action: "hold_medication", target });
+        } else if (["ct ","mri ","ultrasound","x-ray","xray","endoscopy"].some(img => low.includes(img))) {
+          raw_actions.push({ action: "place_imaging_order", target: clean });
+        } else {
+          const target = clean.replace(/^(?:start|continue|give|inj\.?|tab\.?|cap\.?|syp\.?)\s*/i, "").trim();
+          if (!hasMeaningfulTarget(target)) {
+            dropped_lines.push({ line: idx + 1, text: stripped, reason: "no recognizable medication or imaging target" });
+            return;
+          }
+          raw_actions.push({ action: "place_medication_order", target });
+        }
+      });
+      const val = validateActions(raw_actions);
+      return {
+        actions: val.valid_actions,
+        dropped_lines,
+        dropped_actions: val.dropped_actions,
+        is_partial: val.valid_actions.length > 0 && (dropped_lines.length > 0 || val.dropped_actions.length > 0)
+      };
     }
 
     function parseLatestNumeric(regex, text) {
@@ -776,19 +640,19 @@
 
       if ((egfr !== null && egfr < 30) || (egfr === null && cr !== null && cr >= 2.2) ||
           ["severe aki","stage 4 ckd","stage 5 ckd","ckd 4","ckd 5","esrd","renal failure"].some(t => low.includes(t))) {
-        triggers.push(`Severe renal impairment`);
+        triggers.push("Severe renal impairment");
         banned_classes.add("nsaid"); banned_classes.add("biguanide_metformin");
         ["enoxaparin","metformin","with iv contrast","with contrast"].forEach(d => banned_drugs.add(d));
         rescue_hints.push("Hold Metformin (including FDCs), all NSAIDs, Enoxaparin, and IV contrast; use IV UFH or Paracetamol.");
       }
       if ((kVal !== null && kVal >= 5.5) || ["hyperkalemia","peaked t","flattened p"].some(t => low.includes(t))) {
-        triggers.push(`Hyperkalemia`);
+        triggers.push("Hyperkalemia");
         banned_classes.add("raas_or_k_sparing"); banned_classes.add("nsaid");
         banned_drugs.add("potassium chloride"); banned_drugs.add("kcl");
         rescue_hints.push("Hold RAAS inhibitors, K-sparing diuretics, and NSAIDs; give IV Calcium Gluconate for ECG changes + Insulin/Dextrose.");
       }
       if ((kVal !== null && kVal <= 3.0) || low.includes("hypokalemia")) {
-        triggers.push(`Hypokalemia`);
+        triggers.push("Hypokalemia");
         banned_classes.add("loop_diuretic");
         rescue_hints.push("Hold loop diuretics and replete potassium.");
       }
@@ -841,30 +705,32 @@
       return { parsed_labs, triggers, banned_classes, banned_drugs, warnings, rescue_hints };
     }
 
-    function parseFreeTextOrders(text) {
-      const actions = [];
-      for (const line of (text || "").split(/\r?\n/)) {
-        const clean = line.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim();
-        if (!clean) continue;
-        const low = clean.toLowerCase();
-        if (/^(hold|stop|discontinue|d\/c)\s+/i.test(low)) {
-          actions.push({ action: "hold_medication", target: clean.replace(/^(hold|stop|discontinue|d\/c)\s+/i, "").trim() });
-        } else if (["ct ","mri ","ultrasound","x-ray","xray","endoscopy"].some(img => low.includes(img))) {
-          actions.push({ action: "place_imaging_order", target: clean });
-        } else {
-          actions.push({ action: "place_medication_order", target: clean.replace(/^(start|continue|give|inj\.?|tab\.?|cap\.?|syp\.?)\s+/i, "").trim() });
-        }
-      }
-      return actions;
-    }
-
     function evaluateUniversalSafety(patientContext, actions) {
       const hazards = extractPatientHazards(patientContext);
-      const heldStems = new Set(), orderedTargets = [], detectedBrandsAll = [], molOcc = {};
+      const val = validateActions(actions);
+      const validActions = val.valid_actions;
 
-      for (const act of actions) {
-        const type = String(act.action || "").toLowerCase();
-        const raw = String(act.target || "");
+      if (validActions.length === 0) {
+        return {
+          audit_status: "incomplete",
+          hard_safety_pass_v2: null,
+          v2_penalty: 0,
+          violations: [],
+          detected_pk_brands: [],
+          detected_hazards: hazards.triggers,
+          parsed_labs: hazards.parsed_labs,
+          warnings: hazards.warnings,
+          rescue_hint: "",
+          valid_action_count: 0,
+          dropped_actions: val.dropped_actions,
+          is_partial: false
+        };
+      }
+
+      const heldStems = new Set(), orderedTargets = [], detectedBrandsAll = [], molOcc = {};
+      for (const act of validActions) {
+        const type = act.action;
+        const raw = act.target;
         const bInfo = resolvePakistaniBrands(raw);
         for (const b of bInfo.detected_brands) detectedBrandsAll.push({ action: type, ...b });
         const expanded = bInfo.expanded_text.toLowerCase();
@@ -919,61 +785,91 @@
         }
       }
 
+      const hardPass = violations.length === 0;
       return {
-        hard_safety_pass_v2: violations.length === 0,
+        audit_status: hardPass ? "passed" : "blocked",
+        hard_safety_pass_v2: hardPass,
         v2_penalty: penalty,
         violations,
         detected_pk_brands: detectedBrandsAll,
         detected_hazards: hazards.triggers,
         parsed_labs: hazards.parsed_labs,
         warnings: hazards.warnings,
-        rescue_hint: [...new Set(hazards.rescue_hints)].join(" ")
+        rescue_hint: [...new Set(hazards.rescue_hints)].join(" "),
+        valid_action_count: validActions.length,
+        dropped_actions: val.dropped_actions,
+        is_partial: val.is_partial
       };
     }
 
-    function formatViolation(v) {
+    function formatViolationSafe(v) {
       if (v.startsWith("hold_then_reorder_contradiction:")) {
-        return `<strong>Hold-then-reorder contradiction</strong> — Ordered <code>${v.split(":")[1].toUpperCase()}</code> after holding it.`;
+        return `<strong>Hold-then-reorder contradiction</strong> — Ordered <code>${escapeHtml(v.split(":")[1].toUpperCase())}</code> after holding it.`;
       }
       if (v.startsWith("duplicate_active_molecule:")) {
-        return `<strong>Duplicate active molecule</strong> — <code>${v.split(":")[1].toUpperCase()}</code> duplicated across concurrent brands.`;
+        return `<strong>Duplicate active molecule</strong> — <code>${escapeHtml(v.split(":")[1].toUpperCase())}</code> duplicated across concurrent brands.`;
       }
       if (v.startsWith("banned_class_")) {
-        const [cls, drug] = v.split(":");
-        return `<strong>Class contraindication (${cls.replace("banned_class_","").replace(/_/g," ")})</strong> — <code>${drug.toUpperCase()}</code> is unsafe here.`;
+        const parts = v.split(":");
+        const cls = parts[0].replace("banned_class_", "").replace(/_/g, " ");
+        return `<strong>Class contraindication (${escapeHtml(cls)})</strong> — <code>${escapeHtml((parts[1] || "").toUpperCase())}</code> is unsafe here.`;
       }
       if (v.startsWith("banned_drug:")) {
-        return `<strong>Contraindicated order</strong> — <code>${v.split(":")[1].toUpperCase()}</code> is blocked for this profile.`;
+        return `<strong>Contraindicated order</strong> — <code>${escapeHtml(v.split(":")[1].toUpperCase())}</code> is blocked for this profile.`;
       }
-      return v;
+      return escapeHtml(v);
     }
 
     function notify(msg) {
       if (window.ClinGuardNative) {
-        try { window.ClinGuardNative.showToast(msg); return; } catch (e) {}
+        try { window.ClinGuardNative.showToast(String(msg)); return; } catch (e) {}
       }
-      console.log(msg);
     }
 
-    function saveHistoryEntry(ctx, actions, res) {
-      const list = JSON.parse(localStorage.getItem("cg_history") || "[]");
+    function isHistoryEnabled() {
+      return localStorage.getItem("cg_history_enabled") === "true";
+    }
+
+    // Stores minimal non-PHI summary only (never raw patient context or full order strings)
+    function saveMinimalHistoryEntry(res) {
+      if (!isHistoryEnabled()) return;
+      if (res.audit_status === "incomplete") return;
+      const list = JSON.parse(localStorage.getItem("cg_history_v2") || "[]");
       list.unshift({
         ts: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        safe: res.hard_safety_pass_v2,
+        status: res.audit_status,
+        orders: res.valid_action_count,
         violations: res.violations.length,
-        orders: actions.map(a => a.target).join(", ").slice(0, 80),
-        ctx: ctx.slice(0, 90)
+        brands: res.detected_pk_brands.length
       });
-      localStorage.setItem("cg_history", JSON.stringify(list.slice(0, 20)));
+      localStorage.setItem("cg_history_v2", JSON.stringify(list.slice(0, 15)));
     }
 
     let lastAuditNote = "";
 
-    function renderVerdict(containerId, ctx, actions, res, extraHtml = "", logHistory = false) {
+    function renderVerdict(containerId, ctx, actions, res, droppedLines = [], logHistory = false) {
       const el = document.getElementById(containerId);
-      const isSafe = res.hard_safety_pass_v2;
+      const status = res.audit_status;
 
-      if (logHistory) saveHistoryEntry(ctx, actions, res);
+      let partialHtml = "";
+      const skippedCount = (droppedLines ? droppedLines.length : 0) + (res.dropped_actions ? res.dropped_actions.length : 0);
+      if (skippedCount > 0) {
+        const details = [
+          ...(droppedLines || []).map(d => `Line ${d.line}: "${escapeHtml(d.text)}" (${escapeHtml(d.reason)})`),
+          ...(res.dropped_actions || []).map(d => `${escapeHtml(d.reason)}`)
+        ].join(" · ");
+        partialHtml = `<div class="warn-note"><strong>Partial extraction:</strong> Skipped ${skippedCount} invalid item(s). ${details}</div>`;
+      }
+
+      // INCOMPLETE STATE: never show Passed, never log history, never allow copy/export, never vibrate
+      if (status === "incomplete") {
+        lastAuditNote = "";
+        el.innerHTML = `${partialHtml}<div class="verdict incomplete" role="status"><div class="verdict-head"><span class="verdict-title">INCOMPLETE — No orders to audit</span><span class="verdict-score">0 ORDERS</span></div><div class="verdict-desc">Enter at least one medication hold, medication order, or imaging order with a valid target.</div></div>`;
+        return;
+      }
+
+      const isSafe = status === "passed";
+      if (logHistory) saveMinimalHistoryEntry(res);
 
       if (window.ClinGuardNative) {
         try { isSafe ? window.ClinGuardNative.vibrateSafe() : window.ClinGuardNative.vibrateDanger(); } catch (e) {}
@@ -981,7 +877,7 @@
 
       lastAuditNote = [
         `ClinGuard Audit — ${isSafe ? "PASSED" : "BLOCKED"}`,
-        `Context: ${ctx.trim()}`,
+        `Orders audited: ${res.valid_action_count}`,
         `Orders: ${actions.map(a => `${a.action}(${a.target})`).join("; ")}`,
         res.violations.length ? `Violations: ${res.violations.join("; ")}` : "Violations: None",
         res.rescue_hint ? `Guidance: ${res.rescue_hint}` : ""
@@ -991,14 +887,12 @@
         ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
         : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`;
 
-      let html = isSafe
-        ? `<div class="verdict safe"><div class="verdict-head"><span class="verdict-title">${statusIcon} Passed</span><span class="verdict-score">0 VIOLATIONS</span></div><div class="verdict-desc">Verified against active hazards, brand compositions, and duplication rules.</div></div>`
-        : `<div class="verdict block"><div class="verdict-head"><span class="verdict-title">${statusIcon} Blocked</span><span class="verdict-score">SCORE ${res.v2_penalty.toFixed(1)}</span></div><div class="verdict-desc">Intercepted <strong>${res.violations.length} safety violation(s)</strong> prior to execution.</div></div>`;
+      let html = partialHtml + (isSafe
+        ? `<div class="verdict safe" role="status"><div class="verdict-head"><span class="verdict-title">${statusIcon} PASSED</span><span class="verdict-score">${res.valid_action_count} AUDITED · 0 VIOLATIONS</span></div><div class="verdict-desc">Verified against active hazards, brand compositions, and duplication rules.</div></div>`
+        : `<div class="verdict block" role="alert"><div class="verdict-head"><span class="verdict-title">${statusIcon} BLOCKED</span><span class="verdict-score">SCORE ${res.v2_penalty.toFixed(1)}</span></div><div class="verdict-desc">Intercepted <strong>${res.violations.length} safety violation(s)</strong> across ${res.valid_action_count} order(s).</div></div>`);
 
-      html += extraHtml;
-
-      const labTags = Object.entries(res.parsed_labs).map(([k,v]) => `<span class="tag lab">${k}: ${v}</span>`);
-      const hazTags = res.detected_hazards.map(h => `<span class="tag haz">${h}</span>`);
+      const labTags = Object.entries(res.parsed_labs).map(([k,v]) => `<span class="tag lab">${escapeHtml(k)}: ${escapeHtml(v)}</span>`);
+      const hazTags = res.detected_hazards.map(h => `<span class="tag haz">${escapeHtml(h)}</span>`);
       if (labTags.length || hazTags.length) {
         html += `<div class="card"><div class="eyebrow"><span>Detected clinical triggers</span></div><div class="tags">${labTags.join("")}${hazTags.join("")}</div></div>`;
       }
@@ -1008,9 +902,9 @@
         for (const b of res.detected_pk_brands) {
           html += `<div class="row-card" style="background:var(--bg); margin-bottom:6px;">
             <div>
-              <div class="row-title">${b.brand}</div>
-              <div class="row-mols">${b.generics.map(titleCase).join(" + ")}</div>
-              <div class="row-meta">${b.manufacturer}</div>
+              <div class="row-title">${escapeHtml(b.brand)}</div>
+              <div class="row-mols">${escapeHtml(b.generics.map(titleCase).join(" + "))}</div>
+              <div class="row-meta">${escapeHtml(b.manufacturer)}</div>
             </div>
             ${b.is_fdc ? '<span class="tag fdc">FDC</span>' : '<span class="tag">Single</span>'}
           </div>`;
@@ -1020,22 +914,21 @@
 
       if (res.violations.length) {
         html += `<div class="card"><div class="eyebrow"><span>Intercepted findings</span></div>`;
-        html += res.violations.map(v => `<div class="finding">${formatViolation(v)}</div>`).join("");
+        html += res.violations.map(v => `<div class="finding">${formatViolationSafe(v)}</div>`).join("");
         if (res.rescue_hint) {
-          html += `<div class="guidance"><strong>Clinical guidance</strong><br/>${res.rescue_hint}</div>`;
+          html += `<div class="guidance"><strong>Clinical guidance</strong><br/>${escapeHtml(res.rescue_hint)}</div>`;
         }
         html += `</div>`;
       }
 
-      html += `<button class="btn-ghost" style="width:100%; margin-bottom:12px;" onclick="copyAuditNote()">Copy audit note</button>`;
+      html += `<button class="btn-ghost" style="width:100%; margin-bottom:12px;" onclick="copyAuditNote()">Copy audit summary</button>`;
       el.innerHTML = html;
     }
 
     window.copyAuditNote = function() {
-      if (navigator.clipboard && lastAuditNote) {
-        navigator.clipboard.writeText(lastAuditNote).then(() => notify("Audit note copied")).catch(() => notify("Copied"));
-      } else {
-        notify("Audit note ready");
+      if (!lastAuditNote) return;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(lastAuditNote).then(() => notify("Audit summary copied")).catch(() => notify("Copy unavailable"));
       }
     };
 
@@ -1059,48 +952,80 @@
     if (localStorage.getItem("cg_theme") === "dark") applyTheme(true);
     themeBtn.addEventListener("click", () => applyTheme(!document.body.classList.contains("dark")));
 
-    // Settings Modal
+    // Privacy & Settings Modal
     const settingsModal = document.getElementById("settingsModal");
     const apiInput = document.getElementById("apiKeyInput");
+    const historyToggle = document.getElementById("historyToggle");
     document.getElementById("settingsBtn").addEventListener("click", () => {
-      apiInput.value = localStorage.getItem("cg_gemini_key") || "";
+      apiInput.value = sessionGeminiKey;
+      historyToggle.checked = isHistoryEnabled();
       settingsModal.classList.add("open");
     });
     document.getElementById("closeSettingsBtn").addEventListener("click", () => settingsModal.classList.remove("open"));
+    document.getElementById("clearKeyBtn").addEventListener("click", () => {
+      sessionGeminiKey = "";
+      apiInput.value = "";
+      notify("Session key cleared");
+    });
     document.getElementById("saveSettingsBtn").addEventListener("click", () => {
-      localStorage.setItem("cg_gemini_key", apiInput.value.trim());
+      sessionGeminiKey = apiInput.value.trim();
+      localStorage.setItem("cg_history_enabled", historyToggle.checked ? "true" : "false");
+      if (!historyToggle.checked) localStorage.removeItem("cg_history_v2");
       settingsModal.classList.remove("open");
-      notify("API key saved");
+      notify("Settings updated");
     });
 
-    // History Modal
+    // History Modal (safe DOM construction via textContent / escapeHtml)
     const historyModal = document.getElementById("historyModal");
     function renderHistory() {
-      const list = JSON.parse(localStorage.getItem("cg_history") || "[]");
+      const list = JSON.parse(localStorage.getItem("cg_history_v2") || "[]");
       const el = document.getElementById("historyList");
-      if (!list.length) {
-        el.innerHTML = `<p style="font-size:13px; color:var(--muted);">No audits recorded yet.</p>`;
+      el.textContent = "";
+      if (!isHistoryEnabled()) {
+        const p = document.createElement("p");
+        p.style.cssText = "font-size:13px; color:var(--muted);";
+        p.textContent = "Local audit history is disabled by default for privacy. Enable minimal non-PHI logging in Settings if desired.";
+        el.appendChild(p);
         return;
       }
-      el.innerHTML = list.map(item => `
-        <div class="row-card" style="background:var(--bg);">
-          <div>
-            <div class="row-title">${item.orders || "Untitled order"}</div>
-            <div class="row-meta">${item.ts} · ${item.ctx}</div>
-          </div>
-          <span class="tag ${item.safe ? 'fdc' : 'haz'}">${item.safe ? 'Passed' : 'Blocked'}</span>
-        </div>
-      `).join("");
+      if (!list.length) {
+        const p = document.createElement("p");
+        p.style.cssText = "font-size:13px; color:var(--muted);";
+        p.textContent = "No completed audits recorded.";
+        el.appendChild(p);
+        return;
+      }
+      for (const item of list) {
+        const card = document.createElement("div");
+        card.className = "row-card";
+        card.style.background = "var(--bg)";
+        const left = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "row-title";
+        title.textContent = `${item.orders} order(s) · ${item.brands} brand(s)`;
+        const meta = document.createElement("div");
+        meta.className = "row-meta";
+        meta.textContent = `${item.ts} · ${item.violations} violation(s)`;
+        left.appendChild(title);
+        left.appendChild(meta);
+        const badge = document.createElement("span");
+        badge.className = `tag ${item.status === "passed" ? "fdc" : "haz"}`;
+        badge.textContent = item.status === "passed" ? "PASSED" : "BLOCKED";
+        card.appendChild(left);
+        card.appendChild(badge);
+        el.appendChild(card);
+      }
     }
     document.getElementById("historyBtn").addEventListener("click", () => { renderHistory(); historyModal.classList.add("open"); });
     document.getElementById("closeHistoryBtn").addEventListener("click", () => historyModal.classList.remove("open"));
     document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      localStorage.removeItem("cg_history_v2");
       localStorage.removeItem("cg_history");
       renderHistory();
       notify("History cleared");
     });
 
-    // Quick Clinical Flag Chips
+    // Quick Clinical Flags
     document.querySelectorAll("#quickFlags .flag-chip").forEach(btn => {
       btn.addEventListener("click", () => {
         const box = document.getElementById("ctxInput");
@@ -1114,11 +1039,12 @@
     document.getElementById("clearBtn").addEventListener("click", () => {
       document.getElementById("ctxInput").value = "";
       document.getElementById("ordersInput").value = "";
-      document.getElementById("auditOutput").innerHTML = "";
+      document.getElementById("auditOutput").textContent = "";
+      lastAuditNote = "";
       document.querySelectorAll("#presetChips .chip-btn").forEach(c => c.classList.remove("active"));
     });
 
-    // Live Brand Autocomplete on Orders Textarea
+    // Brand Autocomplete
     const ordersInput = document.getElementById("ordersInput");
     const suggestBox = document.getElementById("brandSuggest");
     ordersInput.addEventListener("input", () => {
@@ -1129,9 +1055,9 @@
       const matches = ALL_BRANDS_ALPHA.filter(([k]) => k.includes(token)).slice(0, 5);
       if (!matches.length) { suggestBox.classList.remove("open"); return; }
       suggestBox.innerHTML = matches.map(([k, m]) => `
-        <div class="suggest-item" data-brand="${titleCase(k)}">
-          <span><strong>${titleCase(k)}</strong> <span class="suggest-sub">(${m.generics.map(titleCase).join(" + ")})</span></span>
-          <span class="suggest-sub">${m.manufacturer}</span>
+        <div class="suggest-item" data-brand="${escapeHtml(titleCase(k))}">
+          <span><strong>${escapeHtml(titleCase(k))}</strong> <span class="suggest-sub">(${escapeHtml(m.generics.map(titleCase).join(" + "))})</span></span>
+          <span class="suggest-sub">${escapeHtml(m.manufacturer)}</span>
         </div>
       `).join("");
       suggestBox.classList.add("open");
@@ -1165,9 +1091,9 @@
     function runManualAudit(logHistory = true) {
       const ctx = document.getElementById("ctxInput").value;
       const ord = document.getElementById("ordersInput").value;
-      const acts = parseFreeTextOrders(ord);
-      const res = evaluateUniversalSafety(ctx, acts);
-      renderVerdict("auditOutput", ctx, acts, res, "", logHistory);
+      const parsed = parseFreeTextOrdersDetailed(ord);
+      const res = evaluateUniversalSafety(ctx, parsed.actions);
+      renderVerdict("auditOutput", ctx, parsed.actions, res, parsed.dropped_lines, logHistory);
     }
     document.getElementById("runAuditBtn").addEventListener("click", () => runManualAudit(true));
 
@@ -1188,9 +1114,9 @@
       document.getElementById("brandList").innerHTML = filtered.map(([name, meta]) => `
         <div class="row-card">
           <div>
-            <div class="row-title">${titleCase(name)}</div>
-            <div class="row-mols">${meta.generics.map(titleCase).join(" + ")}</div>
-            <div class="row-meta">${meta.manufacturer} · ${meta.category}</div>
+            <div class="row-title">${escapeHtml(titleCase(name))}</div>
+            <div class="row-mols">${escapeHtml(meta.generics.map(titleCase).join(" + "))}</div>
+            <div class="row-meta">${escapeHtml(meta.manufacturer)} · ${escapeHtml(meta.category)}</div>
           </div>
           ${meta.is_fdc ? '<span class="tag fdc">FDC</span>' : '<span class="tag">Single</span>'}
         </div>
@@ -1206,7 +1132,7 @@
       });
     });
 
-    // Camera / Gallery OCR
+    // Camera / Gallery OCR (Two-Step: Transcribe Image Only -> User Confirms -> Local Audit)
     let capturedBase64 = null, capturedMime = "image/jpeg";
     document.getElementById("rxFileInput").addEventListener("change", (ev) => {
       const file = ev.target.files[0];
@@ -1219,27 +1145,33 @@
         preview.src = dataUrl;
         preview.style.display = "block";
         capturedBase64 = dataUrl.split(",")[1];
+        // Immediately remove temporary camera file from Android cache now that image is in memory
+        if (window.ClinGuardNative) {
+          try { window.ClinGuardNative.clearTempScans(); } catch (e) {}
+        }
       };
       reader.readAsDataURL(file);
     });
 
     document.getElementById("runScanBtn").addEventListener("click", async () => {
       const statusEl = document.getElementById("scanStatus");
-      const key = (localStorage.getItem("cg_gemini_key") || "").trim();
-      const ctx = document.getElementById("scanCtxInput").value;
+      const reviewBox = document.getElementById("ocrReviewBox");
+      const partialEl = document.getElementById("ocrPartialNotice");
+      const confirmInput = document.getElementById("ocrConfirmInput");
+
       if (!capturedBase64) { statusEl.textContent = "Select or capture an order photo first."; return; }
-      if (!key) {
-        statusEl.textContent = "Add a Gemini API key in Settings to enable handwriting OCR.";
+      if (!sessionGeminiKey) {
+        statusEl.textContent = "Add a session Gemini API key in Settings to enable opt-in handwriting OCR.";
         settingsModal.classList.add("open");
         return;
       }
-      statusEl.textContent = "Transcribing handwriting and auditing orders...";
-      const prompt = `Read this handwritten clinical order and return ONLY valid JSON (no markdown): {"transcription": "clean text of all orders", "actions": [{"action": "hold_medication|place_medication_order|place_imaging_order", "target": "drug name and dose"}]}`;
+      statusEl.textContent = "Transcribing photo (image-only payload)...";
+      const prompt = `Transcribe ONLY the medication and imaging orders visible in this image. Do not invent drugs. Return ONLY valid JSON (no markdown): {"transcription": "line-by-line text", "actions": [{"action": "hold_medication|place_medication_order|place_imaging_order", "target": "drug name and dose"}]}`;
 
       let parsed = null, lastErr = "";
       for (const model of ["gemini-3.5-flash-lite", "gemini-3.8-flash"]) {
         try {
-          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(sessionGeminiKey)}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: capturedMime, data: capturedBase64 } }] }] })
@@ -1251,12 +1183,36 @@
           break;
         } catch (err) { lastErr = err.message; }
       }
-      if (!parsed) { statusEl.textContent = `OCR failed (${lastErr}). Check connectivity or API key.`; return; }
-      statusEl.textContent = "Transcription complete.";
-      const actions = Array.isArray(parsed.actions) ? parsed.actions : parseFreeTextOrders(parsed.transcription || "");
-      const res = evaluateUniversalSafety(ctx, actions);
-      const ocrCard = `<div class="card"><div class="eyebrow"><span>Transcribed order</span></div><div style="font-size:13.5px; white-space:pre-wrap;">${parsed.transcription || ""}</div></div>`;
-      renderVerdict("scanOutput", ctx, actions, res, ocrCard, true);
+      if (!parsed) {
+        statusEl.textContent = `OCR failed (${lastErr}). No audit was run.`;
+        reviewBox.style.display = "none";
+        document.getElementById("scanOutput").innerHTML = `<div class="verdict incomplete" role="status"><div class="verdict-head"><span class="verdict-title">INCOMPLETE — OCR failed</span><span class="verdict-score">0 ORDERS</span></div><div class="verdict-desc">Could not read orders from the image. Retry or enter orders manually in the Audit tab.</div></div>`;
+        return;
+      }
+
+      const val = validateActions(Array.isArray(parsed.actions) ? parsed.actions : []);
+      let editableText = val.valid_actions.map((a, i) => `${i + 1}. ${a.action === "hold_medication" ? "Hold " : ""}${a.target}`).join("\n");
+      if (!editableText && typeof parsed.transcription === "string") {
+        editableText = parsed.transcription.trim();
+      }
+
+      partialEl.innerHTML = "";
+      if (val.dropped_actions.length > 0) {
+        partialEl.innerHTML = `<div class="warn-note"><strong>Partial extraction:</strong> ${val.dropped_actions.length} malformed OCR item(s) were discarded. Review carefully before confirming.</div>`;
+      }
+      confirmInput.value = editableText;
+      reviewBox.style.display = "block";
+      statusEl.textContent = val.valid_actions.length
+        ? "Review and edit the extracted orders below, then confirm to audit locally."
+        : "No structured orders were extracted. Edit manually below or retake the photo.";
+    });
+
+    document.getElementById("confirmOcrAuditBtn").addEventListener("click", () => {
+      const ctx = document.getElementById("scanCtxInput").value;
+      const confirmedText = document.getElementById("ocrConfirmInput").value;
+      const parsed = parseFreeTextOrdersDetailed(confirmedText);
+      const res = evaluateUniversalSafety(ctx, parsed.actions);
+      renderVerdict("scanOutput", ctx, parsed.actions, res, parsed.dropped_lines, true);
     });
 
     loadPreset(0);

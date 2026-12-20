@@ -1,17 +1,19 @@
 ---
 name: Bug report
-about: Report an unexpected safety verdict, parsing bug, or crash
+about: Report an unexpected safety verdict, parsing bug, or crash (synthetic data only)
 title: "[bug] "
 labels: bug
 ---
 
+> **Privacy notice:** Use **synthetic examples only**. Do not include real patient names, MRNs, phone numbers, or identifiable clinical records. For security or fail-open vulnerabilities, report privately via `SECURITY.md`.
+
 ### Summary
 Describe the unexpected behavior concisely.
 
-### Patient Context & Orders
+### Synthetic Patient Context & Orders
 ```text
-Patient context:
-Proposed orders:
+Patient context (synthetic):
+Proposed orders (synthetic):
 ```
 
 ### Expected vs. Actual Verdict

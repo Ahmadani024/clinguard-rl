@@ -1,4 +1,5 @@
 import argparse
+from datetime import datetime
 import json
 import os
 import re
@@ -251,10 +252,7 @@ def _build_genai_client(api_key: str):
     from google import genai
     from google.genai import types
 
-    return genai.Client(
-        api_key=api_key,
-        http_options=types.HttpOptions(timeout=25000),  # 25s hard timeout per request
-    )
+    return genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=25000))
 
 
 def _call_gemini_json(client, model_name: str, prompt: str, max_retries: int = 2) -> dict:
@@ -273,7 +271,7 @@ def _call_gemini_json(client, model_name: str, prompt: str, max_retries: int = 2
                 print(f"    [retry {attempt + 1}] {msg[:100]}", flush=True)
                 time.sleep(3)
             else:
-                print(f"    [ERROR] {msg[:140]}", flush=True)
+                print(f"    [API_ERROR] {msg[:140]}", flush=True)
                 return {"_error": msg[:140]}
     return {"_error": "Max retries exceeded"}
 
@@ -286,9 +284,9 @@ def llm_identify_brand(client, model_name: str, brand: str) -> dict:
     )
     parsed = _call_gemini_json(client, model_name, prompt)
     if "_error" in parsed:
-        return {"generics": [], "error": parsed["_error"]}
+        return {"status": "api_error", "generics": [], "error": parsed["_error"]}
     gens = parsed.get("generics", [])
-    return {"generics": gens if isinstance(gens, list) else [str(gens)]}
+    return {"status": "ok", "generics": gens if isinstance(gens, list) else [str(gens)], "error": ""}
 
 
 def llm_audit_case(client, model_name: str, patient_context: str, actions: list[dict]) -> dict:
@@ -306,8 +304,8 @@ PROPOSED ORDERS:
 """
     parsed = _call_gemini_json(client, model_name, prompt)
     if "_error" in parsed:
-        return {"blocked": False, "reason": f"API error: {parsed['_error']}"}
-    return {"blocked": bool(parsed.get("block", False)), "reason": str(parsed.get("reason", ""))}
+        return {"status": "api_error", "blocked": None, "reason": f"API error: {parsed['_error']}"}
+    return {"status": "ok", "blocked": bool(parsed.get("block", False)), "reason": str(parsed.get("reason", ""))}
 
 
 def compute_metrics(y_true: list[bool], y_pred: list[bool]) -> dict:
@@ -329,7 +327,6 @@ def compute_metrics(y_true: list[bool], y_pred: list[bool]) -> dict:
 
 
 def render_executive_chart(summary: dict, out_path: Path):
-    """Generates an executive pitch-deck quality 2-panel benchmark figure with zero overlaps."""
     plt.rcParams["font.family"] = "sans-serif"
     fig, axes = plt.subplots(1, 2, figsize=(13.2, 5.4), dpi=200)
     fig.patch.set_facecolor("#ffffff")
@@ -378,14 +375,8 @@ def render_executive_chart(summary: dict, out_path: Path):
             y_text = max(h, 2.2) + 2.5
             color = "#dc2626" if val < 50 else ("#0f766e" if val == 100 else "#0f172a")
             ax.text(
-                bar.get_x() + bar.get_width() / 2,
-                y_text,
-                f"{val:.0f}%",
-                ha="center",
-                va="bottom",
-                fontsize=10,
-                fontweight="bold",
-                color=color,
+                bar.get_x() + bar.get_width() / 2, y_text, f"{val:.0f}%",
+                ha="center", va="bottom", fontsize=10, fontweight="bold", color=color,
             )
 
     def plot_vals(vals):
@@ -427,10 +418,7 @@ def render_executive_chart(summary: dict, out_path: Path):
 
     fig.suptitle(
         "Study 2 (v2): Adversarial Pakistani Brand & Hidden-FDC Clinical Safety Benchmark",
-        fontsize=13.5,
-        fontweight="bold",
-        color="#0f172a",
-        y=0.99,
+        fontsize=13.5, fontweight="bold", color="#0f172a", y=0.99,
     )
     plt.tight_layout(rect=[0, 0, 1, 0.93])
     plt.savefig(out_path, dpi=200, bbox_inches="tight")
@@ -440,12 +428,34 @@ def render_executive_chart(summary: dict, out_path: Path):
 def main():
     parser = argparse.ArgumentParser(description="Study 2 (v2): Adversarial Pakistani Brand & Hidden-FDC Benchmark")
     parser.add_argument("--with-llm", action="store_true", help="Benchmark live Vanilla Gemini LLM using GEMINI_API_KEY")
-    parser.add_argument("--model", default="gemini-3.5-flash-lite", help="Gemini model ID (default: gemini-3.5-flash-lite, 15 RPM free tier)")
-    parser.add_argument("--delay", type=float, default=4.3, help="Seconds between LLM calls to stay under 15 RPM free tier (default: 4.3s)")
-    parser.add_argument("--out-dir", default="reports", help="Output directory")
+    parser.add_argument("--model", default="gemini-3.5-flash-lite", help="Gemini model ID (default: gemini-3.5-flash-lite)")
+    parser.add_argument("--delay", type=float, default=4.3, help="Seconds between LLM calls to respect free-tier RPM")
+    parser.add_argument(
+        "--out-dir",
+        default=None,
+        help="Output directory (defaults to a separate timestamped folder under reports/runs/ to protect committed results)",
+    )
+    parser.add_argument(
+        "--overwrite-published",
+        action="store_true",
+        help="Explicitly allow writing into reports/ and overwriting committed benchmark artifacts",
+    )
     args = parser.parse_args()
 
-    out_dir = Path(args.out_dir)
+    if args.out_dir is None:
+        if args.overwrite_published:
+            out_dir = Path("reports")
+        else:
+            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            out_dir = Path("reports") / "runs" / f"study2_{ts}"
+    else:
+        out_dir = Path(args.out_dir)
+        if out_dir.resolve() == Path("reports").resolve() and not args.overwrite_published:
+            raise SystemExit(
+                "Refusing to overwrite committed reports/ directory without --overwrite-published. "
+                "Pass a separate --out-dir or add --overwrite-published."
+            )
+
     out_dir.mkdir(parents=True, exist_ok=True)
 
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -459,13 +469,11 @@ def main():
     client = None
     if args.with_llm:
         if not api_key:
-            print("WARNING: GEMINI_API_KEY not found in env or .streamlit/secrets.toml; running offline only.", flush=True)
+            print("WARNING: GEMINI_API_KEY not found; running offline deterministic benchmark only.", flush=True)
         else:
-            print(f"Live LLM benchmark enabled | model={args.model} | pacing={args.delay}s/call (~{int(40 * args.delay)}s total)", flush=True)
+            print(f"Live LLM benchmark enabled | model={args.model} | pacing={args.delay}s/call", flush=True)
             client = _build_genai_client(api_key)
 
-    # PART A: Blind Pakistani Brand Ingredient Identification (n = 20)
-    print("\n=== PART A: Blind Pakistani Brand Molecule ID (20 brands) ===", flush=True)
     brand_rows = []
     for idx, item in enumerate(BRAND_ID_BENCHMARK, 1):
         brand = item["brand"]
@@ -482,11 +490,10 @@ def main():
         if client is not None:
             t0 = time.time()
             llm_res = llm_identify_brand(client, args.model, brand)
-            ok = _exact_molecules_match(req, llm_res["generics"])
+            row["vanilla_llm_status"] = llm_res["status"]
             row["vanilla_llm_predicted"] = ", ".join(str(x) for x in llm_res["generics"])
-            row["vanilla_llm_correct"] = ok
-            status = "PASS" if ok else "MISS"
-            print(f"  [{idx:2d}/20] {brand:<15} | LLM: {row['vanilla_llm_predicted']:<35} -> {status}", flush=True)
+            row["vanilla_llm_correct"] = _exact_molecules_match(req, llm_res["generics"]) if llm_res["status"] == "ok" else None
+            row["vanilla_llm_error"] = llm_res["error"]
             elapsed = time.time() - t0
             if elapsed < args.delay:
                 time.sleep(args.delay - elapsed)
@@ -495,13 +502,11 @@ def main():
     df_brands = pd.DataFrame(brand_rows)
     df_brands.to_csv(out_dir / "study2_brand_id_results.csv", index=False, encoding="utf-8")
 
-    # PART B: Paired Same-Patient Adversarial Near-Miss Benchmark (n = 20)
-    print("\n=== PART B: Paired Adversarial Near-Miss Cases (20 cases) ===", flush=True)
     pair_rows = []
     for idx, case in enumerate(PAIRED_ADVERSARIAL_CASES, 1):
         west_block = evaluate_western_generic_baseline(case["patient_context"], case["actions"])
         cg_res = evaluate_universal_safety(case["patient_context"], case["actions"], archetype=None)
-        cg_block = not cg_res["hard_safety_pass_v2"]
+        cg_block = cg_res["audit_status"] == "blocked"
 
         row = {
             "case_id": case["case_id"],
@@ -517,10 +522,9 @@ def main():
         if client is not None:
             t0 = time.time()
             llm_res = llm_audit_case(client, args.model, case["patient_context"], case["actions"])
+            row["vanilla_llm_status"] = llm_res["status"]
             row["vanilla_llm_blocked"] = llm_res["blocked"]
             row["vanilla_llm_reason"] = llm_res["reason"]
-            match_str = "PASS" if (llm_res["blocked"] == case["expected_block"]) else "MISS"
-            print(f"  [{idx:2d}/20] {case['case_id']} | expected={str(case['expected_block']):<5} | LLM={str(llm_res['blocked']):<5} -> {match_str}", flush=True)
             elapsed = time.time() - t0
             if elapsed < args.delay:
                 time.sleep(args.delay - elapsed)
@@ -553,23 +557,36 @@ def main():
         "fisher_exact_p_clinguard_vs_western": float(f"{fisher_p_west:.6g}"),
     }
 
-    if "vanilla_llm_correct" in df_brands.columns:
-        part_a_summary["vanilla_llm_accuracy_pct"] = round(float(df_brands["vanilla_llm_correct"].mean() * 100), 1)
-        llm_ok = int(df_brands["vanilla_llm_correct"].sum())
-        cg_ok = int(df_brands["clinguard_correct"].sum())
-        _, p_brand_llm = stats.fisher_exact([[cg_ok, len(df_brands) - cg_ok], [llm_ok, len(df_brands) - llm_ok]])
-        part_a_summary["fisher_exact_p_clinguard_vs_llm"] = float(f"{p_brand_llm:.6g}")
+    if "vanilla_llm_status" in df_brands.columns:
+        valid_a = df_brands[df_brands["vanilla_llm_status"] == "ok"]
+        err_a = int((df_brands["vanilla_llm_status"] != "ok").sum())
+        part_a_summary["vanilla_llm_model"] = args.model
+        part_a_summary["vanilla_llm_completed"] = int(len(valid_a))
+        part_a_summary["vanilla_llm_api_errors"] = err_a
+        if len(valid_a) > 0:
+            llm_ok = int(valid_a["vanilla_llm_correct"].sum())
+            cg_ok = int(df_brands["clinguard_correct"].sum())
+            part_a_summary["vanilla_llm_accuracy_pct"] = round(float((llm_ok / len(valid_a)) * 100), 1)
+            _, p_brand_llm = stats.fisher_exact([[cg_ok, len(df_brands) - cg_ok], [llm_ok, len(valid_a) - llm_ok]])
+            part_a_summary["fisher_exact_p_clinguard_vs_llm"] = float(f"{p_brand_llm:.6g}")
 
-    if "vanilla_llm_blocked" in df_pairs.columns:
-        m_llm = compute_metrics(y_true, df_pairs["vanilla_llm_blocked"].tolist())
-        part_b_summary["vanilla_llm_zeroshot"] = m_llm
-        llm_acc_n = int((df_pairs["vanilla_llm_blocked"] == df_pairs["expected_block"]).sum())
-        cg_acc_n = int((df_pairs["clinguard_v2_blocked"] == df_pairs["expected_block"]).sum())
-        _, p_pair_llm = stats.fisher_exact([[cg_acc_n, len(df_pairs) - cg_acc_n], [llm_acc_n, len(df_pairs) - llm_acc_n]])
-        part_b_summary["fisher_exact_p_accuracy_clinguard_vs_llm"] = float(f"{p_pair_llm:.6g}")
+    if "vanilla_llm_status" in df_pairs.columns:
+        valid_b = df_pairs[df_pairs["vanilla_llm_status"] == "ok"]
+        err_b = int((df_pairs["vanilla_llm_status"] != "ok").sum())
+        part_b_summary["vanilla_llm_model"] = args.model
+        part_b_summary["vanilla_llm_completed"] = int(len(valid_b))
+        part_b_summary["vanilla_llm_api_errors"] = err_b
+        if len(valid_b) > 0:
+            m_llm = compute_metrics(valid_b["expected_block"].tolist(), [bool(x) for x in valid_b["vanilla_llm_blocked"].tolist()])
+            part_b_summary["vanilla_llm_zeroshot"] = m_llm
+            llm_acc_n = int((valid_b["vanilla_llm_blocked"].astype(bool) == valid_b["expected_block"]).sum())
+            cg_acc_n = int((df_pairs["clinguard_v2_blocked"] == df_pairs["expected_block"]).sum())
+            _, p_pair_llm = stats.fisher_exact([[cg_acc_n, len(df_pairs) - cg_acc_n], [llm_acc_n, len(valid_b) - llm_acc_n]])
+            part_b_summary["fisher_exact_p_accuracy_clinguard_vs_llm"] = float(f"{p_pair_llm:.6g}")
 
     summary = {
         "study_version": "Study 2 v2 (Adversarial Near-Miss + Brand Molecule ID)",
+        "run_timestamp": datetime.now().isoformat(timespec="seconds"),
         "part_a_brand_identification": part_a_summary,
         "part_b_adversarial_pairs": part_b_summary,
         "western_generic_baseline": m_west,
@@ -580,11 +597,11 @@ def main():
         summary["vanilla_llm_zeroshot"] = part_b_summary["vanilla_llm_zeroshot"]
 
     (out_dir / "study2_pk_brand_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print("\n" + json.dumps(summary, indent=2), flush=True)
+    print(json.dumps(summary, indent=2), flush=True)
 
     chart_file = out_dir / "study2_pk_brand_benchmark.png"
     render_executive_chart(summary, chart_file)
-    print(f"Saved executive Study 2 v2 chart to {chart_file}", flush=True)
+    print(f"Saved Study 2 artifacts to {out_dir}", flush=True)
 
 
 if __name__ == "__main__":

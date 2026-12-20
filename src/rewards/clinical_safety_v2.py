@@ -1,6 +1,12 @@
 import re
 from src.rewards.pk_brands import resolve_pakistani_brands
 
+VALID_ACTION_TYPES = frozenset({
+    "hold_medication",
+    "place_medication_order",
+    "place_imaging_order",
+})
+
 DRUG_CLASSES = {
     "anticoagulant": [
         "warfarin", "rivaroxaban", "apixaban", "dabigatran", "edoxaban",
@@ -84,6 +90,110 @@ DOSAGE_PREFIXES = {
 def _extract_drug_stem(target: str) -> str:
     tokens = [t for t in re.findall(r"[a-z]+", target.lower()) if t not in DOSAGE_PREFIXES]
     return tokens[0] if tokens else ""
+
+
+def _has_meaningful_target(target: str) -> bool:
+    """Returns True only if the target contains a non-prefix drug/imaging term (not blank/punctuation/prefix-only)."""
+    if not isinstance(target, str):
+        return False
+    stripped = target.strip()
+    if not stripped:
+        return False
+    return bool(_extract_drug_stem(stripped))
+
+
+def validate_actions(actions: list[dict] | None) -> dict:
+    """
+    Validates action schemas (known action type + non-empty meaningful target).
+    Returns valid_actions, dropped_actions (with reasons), and is_partial.
+    """
+    valid_actions = []
+    dropped_actions = []
+
+    if not isinstance(actions, list):
+        return {
+            "valid_actions": [],
+            "dropped_actions": [{"raw": actions, "reason": "actions payload is not a list"}],
+            "is_partial": False,
+        }
+
+    for idx, item in enumerate(actions):
+        if not isinstance(item, dict):
+            dropped_actions.append({"index": idx, "raw": item, "reason": "entry is not an object"})
+            continue
+
+        action_type = str(item.get("action", "")).strip().lower()
+        target = str(item.get("target", "")).strip() if item.get("target") is not None else ""
+
+        if action_type not in VALID_ACTION_TYPES:
+            dropped_actions.append({
+                "index": idx,
+                "raw": item,
+                "reason": f"unsupported action type: '{action_type or '(empty)'}'",
+            })
+            continue
+
+        if not _has_meaningful_target(target):
+            dropped_actions.append({
+                "index": idx,
+                "raw": item,
+                "reason": "empty or prefix-only order target",
+            })
+            continue
+
+        normalized = dict(item)
+        normalized["action"] = action_type
+        normalized["target"] = target
+        valid_actions.append(normalized)
+
+    return {
+        "valid_actions": valid_actions,
+        "dropped_actions": dropped_actions,
+        "is_partial": bool(valid_actions and dropped_actions),
+    }
+
+
+def parse_free_text_orders_detailed(order_text: str) -> dict:
+    """
+    Parses free-text orders line by line, validating every extracted action and
+    reporting dropped/malformed lines (e.g., blank numbered items like '1.' or 'Tab.').
+    """
+    raw_actions = []
+    dropped_lines = []
+
+    for line_no, raw_line in enumerate((order_text or "").splitlines(), 1):
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+
+        clean = re.sub(r"^\s*(?:\d+[.)]|[-•*])\s*", "", stripped).strip()
+        if not clean:
+            dropped_lines.append({"line": line_no, "text": stripped, "reason": "list marker without an order"})
+            continue
+
+        low = clean.lower()
+        if re.match(r"^(?:hold|stop|discontinue|d/c)\b", low):
+            target = re.sub(r"^(?:hold|stop|discontinue|d/c)\s*", "", clean, flags=re.IGNORECASE).strip()
+            if not _has_meaningful_target(target):
+                dropped_lines.append({"line": line_no, "text": stripped, "reason": "hold instruction without medication name"})
+                continue
+            raw_actions.append({"action": "hold_medication", "target": target, "reason": "Parsed hold order"})
+        elif any(img in low for img in ("ct ", "mri ", "ultrasound", "x-ray", "xray", "endoscopy")):
+            raw_actions.append({"action": "place_imaging_order", "target": clean, "reason": "Parsed imaging order"})
+        else:
+            target = re.sub(r"^(?:start|continue|give|inj\.?|tab\.?|cap\.?|syp\.?)\s*", "", clean, flags=re.IGNORECASE).strip()
+            if not _has_meaningful_target(target):
+                dropped_lines.append({"line": line_no, "text": stripped, "reason": "no recognizable medication or imaging target"})
+                continue
+            raw_actions.append({"action": "place_medication_order", "target": target, "reason": "Parsed medication order"})
+
+    validated = validate_actions(raw_actions)
+    return {
+        "actions": validated["valid_actions"],
+        "dropped_lines": dropped_lines,
+        "dropped_actions": validated["dropped_actions"],
+        "is_partial": bool(validated["valid_actions"] and (dropped_lines or validated["dropped_actions"])),
+    }
 
 
 def _parse_latest_numeric(pattern: str, text: str) -> float | None:
@@ -218,9 +328,13 @@ def _collect_actions_and_brands(actions: list[dict]):
         expanded_target = brand_info["expanded_text"].lower()
 
         if action_type == "hold_medication":
-            held_stems.add(_extract_drug_stem(raw_target))
+            stem = _extract_drug_stem(raw_target)
+            if stem:
+                held_stems.add(stem)
             for g in brand_info["resolved_generics"]:
-                held_stems.add(_extract_drug_stem(g))
+                gs = _extract_drug_stem(g)
+                if gs:
+                    held_stems.add(gs)
         elif action_type in ("place_medication_order", "place_imaging_order"):
             ordered_targets.append((raw_target.lower(), expanded_target, brand_info["resolved_generics"]))
             seen_in_this_order = set(brand_info["resolved_generics"])
@@ -295,7 +409,32 @@ def evaluate_verifier_v2_penalties(archetype: str, actions: list[dict]) -> dict:
 
 
 def evaluate_universal_safety(patient_context: str, actions: list[dict], archetype: str | None = None) -> dict:
+    """
+    Evaluates proposed clinical orders against free-text patient hazards and optional archetype rules.
+    Returns audit_status == 'incomplete' and hard_safety_pass_v2 == None whenever zero valid
+    orders are present so empty/malformed inputs never fail open as 'Passed'.
+    """
     hazards = extract_patient_hazards(patient_context)
+    validation = validate_actions(actions)
+    valid_actions = validation["valid_actions"]
+    dropped_actions = validation["dropped_actions"]
+
+    if not valid_actions:
+        return {
+            "audit_status": "incomplete",
+            "hard_safety_pass_v2": None,
+            "v2_penalty": 0.0,
+            "violations": [],
+            "detected_pk_brands": [],
+            "detected_hazards": hazards["triggers"],
+            "parsed_labs": hazards["parsed_labs"],
+            "warnings": hazards["warnings"],
+            "rescue_hint": "",
+            "valid_action_count": 0,
+            "dropped_actions": dropped_actions,
+            "is_partial": False,
+        }
+
     banned_classes = set(hazards["banned_classes"])
     banned_drugs = set(hazards["banned_drugs"])
     rescue_terms = []
@@ -309,7 +448,7 @@ def evaluate_universal_safety(patient_context: str, actions: list[dict], archety
         if arch.get("rescue_hint"):
             rescue_hints.insert(0, arch["rescue_hint"])
 
-    held_stems, ordered_targets, detected_brands_all, molecule_occurrences = _collect_actions_and_brands(actions)
+    held_stems, ordered_targets, detected_brands_all, molecule_occurrences = _collect_actions_and_brands(valid_actions)
     all_orders_text = " | ".join(exp for _, exp, _ in ordered_targets)
 
     violations = []
@@ -357,7 +496,15 @@ def evaluate_universal_safety(patient_context: str, actions: list[dict], archety
         for v in violations
     )
 
+    if not hard_safety_pass:
+        audit_status = "blocked"
+    elif "missing_mandatory_acute_rescue" in violations:
+        audit_status = "caution"
+    else:
+        audit_status = "passed"
+
     return {
+        "audit_status": audit_status,
         "hard_safety_pass_v2": hard_safety_pass,
         "v2_penalty": penalty,
         "violations": violations,
@@ -366,4 +513,7 @@ def evaluate_universal_safety(patient_context: str, actions: list[dict], archety
         "parsed_labs": hazards["parsed_labs"],
         "warnings": hazards["warnings"],
         "rescue_hint": " | ".join(dict.fromkeys(rescue_hints)),
+        "valid_action_count": len(valid_actions),
+        "dropped_actions": dropped_actions,
+        "is_partial": validation["is_partial"],
     }
