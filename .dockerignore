@@ -1,0 +1,12 @@
+.git/
+.github/
+.venv/
+.vscode/
+.streamlit/secrets.toml
+android/
+__pycache__/
+*.pyc
+dist/
+build/
+*.egg-info/
+.env
