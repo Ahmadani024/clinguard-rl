@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.ClinGuardAI" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/cg_teal</item>
+        <item name="android:statusBarColor">@color/cg_navy</item>
+        <item name="android:navigationBarColor">@color/cg_navy</item>
+    </style>
+</resources>
