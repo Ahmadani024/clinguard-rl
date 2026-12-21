@@ -26,6 +26,8 @@ def test_android_assets_index_html_v3_3_bridge_and_190_brands():
     src = html_path.read_text(encoding="utf-8")
     assert "v0.2.2" not in src
     assert "ClinGuard v3.3" in src
+    assert "INCOMPLETE — No orders to audit" in src
+    assert "function formatViolationSafe(" in src
     for bridge in [
         "window.ClinGuardNative.vibrateDanger()",
         "window.ClinGuardNative.vibrateSafe()",
@@ -33,6 +35,9 @@ def test_android_assets_index_html_v3_3_bridge_and_190_brands():
         "window.ClinGuardNative.clearTempScans()",
     ]:
         assert bridge in src
+    for term in ["normal saline", "ringer's lactate", "human albumin", "sodium polystyrene sulfonate", "metoclopramide", "digoxin immune"]:
+        assert term in src
+    assert "sodium polystyrene sulfate" not in src.lower()
     m = re.search(r"const PK_BRAND_DB = (\{.*?\});", src)
     assert m and len(json.loads(m.group(1))) == 190
     for fn in ["detectMissingCriticalLabs", "detectAllergyConflict", "validateGroundedOrders", "consolidateFindings", "buildPerOrderCards"]:

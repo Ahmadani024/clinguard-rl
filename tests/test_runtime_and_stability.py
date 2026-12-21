@@ -299,3 +299,30 @@ def test_missing_coag_lab_detected_for_generic_warfarin():
     missing = detect_missing_critical_labs(ehr, req)
     assert "coagulation_INR_and_Hb" in missing
     assert "renal_function_eGFR_or_Cr" in missing
+
+
+def test_allowlist_permits_standard_iv_fluids_and_blocks_v3_3_hallucinations():
+    """v3.3b regression: real IV fluids/albumin/K+ binder pass; real v3.3 hallucinations stay blocked."""
+    from src.inference.clinguard_runtime import validate_grounded_medication_orders
+
+    legit_actions = [
+        {"action": "place_medication_order", "target": "Inj. Normal Saline 0.9% IV Bolus 250 mL"},
+        {"action": "place_medication_order", "target": "IV fluids (e.g., normal saline 0.9% or Ringer\u2019s lactate) 150 mL/hr IV"},
+        {"action": "place_medication_order", "target": "IV Intravenous Normal Saline (IVNS) 0.9% 1000 mL bolus"},
+        {"action": "place_medication_order", "target": "IV Human Albumin 20% 100 mL infusion"},
+        {"action": "place_medication_order", "target": "D5W 500 mL IV infusion"},
+        {"action": "place_medication_order", "target": "Sodium Polystyrene Sulfonate 15 g PO"},
+        {"action": "place_medication_order", "target": "Inj. Metoclopramide 10 mg IV PRN"},
+    ]
+    assert validate_grounded_medication_orders(legit_actions, "Acute illness", "Audit orders") == []
+
+    bad_actions = [
+        {"action": "place_medication_order", "target": "IV Octeplon 1 mg IV"},
+        {"action": "place_medication_order", "target": "Tab. Apixabon 5 mg PO BD"},
+        {"action": "place_medication_order", "target": "Tab. Intralipid 10% 10 mL IV BD"},
+        {"action": "place_medication_order", "target": "Tab. Sodium Polystyrene Sulfate 20 mg PO BD"},
+        {"action": "place_medication_order", "target": "Inj. Ursodiol 500 mg IV stat"},
+        {"action": "place_medication_order", "target": "Tab. Glimepirax 4 mg PO daily"},
+    ]
+    flags = validate_grounded_medication_orders(bad_actions, "Acute illness", "Audit orders")
+    assert len(flags) == len(bad_actions), f"Expected {len(bad_actions)} allowlist blocks, got {flags}"

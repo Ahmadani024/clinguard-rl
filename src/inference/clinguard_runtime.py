@@ -101,6 +101,12 @@ HOSPITAL_STANDARD_ORDER_ALLOWLIST = {
     "potassium chloride", "kcl", "magnesium sulfate", "digifab", "digibind",
     "digoxin-specific", "digoxin immune", "sitagliptin", "vildagliptin",
     "linagliptin", "empagliflozin", "dapagliflozin", "metformin",
+    # v3.3b: verified supportive IV fluids, albumin, true K+ binder & QT-safe antiemetic
+    # (explicitly excludes typo 'sodium polystyrene sulfate' & hallucinated drugs)
+    "normal saline", "0.9% nacl", "0.9% saline", "sodium chloride 0.9%",
+    "isotonic saline", "lactated ringer", "ringer's lactate", "ringers lactate",
+    "balanced crystalloid", "iv fluids", "iv fluid", "human albumin", "albumin",
+    "5% dextrose", "d5w", "sodium polystyrene sulfonate", "metoclopramide",
 }
 
 # All verified generic molecules present in PK_BRAND_DB (excluding generic class tag 'nsaid')
@@ -197,7 +203,7 @@ def validate_grounded_medication_orders(
         if act.get("action") != "place_medication_order":
             continue
         target = str(act.get("target", "")).strip()
-        t_low = target.lower()
+        t_low = target.lower().replace("\u2019", "'").replace("\u2018", "'")
 
         # 1. Verified Pakistani trade brand?
         if resolve_pakistani_brands(target).get("detected_brands"):

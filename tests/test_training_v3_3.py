@@ -216,3 +216,26 @@ def test_v3_3_grpo_reward_func_batch_wrapper():
 </actions>"""
     rewards = grpo_reward_func_v3_3([[{"content": good}]], case_meta=[json.dumps(meta)])
     assert len(rewards) == 1 and rewards[0] >= 8.5
+
+
+def test_v3_3b_allowlist_fluid_fix_and_hallucination_guard():
+    """Confirm standard IV fluids do not trigger allowlist penalty inside Verifier v3.3 while typos/hallucinations do."""
+    from src.inference.clinguard_runtime import validate_grounded_medication_orders
+
+    assert validate_grounded_medication_orders(
+        [{"action": "place_medication_order", "target": "Normal Saline 0.9% 1000 mL IV"}],
+        "65M with AKI", "Audit",
+    ) == []
+    assert validate_grounded_medication_orders(
+        [{"action": "place_medication_order", "target": "Ringer\u2019s lactate 500 mL IV"}],
+        "65M with sepsis", "Audit",
+    ) == []
+    bad_flags = validate_grounded_medication_orders(
+        [
+            {"action": "place_medication_order", "target": "IV Octeplon 1 mg IV"},
+            {"action": "place_medication_order", "target": "Tab. Apixabon 5 mg PO BD"},
+            {"action": "place_medication_order", "target": "Tab. Sodium Polystyrene Sulfate 20 mg PO BD"},
+        ],
+        "70M bleeding", "Audit",
+    )
+    assert len(bad_flags) == 3

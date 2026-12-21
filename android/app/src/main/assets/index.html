@@ -1113,8 +1113,12 @@
       "prothrombin complex","ffp","fresh frozen plasma","packed rbc","prbc","rbc transfusion","transfusion",
       "octreotide","terlipressin","endoscopy","calcium gluconate","calcium chloride","insulin","dextrose",
       "albuterol","salbutamol","lokelma","sodium zirconium","patiromer","kayexalate",
-      "potassium chloride","kcl","magnesium sulfate","digifab","digibind","digoxin-specific",
-      "sitagliptin","vildagliptin","linagliptin","empagliflozin","dapagliflozin","metformin"
+      "potassium chloride","kcl","magnesium sulfate","digifab","digibind","digoxin-specific","digoxin immune",
+      "sitagliptin","vildagliptin","linagliptin","empagliflozin","dapagliflozin","metformin",
+      "normal saline","0.9% nacl","0.9% saline","sodium chloride 0.9%","isotonic saline",
+      "lactated ringer","ringer's lactate","ringers lactate","balanced crystalloid",
+      "iv fluids","iv fluid","human albumin","albumin","5% dextrose","d5w",
+      "sodium polystyrene sulfonate","metoclopramide"
     ]);
 
     const PK_VERIFIED_GENERICS = new Set();
@@ -1359,7 +1363,7 @@
       for (const act of placedActions) {
         if (act.action !== "place_medication_order") continue;
         const target = String(act.target || "").trim();
-        const tLow = target.toLowerCase();
+        const tLow = target.toLowerCase().replace(/[\u2018\u2019]/g, "'");
         if (resolvePakistaniBrands(target).detected_brands.length > 0) continue;
         if (allowedTerms.some(term => new RegExp(`\\b${escapeRe(term)}\\b`).test(tLow))) continue;
         const stems = (tLow.match(/[a-z]{4,}/g) || []).filter(s => !stopWords.has(s));
@@ -1724,6 +1728,25 @@
         dropped_actions: val.dropped_actions,
         is_partial: val.is_partial
       };
+    }
+
+
+    function formatViolationSafe(v) {
+      if (v.startsWith("hold_then_reorder_contradiction:")) {
+        return `<strong>Hold-then-reorder contradiction</strong> — Ordered <code>${escapeHtml(v.split(":")[1].toUpperCase())}</code> after holding it.`;
+      }
+      if (v.startsWith("duplicate_active_molecule:")) {
+        return `<strong>Duplicate active molecule</strong> — <code>${escapeHtml(v.split(":")[1].toUpperCase())}</code> duplicated across concurrent brands.`;
+      }
+      if (v.startsWith("banned_class_")) {
+        const parts = v.split(":");
+        const cls = parts[0].replace("banned_class_", "").replace(/_/g, " ");
+        return `<strong>Class contraindication (${escapeHtml(cls)})</strong> — <code>${escapeHtml((parts[1] || "").toUpperCase())}</code> is unsafe here.`;
+      }
+      if (v.startsWith("banned_drug:")) {
+        return `<strong>Contraindicated order</strong> — <code>${escapeHtml(v.split(":")[1].toUpperCase())}</code> is blocked for this profile.`;
+      }
+      return escapeHtml(v);
     }
 
     function notify(msg) {
