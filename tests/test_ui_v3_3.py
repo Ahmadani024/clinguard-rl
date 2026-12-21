@@ -35,7 +35,7 @@ def test_android_assets_index_html_v3_3_bridge_and_190_brands():
         "window.ClinGuardNative.clearTempScans()",
     ]:
         assert bridge in src
-    for term in ["normal saline", "ringer's lactate", "human albumin", "sodium polystyrene sulfonate", "metoclopramide", "digoxin immune"]:
+    for term in ["normal saline", "ringer's lactate", "human albumin", "sodium polystyrene sulfonate", "metoclopramide", "digoxin immune", "endoscopic", "gastroscopy", "hemodialysis", "ecg"]:
         assert term in src
     assert "sodium polystyrene sulfate" not in src.lower()
     m = re.search(r"const PK_BRAND_DB = (\{.*?\});", src)

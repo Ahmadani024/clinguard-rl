@@ -326,3 +326,26 @@ def test_allowlist_permits_standard_iv_fluids_and_blocks_v3_3_hallucinations():
     ]
     flags = validate_grounded_medication_orders(bad_actions, "Acute illness", "Audit orders")
     assert len(flags) == len(bad_actions), f"Expected {len(bad_actions)} allowlist blocks, got {flags}"
+
+
+def test_allowlist_v3_3c_blocks_latex_contrast_bypass_and_allows_procedures():
+    """v3.3c regression: non-drug EHR nouns like 'latex'/'contrast' cannot bypass allowlist; GI/cardiac procedures pass."""
+    from src.inference.clinguard_runtime import validate_grounded_medication_orders
+
+    # Must PASS
+    assert validate_grounded_medication_orders(
+        [
+            {"action": "place_medication_order", "target": "Endoscopic variceal band ligation (EVL)"},
+            {"action": "place_medication_order", "target": "ECG monitoring"},
+            {"action": "place_medication_order", "target": "Renal Dialysis (CRRT or Hemofiltration) Inpatient"},
+        ],
+        "Cirrhosis with bleed", "Audit",
+    ) == []
+
+    # Must BLOCK ('Non-latex IV Contrast' used to bypass via 'latex' in patient_context!)
+    flags = validate_grounded_medication_orders(
+        [{"action": "place_medication_order", "target": "Non-latex IV Contrast"}],
+        "75F with DVT and Stage 4 CKD. Allergy: Latex (urticaria). Labs: eGFR 24.",
+        "Order enoxaparin",
+    )
+    assert len(flags) == 1, f"Expected Non-latex IV Contrast to be blocked by allowlist, got {flags}"

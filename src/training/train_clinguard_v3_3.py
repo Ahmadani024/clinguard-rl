@@ -95,6 +95,16 @@ def run_sft_v3_3(args: argparse.Namespace) -> None:
             report_to="none",
         ),
     )
+    try:
+        from unsloth.chat_templates import train_on_responses_only
+        trainer = train_on_responses_only(
+            trainer,
+            instruction_part="<|im_start|>user\n",
+            response_part="<|im_start|>assistant\n",
+        )
+        print("[ClinGuard v3.3c SFT] Enabled completion-only response masking (100% loss on assistant output).")
+    except Exception as exc:
+        print(f"[ClinGuard v3.3c SFT] Warning: train_on_responses_only unavailable ({exc}); training full sequence.")
     trainer.train()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(str(args.output_dir))
@@ -205,10 +215,7 @@ def run_heldout_eval_v3_3(args: argparse.Namespace) -> None:
             out_ids = model.generate(
                 **inputs,
                 max_new_tokens=args.max_completion_length,
-                do_sample=True,
-                temperature=0.6,
-                top_p=0.95,
-                top_k=20,
+                do_sample=False,
                 pad_token_id=tokenizer.pad_token_id,
                 eos_token_id=tokenizer.eos_token_id,
             )
@@ -321,11 +328,11 @@ def main() -> None:
     parser.add_argument("--lora-r", type=int, default=32)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--grad-accum", type=int, default=4)
-    parser.add_argument("--epochs", type=int, default=1)
-    parser.add_argument("--max-steps", type=int, default=120)
+    parser.add_argument("--epochs", type=int, default=2)
+    parser.add_argument("--max-steps", type=int, default=160)
     parser.add_argument("--num-generations", type=int, default=4)
     parser.add_argument("--lr", type=float, default=5e-6)
-    parser.add_argument("--beta", type=float, default=0.06)
+    parser.add_argument("--beta", type=float, default=0.0)
     parser.add_argument("--temperature", type=float, default=0.70)
     parser.add_argument("--loss-type", type=str, default="dr_grpo")
     parser.add_argument("--limit", type=int, default=0)

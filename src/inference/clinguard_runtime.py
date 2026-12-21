@@ -107,6 +107,9 @@ HOSPITAL_STANDARD_ORDER_ALLOWLIST = {
     "isotonic saline", "lactated ringer", "ringer's lactate", "ringers lactate",
     "balanced crystalloid", "iv fluids", "iv fluid", "human albumin", "albumin",
     "5% dextrose", "d5w", "sodium polystyrene sulfonate", "metoclopramide",
+    # v3.3c: verified inpatient GI/cardiac/renal rescue procedures & monitoring
+    "endoscopic", "gastroscopy", "egd", "band ligation", "ecg", "telemetry",
+    "cardiac monitoring", "blood transfusion", "hemodialysis", "dialysis", "crrt",
 }
 
 # All verified generic molecules present in PK_BRAND_DB (excluding generic class tag 'nsaid')
@@ -219,6 +222,16 @@ def validate_grounded_medication_orders(
             if tok not in {
                 "daily", "bolus", "infusion", "oral", "slow", "push", "stat",
                 "direct", "anticoagulant", "therapy", "regimen", "safe", "alternative",
+                # v3.3c: block generic clinical/EHR nouns from bypassing allowlist via source_low
+                "latex", "free", "contrast", "pain", "acute", "renal", "bleed", "bleeding",
+                "blood", "fever", "infection", "shock", "allergy", "allergic", "heart",
+                "failure", "stage", "control", "pregnant", "pregnancy", "severe", "baseline",
+                "empiric", "monitoring", "level", "single", "agent", "monotherapy", "coverage",
+                "prophylaxis", "reversal", "hemostasis", "rescue", "medication", "drug", "dose",
+                "unit", "units", "patient", "inpatient", "outpatient", "urgent", "rapid",
+                "management", "support", "fluid", "fluids", "sparing", "diuretic", "blocker",
+                "inhibitor", "analog", "analogue", "analgesia", "analgesic", "antibiotic",
+                "continue", "hold", "block", "avoid", "with", "without", "non", "type", "screen",
             }
         ]
         if stems and any(re.search(rf"\b{re.escape(st)}\b", source_low) for st in stems):

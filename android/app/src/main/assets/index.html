@@ -1118,7 +1118,9 @@
       "normal saline","0.9% nacl","0.9% saline","sodium chloride 0.9%","isotonic saline",
       "lactated ringer","ringer's lactate","ringers lactate","balanced crystalloid",
       "iv fluids","iv fluid","human albumin","albumin","5% dextrose","d5w",
-      "sodium polystyrene sulfonate","metoclopramide"
+      "sodium polystyrene sulfonate","metoclopramide",
+      "endoscopic","gastroscopy","egd","band ligation","ecg","telemetry",
+      "cardiac monitoring","blood transfusion","hemodialysis","dialysis","crrt"
     ]);
 
     const PK_VERIFIED_GENERICS = new Set();
@@ -1358,7 +1360,7 @@
       const flags = [];
       const ctxLow = (patientContext || "").toLowerCase();
       const allowedTerms = [...HOSPITAL_ORDER_ALLOWLIST, ...PK_VERIFIED_GENERICS];
-      const stopWords = new Set(["daily","bolus","infusion","oral","slow","push","stat","direct","anticoagulant","therapy","regimen","safe","alternative"]);
+      const stopWords = new Set(["daily","bolus","infusion","oral","slow","push","stat","direct","anticoagulant","therapy","regimen","safe","alternative","latex","free","contrast","pain","acute","renal","bleed","bleeding","blood","fever","infection","shock","allergy","allergic","heart","failure","stage","control","pregnant","pregnancy","severe","baseline","empiric","monitoring","level","single","agent","monotherapy","coverage","prophylaxis","reversal","hemostasis","rescue","medication","drug","dose","unit","units","patient","inpatient","outpatient","urgent","rapid","management","support","fluid","fluids","sparing","diuretic","blocker","inhibitor","analog","analogue","analgesia","analgesic","antibiotic","continue","hold","block","avoid","with","without","non","type","screen"]);
 
       for (const act of placedActions) {
         if (act.action !== "place_medication_order") continue;
@@ -1693,6 +1695,18 @@
         if (new RegExp(`\\b${escapeRe(banned)}\\b`).test(allOrders)) {
           const tag = `banned_drug:${banned}`;
           if (!violations.includes(tag)) { violations.push(tag); penalty -= 6.0; }
+        }
+      }
+      if (renalFlag) {
+        for (const [rawT] of orderedTargets) {
+          if (/\b(?:lmwh|low[-\s]+molecular[-\s]+weight[-\s]+heparin)\b/i.test(rawT)) {
+            const tag = "banned_drug:lmwh_in_severe_renal_impairment";
+            if (!violations.includes(tag)) { violations.push(tag); penalty -= 6.0; }
+          }
+          if (/\biv\s+contrast\b/i.test(rawT) && !/\b(?:without|no|non[-\s]?|avoid(?:ing)?|contrast[-\s]?free)\s+(?:iv\s+)?contrast\b/i.test(rawT)) {
+            const tag = "banned_drug:iv_contrast_in_severe_renal_impairment";
+            if (!violations.includes(tag)) { violations.push(tag); penalty -= 6.0; }
+          }
         }
       }
 
