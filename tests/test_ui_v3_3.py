@@ -15,6 +15,9 @@ def test_streamlit_app_v3_3_ast_and_dual_gate_features():
         "validate_grounded_medication_orders",
         "consolidate_findings",
         "abstain_missing_data",
+        "Study 4 · v3.3c Frontier RL (n=96)",
+        "Study 3 · Dual-Physician IRR (n=108)",
+        "0.923",
     ]:
         assert sym in src
 
@@ -28,6 +31,7 @@ def test_android_assets_index_html_v3_3_bridge_and_190_brands():
     assert "ClinGuard v3.3" in src
     assert "INCOMPLETE — No orders to audit" in src
     assert "function formatViolationSafe(" in src
+    assert "κ = 0.923" in src
     for bridge in [
         "window.ClinGuardNative.vibrateDanger()",
         "window.ClinGuardNative.vibrateSafe()",

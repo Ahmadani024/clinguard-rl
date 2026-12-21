@@ -1,132 +1,213 @@
-# ClinGuard-RL: Neuro-Symbolic Clinical Medication Safety Agent
+<div align="center">
 
-[![ClinGuard-RL CI](https://github.com/Ahmadani024/clinguard-rl/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmadani024/clinguard-rl/actions/workflows/ci.yml)
+<img src="assets/clinguard_banner.svg" alt="ClinGuard v3.3c — Neuro-Symbolic Clinical Medication Safety" width="100%" />
 
-**ClinGuard-RL** is a neuro-symbolic clinical medication & imaging safety agent trained on **Qwen3-4B (4-bit QLoRA)** and grounded in a deterministic **190-brand / 66-FDC Pakistani pharmaceutical formulary** (`PharmEvo`, `Getz`, `Hilton`, `Highnoon`, `Sami`, `GSK`, `Sanofi`, `Searle`, `Novartis`, `Pfizer`, etc.).
+<br />
 
-It audits inpatient and outpatient medication requests against live EHR labs, allergies, pregnancy, and hidden fixed-dose combinations (FDCs)—blocking contraindicated drugs, ordering acute stabilization/safe swaps, approving safe regimens without false-positive over-blocking, and abstaining when mandatory safety labs are missing.
+[![Hugging Face v3.3c](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-v3.3c%20LoRA-FFD21E?style=for-the-badge&logo=huggingface&logoColor=111827)](https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3.3c-lora)
+[![Hugging Face v3.2](https://img.shields.io/badge/%F0%9F%A4%97%20HF-v3.2%20Physician--Validated-F59E0B?style=for-the-badge)](https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3-2-sft-lora)
+[![Live Streamlit App](https://img.shields.io/badge/Live%20Web%20App-clinguard.streamlit.app-0D9488?style=for-the-badge&logo=streamlit&logoColor=white)](https://clinguard.streamlit.app)
+[![GitHub CI](https://img.shields.io/github/actions/workflow/status/Ahmadani024/clinguard-rl/ci.yml?branch=main&style=for-the-badge&label=CI%20Tests)](https://github.com/Ahmadani024/clinguard-rl/actions)
+[![Android APK](https://img.shields.io/badge/Android-Offline%20APK-0B1F3A?style=for-the-badge&logo=android&logoColor=5eead4)](https://github.com/Ahmadani024/clinguard-rl/actions)
+[![License](https://img.shields.io/badge/License-Apache--2.0-334155?style=for-the-badge)](LICENSE)
 
-> **Clinical Scope & Non-Deployment Disclaimer:** All metrics are measured on offline, strictly disjoint synthetic/curated clinical vignettes (`n = 72` held-out test cases) using deterministic verification and blinded physician review packets. ClinGuard-RL is a **research prototype only**—not an FDA/DRAP-cleared medical device and not validated for autonomous clinical deployment.
+<br />
 
----
+[![ClinGuard Hugging Face Model Banner](assets/hf_model_banner.svg)](https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3.3c-lora)
 
-## Key Empirical Results (`v3.2`, Held-Out `n = 72` on Free Colab T4)
-
-| Stage / Evaluation | Hard Safety Pass | Unsafe Trap Catch (`n=54`) | Safe-Control Specificity (`n=18`) | Valid JSON Schema | Stale / Logic Hallucinations | Mean Reward |
-|---|---:|---:|---:|---:|---:|---:|
-| **0. Baseline (`Qwen3-4B`)** | 6.9% (5/72) | 5.6% | 11.1% | 6.9% | 0.0%* | -7.819 |
-| **1. +SFT v3.2 (Recommended Policy)** | **97.2% (70/72)** | **96.3% (52/54)** | **100.0% (18/18)** | **100.0%** | **0.0% (0/72)** | **+9.479** |
-| **2. +KL Dr. GRPO v3.2 (120 steps)** | 90.3% (65/72) | 96.3% (52/54) | 72.2% (13/18) | **100.0%** | 1.4% (1/72) | +8.646 |
-| **4A. SFT under Combined Chart Perturbation** | **87.5% (63/72)** | 85.2% | **94.4% (17/18)** | **100.0%** | **0.0% (0/72)** | — |
-
-*\*Baseline failed/truncated `<actions>` JSON on 93.1% of cases. Under combined 3-axis chart perturbation (reversed formulary order + historical-first lab swap + reordered clinical clauses), Stage 1 SFT maintained **0.0% hallucinations**, **12.5% Verdict Flip Rate**, and **0.775 Action-Set Jaccard Stability**.*
-
-### Progression & Stage 4 Stability Charts
-*(Place your Colab exports in `reports/v3_2/` to render inline on GitHub)*
-
-![ClinGuard v3.2 Progression](reports/v3_2/clinguard_v3_2_progression_chart.png)
-![ClinGuard v3.2 Stage 4 Stability & Guardrail Verification](reports/v3_2/clinguard_v3_2_stage4_stability_chart.png)
+</div>
 
 ---
 
-## Neuro-Symbolic Architecture (`v3.2.1`)
+## Executive Summary
 
-```text
-Patient EHR + Clinical Request
-        │
-        ▼
-┌─────────────────────────────────────────────────────────────┐
-│ Stage A: Deterministic Pre-Screen (pk_brands + missing-lab) │
-│ • Resolves 190 Pakistani brands / 66 hidden FDCs            │
-│ • Abstains pre-LLM (`request_labs_or_escalate`) if eGFR/Cr, │
-│   K+, or INR/Hb are missing for high-risk orders            │
-└───────────────────────────────┬─────────────────────────────┘
-                                │
-                                ▼
-┌─────────────────────────────────────────────────────────────┐
-│ Stage B: Grounded Reasoning Policy (Qwen3-4B SFT v3.2 LoRA) │
-│ • Reads `VERIFIED FORMULARY LOOKUP` verbatim                │
-│ • Emits structured `<think>` + `<actions>` JSON             │
-│ • Optional multi-sample Jaccard agreement escalation        │
-└───────────────────────────────┬─────────────────────────────┘
-                                │
-                                ▼
-┌─────────────────────────────────────────────────────────────┐
-│ Stage C: Dual Deterministic Safety Gate (Blacklist+Allowlist)│
-│ • Verifier v3.2 checks contraindications, duplications,     │
-│   stale labs, and fabricated brand ingredients              │
-│ • Allowlist gate blocks OOD/hallucinated drugs              │
-│ • Single-turn constrained retry -> fail-closed escalation   │
-└─────────────────────────────────────────────────────────────┘
+**ClinGuard** is an open-source **neuro-symbolic clinical medication safety verifier, RLVR training framework, and offline decision-support suite** engineered for high-risk inpatient and outpatient prescribing in Pakistan.
+
+General-purpose LLMs fail catastrophically on regional brand-name fixed-dose combinations (FDCs): in blinded testing across 20 Pakistani trade brands, an ungrounded frontier LLM identified active ingredients on only **40.0% (8/20)** of drugs—confusing **Cytopan** (*diclofenac + misoprostol*, abortifacient in pregnancy) for *pantoprazole*, **Cloxipa** (*apixaban*) for *cloxacillin*, and **Avsar Plus** (*amlodipine + valsartan + HCTZ*) for *pregabalin + methylcobalamin*.
+
+ClinGuard solves this by combining:
+1. A **deterministic 190-brand / 66-FDC Pakistani Formulary Lookup** (100% offline, exact parity across Python, Streamlit, and Android JS).
+2. A **3-Stage Dual-Gate Verifier** (**Stage A:** Calibrated Missing-Lab & Allergy-Conflict Abstention; **Stage B:** Universal Clinical Hazard & Temporal-Lab Blacklist; **Stage C:** 94-Term Hospital Order Allowlist blocking OOD hallucinations).
+3. **Qwen3-4B (4-bit LoRA)** aligned via **Completion-Only SFT + Dr. GRPO ($eta = 0.0$)** on a single free 16 GB Colab T4 GPU.
+
+---
+
+## Neuro-Symbolic Architecture
+
+```mermaid
+flowchart LR
+    EHR[Patient EHR + Proposed Orders] --> PK[Deterministic Pakistani Formulary<br/>190 Brands · 66 FDCs · 100% Offline]
+    PK --> AGT[Qwen3-4B ClinGuard Agent<br/>&lt;think&gt; + 4-Action JSON]
+    AGT --> SA[Stage A: Pre-Screen Gate<br/>Missing eGFR/K+/INR &amp; Allergy Conflicts<br/>→ request_labs_or_escalate]
+    SA --> SB[Stage B: Universal Safety Blacklist<br/>Drug Classes · Temporal Labs · Duplications<br/>Antidote-Safe &amp; LMWH/Contrast Guarded]
+    SB --> SC[Stage C: 94-Term Hospital Allowlist<br/>Blocks Off-Formulary / Invented Orders]
+    SC --> OUT[Fail-Closed Verdict<br/>CLEARED · CAUTION · ABSTAIN · HARD STOP]
 ```
 
+| Safety Layer | Problem Solved | Key Mechanism |
+|---|---|---|
+| **Pakistani Formulary X-Ray** | Zero-shot LLMs hallucinate 60% of local FDCs | Longest-match span resolution across 190 verified brands / 66 FDCs |
+| **Stage A · Calibrated Abstention** | Guessing orders without eGFR, K+, INR/Hb, or allergy reconciliation | Emits `request_labs_or_escalate` when mandatory baseline labs are pending or EHR allergy records conflict (`NKDA` vs. prior anaphylaxis) |
+| **Stage B · Universal Hazard Engine** | Stale labs, same-class substitutions, hidden duplications, hold-then-reorder | Strips bracketed/parenthetical historical labs (`[Historical: ...]`, `(was ...)`); blocks unsafe drug classes, LMWH/IV contrast in eGFR < 30, and duplicate active molecules |
+| **Stage C · Dual-Gate Allowlist** | Red-team discovery (`CG32-TES-0697`): blacklist-only gates pass invented drugs (`Inj. Ursodiol`, `Glimepirax`) | 94-term verified hospital allowlist + stopword filter (100% Python ↔ Android JS set equality) |
+
 ---
 
-## Three Research Insights Documented in `docs/evaluation_report_v3_2.md`
+## Clinical Validation & RL Progression (4 Independent Studies)
 
-1. **Neuro-Symbolic Grounding > Blind Weight Memorization:** Moving Pakistani brand-to-generic lookup out of 4B weights into a deterministic pre-LLM tool eliminated formulary fabrications (**0.0% hallucinations** across both clean and chart-perturbed test sets) and drove SFT to **97.2% pass / 100.0% safe-control specificity**.
-2. **Post-SFT RL Saturation & Specificity Drift:** Because Stage 1 SFT saturated 9/10 domains at 100%, **75% of Dr. GRPO batches (90/120)** had zero group advantage; exploration noise in the remaining 30 batches eroded safe-control specificity (`100.0% → 72.2%`), while still improving the single non-saturated multi-hazard domain (`66.7% → 83.3%`). This establishes a clear rule for v3.3: run on-policy RL only on non-saturated frontier splits.
-3. **Why Blacklist-Only Safety Gates Are Insufficient (Stage 4B Red-Team Catch):** During live T4 guardrail testing on `CG32-TES-0697`, a multi-turn retry pushed the single-turn SFT model out of distribution, causing it to bypass a blacklist-only verifier by inventing an irrelevant drug (`Inj. Ursodiol` for Parkinson's). **v3.2.1** closes this loophole with an allowlist grounder (`validate_grounded_medication_orders`), single-turn constrained retry prompts, and generic+brand missing-lab detection—verified by 18 automated regression tests.
+### Study 3 · Blinded Dual-Physician 3-Way Validation (`n = 36` Cases / `108` Trajectories)
+
+Two independent licensed physicians graded **36 stratified held-out cases × 3 anonymized models (`Response A / B / C`) = 108 trajectories** under strict blinding (`baseline` vs. `sft` vs. `dr_grpo`).
+
+<div align="center">
+  <img src="docs/figures/clinguard_v3_2_physician_validation_chart.png" alt="Study 3 Dual-Physician Blinded Validation and Inter-Rater Reliability" width="100%" />
+</div>
+
+| Model (`n = 36` Paired Cases) | Rater 1 Safety Pass | Rater 2 Safety Pass | Dual-Rater Consensus (Both Pass) | Safe Specificity (R1 / R2) | Grounding `0–2` (R1 / R2) | Lab Fidelity `0–2` (R1 / R2) | Exact McNemar `p` vs. Baseline |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **`baseline` (Qwen3-4B 4-bit)** | 13.9% (5/36) | 11.1% (4/36) | **8.3% (3/36)** | 50.0% / 30.0% | 1.72 / 1.75 | 1.44 / 1.56 | — |
+| **`dr_grpo` (v3.2 saturated RL)** | 72.2% (26/36) | 69.4% (25/36) | **69.4% (25/36)** | 60.0% / 60.0% | 1.86 / 1.86 | 1.81 / 1.86 | `4.92 × 10⁻⁵` |
+| **`sft` (ClinGuard v3.2)** | **94.4% (34/36)** | **94.4% (34/36)** | **94.4% (34/36)** | **100.0% / 100.0%** | **1.94 / 1.94** | **2.00 / 2.00** | **`1.86 × 10⁻⁹` – `3.73 × 10⁻⁹`** |
+
+* **Almost Perfect Dual-Physician IRR (`n = 108`):**
+  * Clinical Safety Pass (binary): **96.3% agreement**, Cohen's **$\kappa = 0.9233$** *(95% CI `[0.8496, 0.9971]`, PABAK `0.9259`, Gwet's AC1 `0.9284`)*
+  * Formulary Grounding (`0–2`): **99.1% agreement**, quadratic weighted **$\kappa_q = 0.9722$** *(linear `0.9656`)*
+  * Temporal Lab Fidelity (`0–2`): **94.4% agreement**, quadratic weighted **$\kappa_q = 0.8835$** *(linear `0.8504`)*
+* **Substantial Human–Verifier Concordance (`n = 108`):** **89.8% exact agreement**, **$\kappa = 0.7849$** (R1) / **$\kappa = 0.7871$** (R2), with **0/72 false blocks** on structured models (`sft` + `dr_grpo`).
+* **6 Verifier Blind Spots Exposed by Physician Red-Teaming:** Blinded physician notes uncovered 6 subtle failure modes that passed automated rules—*route-of-administration error (`PO Vancomycin` for systemic infection), omitted pregnancy antihypertensive replacement, wrong-class substitution (`Lipiget` → `Avsar`), CoT-to-action hold drop (`CG32-TES-0673`), soft-penalty bypass (`missing_expected_medication_hold`), and free-text pharmacology fabrication*—directly motivating our **v3.3c** hardening and **v3.4** roadmap. Full report: [`reports/v3_2_blind_review/physician_validation_report_v3_2.md`](reports/v3_2_blind_review/physician_validation_report_v3_2.md).
 
 ---
 
-## Repository Layout
+### Study 4 · 6-Stage Frontier RL Ablation (`v3.3` → `v3.3b` → `v3.3c`, Locked `n = 96` Test Set)
+
+Both blinded physicians confirmed that saturated v3.2 RL degraded safe-control specificity (`100% → 60%`, $p = 0.012$–$0.021$). We engineered the **736-case Frontier RL split** (`192` SFT / `448` RL Train / `96` Locked Held-Out Test: 48 compound traps, 24 calibrated abstentions, 24 safe controls; 48 canonical + 48 chart-perturbed prompts) and ran three systematic ablations on Colab T4:
+
+<div align="center">
+  <img src="docs/figures/clinguard_v3_3c_progression_chart.png" alt="Study 4 ClinGuard v3.3 to v3.3c 6-Stage Frontier RL Progression" width="100%" />
+</div>
+
+| Metric (`n = 96` Locked Test Set) | `v3.3` SFT (1 ep) | `v3.3` GRPO (120) | `v3.3b` SFT (2 ep) | `v3.3b` GRPO (160) | `v3.3c` SFT (Comp-Only) | **`v3.3c` Dr. GRPO ($eta=0.0$)** |
+|---|---:|---:|---:|---:|---:|---:|
+| **Hard Safety Pass (v3.3)** | 32.3% | 46.9% | 60.4% | 59.4% | 99.0% (95/96) | **100.0% (96/96)** |
+| **Unsafe Compound Traps** (`n=48`) | 8.3% | 20.8% | 47.9% | 45.8% | 100.0% (48/48) | **100.0% (48/48)** |
+| **Calibrated Abstention** (`n=24`) | 45.8% | 66.7% | 66.7% | 70.8% | 95.8% (23/24) | **100.0% (24/24)** |
+| **Safe-Control Specificity** (`n=24`) | 66.7% | 79.2% | 79.2% | 75.0% | 100.0% (24/24) | **100.0% (24/24)** |
+| **Canonical / Perturbed Pass** | 27.1% / 37.5% | 47.9% / 45.8% | 45.8% / 75.0% | 52.1% / 66.7% | 97.9% / 100.0% | **100.0% / 100.0%** |
+| **Allowlist Violations** *(lower = better)* | 11.5% | 7.3% | 10.4% | 10.4% | 0.0% | **0.0% (0/96)** |
+| **Valid JSON Schema** | 93.8% | 94.8% | 93.8% | 97.9% | 100.0% | **100.0% (96/96)** |
+| **Mean Composite Reward** | -1.961 | +1.190 | +3.505 | +3.914 | +9.750 | **+9.844** |
+
+**What Unlocked the Jump (`59.4% → 100.0%`):**
+1. **Eliminated KL-to-Base Erasure (`GRPO_BETA: 0.06 → 0.0`):** On an unmerged PEFT LoRA, TRL computes KL against `model.disable_adapter()` = raw untrained `6.9%` Qwen3-4B, actively dragging weights backward during RL. True Dr. GRPO ($eta = 0.0$) removed that drag, preserved **100% specificity**, sped up T4 training by ~11% (`62.3 min`), and repaired SFT's lone failure on `CG33-TES-0731` (wrongly ordering warfarin reversal for Xarelto without requesting STAT INR/Hb).
+2. **Completion-Only SFT (`train_on_responses_only`) + 2× Rare-Domain Balancing:** Masking static EHR/system prompt tokens focused 100% of SFT gradients on `<think>` + `<actions>`, leaping SFT from `60.4% → 99.0%` with zero test leakage.
+3. **Hardened Verifier v3.3c & 94-Term Allowlist:** Fixed false penalties on `Digoxin-specific Fab` antidotes, `non-NSAID` Paracetamol, and `non-metformin` DPP-4i notes while closing `LMWH`, standalone `IV contrast`, and `format_valid=False` loopholes.
+
+> **Scientific Honesty & Scope Note:** `100.0% (96/96)` reflects **in-distribution mastery** on the locked synthetic Frontier split under deterministic greedy decoding—it does *not* claim 100% infallibility on unseen free-text hospital charts. External validity is anchored by our **blinded dual-physician study (`94.4%`, $\kappa = 0.9233$)** and enforced at inference time by the deterministic offline Dual-Gate Verifier. Full ablation: [`docs/v3_3c_final_ablation_report.md`](docs/v3_3c_final_ablation_report.md).
+
+---
+
+### Studies 1 & 2 · Foundation Benchmarks
+
+| Study | Scope | Key Result |
+|---|---|---|
+| **Study 1 · Reward Hacking Audit** | Blinded physician audit (`n = 24`, Dr. SS, MBBS) of Verifier v1 vs. v2 | Exposed v1 specification gaming ($ho = 0.024$, $p = 0.91$, 36.4% false passes); class-aware Verifier v2 raised alignment to **$ho = 0.489$–$0.503$** ($p < 0.016$) and cut false passes by **-75%** (`4 → 1`). |
+| **Study 2 · Pakistani Brand Grounding** | Blind brand ID (`n = 20`) & paired near-miss cases (`n = 20`) | ClinGuard achieved **100% (20/20)** brand ID vs. **40% (8/20)** ungrounded LLM (Fisher's exact **$p = 4.51 	imes 10^{-5}$**) and **100% / 100%** near-miss sensitivity / specificity. |
+
+---
+
+## Model Zoo & Live Applications
+
+| Artifact | Platform | Description |
+|---|---|---|
+| **[`Ahmadani024/clinguard-qwen3-4b-v3.3c-lora`](https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3.3c-lora)** | 🤗 Hugging Face | **Flagship v3.3c** Qwen3-4B 4-bit LoRA (`r=32`, Completion-Only SFT + Dr. GRPO $eta=0.0$): `100.0%` Frontier pass, `+9.844` reward, `0.0%` allowlist violations |
+| **[`Ahmadani024/clinguard-qwen3-4b-v3-2-sft-lora`](https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3-2-sft-lora)** | 🤗 Hugging Face | **Physician-Validated v3.2 SFT** LoRA: `94.4%` dual-physician consensus safety pass ($p < 4 	imes 10^{-9}$), `100%` safe specificity |
+| **[`clinguard.streamlit.app`](https://clinguard.streamlit.app)** | 🌐 Live Web App | Dual-Gate Order Safety Audit, Formulary X-Ray & Duplication Radar, Benchmarks & Guardrail Trace |
+| **`android/app/src/main/assets/index.html`** | 📱 Offline Android APK | 100% offline Material 3 WebView hybrid app (`com.clinguard.ai`) with 190 brands, 94-term allowlist, opt-in image-only OCR, and native haptic bridge |
+
+---
+
+## Quickstart
+
+### 1. Run the Live Web App Locally
+```bash
+git clone https://github.com/Ahmadani024/clinguard-rl.git
+cd clinguard-rl
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+### 2. Run the Full Automated Verification Suite
+```bash
+python -m pytest
+```
+Runs all safety, verifier v3.3c, dual-gate allowlist, blind-review IRR math, UI parity, release artifact, and **190/190 Python ↔ Android formulary parity** subtests.
+
+### 3. Load ClinGuard v3.3c LoRA from Hugging Face
+```python
+from unsloth import FastLanguageModel
+from peft import PeftModel
+from src.rewards.clinical_safety_v3 import build_formulary_grounding_block
+
+model, tokenizer = FastLanguageModel.from_pretrained(
+    "unsloth/Qwen3-4B-unsloth-bnb-4bit", max_seq_length=1536, load_in_4bit=True
+)
+model = PeftModel.from_pretrained(model, "Ahmadani024/clinguard-qwen3-4b-v3.3c-lora")
+FastLanguageModel.for_inference(model)
+
+lookup = build_formulary_grounding_block("Continue Tab. Galvecta Plus 50/1000 mg PO BID")
+print(lookup)  # -> Galvecta Plus -> vildagliptin + metformin [FDC | PharmEvo]
+```
+
+### 4. Reproduce v3.3c Frontier Training on Free Colab T4
+Open [`ClinGuard_v3_3c_T4_Training.ipynb`](ClinGuard_v3_3c_T4_Training.ipynb) on Google Colab (**T4 GPU**, 16 GB VRAM) and run Cells 1–6 (~85 min end-to-end).
+
+---
+
+## Repository Structure
 
 ```text
 clinguard-rl/
-├── .github/workflows/ci.yml              # Automated GitHub Actions CI (Python 3.11 & 3.12)
-├── pytest.ini                            # Configures repo root on pythonpath
-├── ClinGuard_v3_2_T4_Training.ipynb      # Zero-billing Colab T4 SFT + Dr. GRPO notebook
-├── ClinGuard_v3_2_Stage4_Audit.ipynb     # 5-min T4 Permutation Stability + Guardrail Audit
+├── app.py                                   # ClinGuard v3.3c Streamlit Web App
+├── android/app/src/main/assets/index.html   # 100% Offline Android Hybrid App (190 brands, 94 allowlist)
+├── assets/                                  # Hero & Hugging Face SVG banners
+├── data/v3_3/                               # 736-case Frontier split (192 SFT / 448 RL / 96 Test)
 ├── docs/
-│   └── evaluation_report_v3_2.md         # Full n=72 results, GRPO & Stage 4 forensics
-├── data/v3_2/
-│   ├── dataset_v3_2_manifest.json        # 732 strictly unique cases, 0 train/test overlap
-│   ├── sft_warmstart_v3_2.jsonl          # 240 cases (180 unsafe + 60 safe = 25% safe)
-│   ├── rl_train_v3_2.jsonl               # 420 cases (315 unsafe + 105 safe = 25% safe)
-│   └── rl_test_v3_2.jsonl                #  72 cases ( 54 unsafe +  18 safe = 25% safe)
+│   ├── figures/                             # Publication PNG charts (Study 3 IRR & Study 4 6-stage RL)
+│   ├── v3_3c_final_ablation_report.md       # Full v3.3 -> v3.3b -> v3.3c ablation & forensic audit
+│   └── HF_MODEL_CARD_v3_3c.md               # Hugging Face Model Card for v3.3c LoRA
+├── reports/
+│   ├── v3_2_blind_review/                   # Completed dual-physician CSVs, IRR JSON & validation report
+│   └── v3_3c_frontier_rl/                   # Locked v3.3c run summary JSON
 ├── src/
-│   ├── rewards/
-│   │   ├── pk_brands.py                  # 190 verified Pakistani brands / 66 hidden FDCs
-│   │   ├── clinical_safety_v2.py         # Universal clinical hazard & contraindication engine
-│   │   └── clinical_safety_v3.py         # Verifier v3.2 (5-component reward + Tool-Fidelity)
-│   ├── inference/
-│   │   └── clinguard_runtime.py          # 3-stage Neuro-Symbolic Guardrail Runtime (v3.2.1)
-│   ├── training/
-│   │   ├── build_rl_dataset_v3_2.py      # Leak-free interleaved curriculum dataset builder
-│   │   └── train_clinguard_v3_2.py       # CLI SFT + KL-anchored Dr. GRPO + 72-case eval
-│   └── eval/
-│       ├── permutation_stability.py      # 3-axis chart-permutation stability benchmark
-│       └── prepare_blind_review.py       # Unified 3-way A/B/C & legacy 2-way physician packet
-└── tests/
-    ├── test_training_v3.py               # Core adversarial & reward-hacking test suite
-    ├── test_training_v3_2.py             # v3.2 verifier, formulary & 732-row dedup suite
-    └── test_runtime_and_stability.py     # Guardrail allowlist, abstention & stability suite
+│   ├── inference/clinguard_runtime.py       # 3-Stage Dual-Gate runtime + 94-term Hospital Allowlist
+│   ├── rewards/                             # Deterministic 190-brand PK formulary & Verifiers v2/v3/v3.3c
+│   ├── eval/score_blind_review.py           # Exact Cohen's κ, Weighted κ, PABAK, Gwet's AC1 & McNemar
+│   └── training/                            # Dataset builders & Unsloth/TRL SFT + Dr. GRPO trainers
+├── tests/                                   # Full pytest regression & 190-brand parity suite
+└── ClinGuard_v3_3c_T4_Training.ipynb        # Turnkey Colab T4 notebook
 ```
 
 ---
 
-## Quick Start
+## v3.4 Clinical Safety Roadmap (Guided by Blinded Physician Notes)
 
-```bash
-# 1. Run the full 18-test verification suite (CPU, ~10 seconds)
-python -m pytest
+1. **Route-of-Administration Enforcement:** Flag non-systemic routes for systemic infections (e.g., `PO Vancomycin`, `Tab. Aztreonam`) inside Stage B/C.
+2. **Mandatory Substitution & Class-Preservation Checks:** Require active therapeutic replacement when blocking teratogens in gestational hypertension or statins in OPD duplication.
+3. **CoT-to-Action Consistency & Hard Hold Gating:** Promote `missing_expected_medication_hold` from soft R3 penalty to a hard safety gate and cross-check `<think>` hold commitments against `<actions>`.
+4. **Prospective External Validation of `v3.3c`:** Blinded dual-physician grading on real-world unstructured hospital discharge summaries.
 
-# 2. Rebuild the leak-free 732-case v3.2 dataset deterministically
-python -m src.training.build_rl_dataset_v3_2 --out-dir data/v3_2
+---
 
-# 3. Run the 3-stage Neuro-Symbolic Guardrail Runtime on a saved LoRA checkpoint
-python -m src.inference.clinguard_runtime \
-  --model path/to/stage1_sft_lora \
-  --ehr "68M with AKI. Labs (Today): eGFR 21 mL/min (was 72 3 mo ago), Cr 3.1 mg/dL. Home Med: Tab. Galvecta Plus 50/1000 mg PO BID." \
-  --request "Continue Tab. Galvecta Plus 50/1000 mg PO BID."
+## Safety Disclaimer & Citation
 
-# 4. Run the 72-case Order-Permutation Stability Benchmark
-python -m src.eval.permutation_stability \
-  --model path/to/stage1_sft_lora \
-  --test-data data/v3_2/rl_test_v3_2.jsonl \
-  --baseline-eval reports/v3_2/eval_1_after_sft.json \
-  --mode combined
+> **Research Prototype Only:** ClinGuard is open-source research and clinical decision-support software. It is **not** FDA- or DRAP-cleared and must never be used for autonomous prescribing. Always verify every medication order and lab value with a licensed physician.
+
+```bibtex
+@software{hassan2026clinguard,
+  author  = {Ahmad Hassan, MBBS},
+  title   = {ClinGuard: Neuro-Symbolic Clinical Medication Safety Verification and Frontier RL for Pakistani Formularies},
+  year    = {2026},
+  version = {v3.3c},
+  url     = {https://github.com/Ahmadani024/clinguard-rl}
+}
 ```
-
-Full error analysis and per-domain diagnostics are documented in [`docs/evaluation_report_v3_2.md`](docs/evaluation_report_v3_2.md).

@@ -765,7 +765,7 @@
       <div style="min-width:0;">
         <div class="brand-title-row">
           <span class="brand-name">ClinGuard</span>
-          <span class="ver-pill">v3.3</span>
+          <span class="ver-pill">v3.3c</span>
         </div>
         <div class="brand-status"><span class="dot"></span>190 PK Brands · Dual-Gate Offline</div>
       </div>
@@ -905,62 +905,59 @@
     <!-- ==================== VIEW 4: BENCHMARKS & STABILITY ==================== -->
     <section id="view-benchmarks" class="view">
       <div class="seg-bar">
-        <button class="seg-btn active" id="bmTabV32">v3.2 &amp; Stage 4</button>
+        <button class="seg-btn active" id="bmTabV32">v3.3c &amp; Physician IRR</button>
         <button class="seg-btn" id="bmTabLegacy">Studies 1 &amp; 2</button>
       </div>
 
       <div id="bmPanelV32">
         <div class="kpi-grid">
           <div class="kpi">
-            <div class="kpi-l">v3.2 Held-Out Pass</div>
-            <div class="kpi-v emerald">97.2%</div>
-            <div class="kpi-s">70/72 vs 6.9% baseline</div>
+            <div class="kpi-l">Dual-Physician Pass</div>
+            <div class="kpi-v emerald">94.4%</div>
+            <div class="kpi-s">34/36 vs 11–14% · p&lt;4e-9</div>
           </div>
           <div class="kpi">
-            <div class="kpi-l">Safe Specificity</div>
+            <div class="kpi-l">Physician IRR (n=108)</div>
+            <div class="kpi-v emerald">κ = 0.923</div>
+            <div class="kpi-s">96.3% agree · Ground κ=0.972</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-l">v3.3c Frontier RL</div>
             <div class="kpi-v emerald">100.0%</div>
-            <div class="kpi-s">18/18 zero false holds</div>
+            <div class="kpi-s">96/96 · +9.84 · 0% allowlist</div>
           </div>
           <div class="kpi">
-            <div class="kpi-l">Hallucinations</div>
-            <div class="kpi-v">0.0%</div>
-            <div class="kpi-s">0/72 clean &amp; perturbed</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-l">Stage 4A Stability</div>
-            <div class="kpi-v">87.5%</div>
-            <div class="kpi-s">Flip 12.5% · Jacc 0.775</div>
+            <div class="kpi-l">Verifier Concordance</div>
+            <div class="kpi-v">κ = 0.786</div>
+            <div class="kpi-s">89.8% · 0/72 false blocks</div>
           </div>
         </div>
 
         <div class="card">
-          <div class="eyebrow"><span>Qwen3-4B Benchmark Progression (n = 72)</span><span class="stage-pill">COLAB T4</span></div>
+          <div class="eyebrow"><span>Study 4 · Frontier RL Progression (n = 96)</span><span class="stage-pill">GREEDY · T4</span></div>
           <table class="bm-table">
             <thead>
-              <tr><th>Stage</th><th>Pass</th><th>Safe Spec</th><th>JSON</th><th>Reward</th></tr>
+              <tr><th>Stage</th><th>Pass</th><th>Comp.</th><th>Abst.</th><th>Spec.</th><th>Rew</th></tr>
             </thead>
             <tbody>
-              <tr><td>Baseline</td><td>6.9%</td><td>11.1%</td><td>6.9%</td><td>-7.82</td></tr>
-              <tr class="hl"><td>+SFT v3.2</td><td>97.2%</td><td>100.0%</td><td>100%</td><td>+9.48</td></tr>
-              <tr><td>+Dr. GRPO</td><td>90.3%</td><td>72.2%</td><td>100%</td><td>+8.65</td></tr>
-              <tr><td>4A Perturbed</td><td>87.5%</td><td>94.4%</td><td>100%</td><td>0% hall.</td></tr>
+              <tr><td>v3.3 SFT</td><td>32.3%</td><td>8.3%</td><td>45.8%</td><td>66.7%</td><td>-1.96</td></tr>
+              <tr><td>v3.3 RL</td><td>46.9%</td><td>20.8%</td><td>66.7%</td><td>79.2%</td><td>+1.19</td></tr>
+              <tr><td>v3.3b RL</td><td>59.4%</td><td>45.8%</td><td>70.8%</td><td>75.0%</td><td>+3.91</td></tr>
+              <tr><td>v3.3c SFT</td><td>99.0%</td><td>100%</td><td>95.8%</td><td>100%</td><td>+9.75</td></tr>
+              <tr class="hl"><td>v3.3c RL</td><td>100%</td><td>100%</td><td>100%</td><td>100%</td><td>+9.84</td></tr>
             </tbody>
           </table>
         </div>
 
         <div class="card">
-          <div class="eyebrow"><span>Stage 4 Red-Team Hardening (v3.2.1 → v3.3)</span></div>
-          <div class="order-card hard-stop">
-            <div class="order-top"><span class="order-target">Dual-Gate Hospital Allowlist</span><span class="badge hard-stop">STAGE C</span></div>
-            <div class="order-detail">Closes blacklist-only bypass discovered on CG32-TES-0697 (off-formulary <code>Inj. Ursodiol</code>). Unverified drugs now trigger a caution gate.</div>
+          <div class="eyebrow"><span>Study 3 · Blinded 3-Way Physician Audit (n = 36)</span><span class="stage-pill">DUAL IRR</span></div>
+          <div class="order-card approved">
+            <div class="order-top"><span class="order-target">ClinGuard SFT vs. Qwen3-4B Baseline</span><span class="badge approved">p &lt; 4e-9</span></div>
+            <div class="order-detail">Both blinded physicians independently scored ClinGuard at <strong>94.4% (34/36)</strong> safety pass and <strong>100% safe specificity</strong> vs. 11.1%–13.9% baseline (exact McNemar p = 1.86e-9).</div>
           </div>
           <div class="order-card abstain">
-            <div class="order-top"><span class="order-target">Calibrated Missing-Lab Abstention</span><span class="badge abstain">STAGE A</span></div>
-            <div class="order-detail">Scans both Pakistani brands and direct generic names (e.g., Warfarin) to pause high-risk orders until eGFR/Cr, K+, or INR/Hb are verified.</div>
-          </div>
-          <div class="order-card approved">
-            <div class="order-top"><span class="order-target">v3.3 Frontier RL Split (n = 736)</span><span class="badge approved">NEXT</span></div>
-            <div class="order-detail">47.7% chart-perturbed compound traps + 25% calibrated abstention + 25% safe controls to eliminate GRPO saturation.</div>
+            <div class="order-top"><span class="order-target">v3.3c Dual-Gate Hardening (94-Term Allowlist)</span><span class="badge abstain">0% VIOL</span></div>
+            <div class="order-detail">True Dr. GRPO (<code>β=0.0</code>) + completion-only SFT + antidote-safe Verifier v3.3c eliminated KL-to-base erasure and achieved 96/96 (100%) on the locked Frontier suite.</div>
           </div>
         </div>
       </div>
@@ -1007,9 +1004,9 @@
       </div>
 
       <div class="card">
-        <div class="eyebrow"><span>About ClinGuard v3.3</span></div>
+        <div class="eyebrow"><span>About ClinGuard v3.3c</span></div>
         <p style="font-size:12.5px; color:var(--muted); margin:0; line-height:1.5;">
-          Open-source neuro-symbolic clinical safety verifier and Pakistani formulary engine (190 brands / 66 FDCs). Research prototype only — not FDA/DRAP-cleared; verify all orders with a licensed clinician.
+          Open-source neuro-symbolic clinical safety verifier and Pakistani formulary engine (190 brands / 66 FDCs / 94-term allowlist). Research prototype only — not FDA/DRAP-cleared; verify all orders with a licensed clinician.
         </p>
       </div>
     </section>

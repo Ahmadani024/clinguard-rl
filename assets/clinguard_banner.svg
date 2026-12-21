@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="ClinGuard v3.3c — Neuro-Symbolic Clinical Medication Safety">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#071529"/>
+      <stop offset="55%" stop-color="#0b1f3a"/>
+      <stop offset="100%" stop-color="#0f4c5c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="300" rx="20" fill="url(#bgGrad)"/>
+  <g opacity="0.12" stroke="#5eead4" stroke-width="1">
+    <line x1="0" y1="75" x2="1200" y2="75"/>
+    <line x1="0" y1="150" x2="1200" y2="150"/>
+    <line x1="0" y1="225" x2="1200" y2="225"/>
+    <line x1="900" y1="0" x2="900" y2="300"/>
+    <line x1="1050" y1="0" x2="1050" y2="300"/>
+  </g>
+  <g transform="translate(56, 62)">
+    <rect x="0" y="0" width="84" height="84" rx="20" fill="#14b8a6" fill-opacity="0.16" stroke="#5eead4" stroke-opacity="0.55" stroke-width="2"/>
+    <path d="M42 14 L66 23 V42 C66 57 55 68 42 73 C29 68 18 57 18 42 V23 Z" fill="none" stroke="#5eead4" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M42 30 V54 M30 42 H54" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+  </g>
+  <text x="164" y="102" fill="#ffffff" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="44" font-weight="800" letter-spacing="-0.8">ClinGuard</text>
+  <rect x="394" y="69" width="236" height="32" rx="16" fill="#14b8a6" fill-opacity="0.2" stroke="#5eead4" stroke-opacity="0.55" stroke-width="1.2"/>
+  <text x="512" y="90" text-anchor="middle" fill="#99f6e4" font-family="Consolas, Menlo, monospace" font-size="14" font-weight="700">v3.3c · NEURO-SYMBOLIC RL</text>
+  <text x="164" y="138" fill="#cbd5e1" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="19" font-weight="500">Clinical Medication Safety Agent &amp; Dual-Gate Deterministic Verifier for Pakistan</text>
+  <g transform="translate(56, 186)">
+    <rect x="0" y="0" width="256" height="72" rx="14" fill="#ffffff" fill-opacity="0.07" stroke="#5eead4" stroke-opacity="0.32"/>
+    <text x="18" y="26" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">BLINDED DUAL-PHYSICIAN STUDY</text>
+    <text x="18" y="54" fill="#5eead4" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800">94.4% Pass · κ = 0.923</text>
+    <rect x="276" y="0" width="256" height="72" rx="14" fill="#ffffff" fill-opacity="0.07" stroke="#38bdf8" stroke-opacity="0.32"/>
+    <text x="294" y="26" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">FRONTIER RL SUITE (n = 96)</text>
+    <text x="294" y="54" fill="#7dd3fc" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800">100.0% · +9.84 Reward</text>
+    <rect x="552" y="0" width="256" height="72" rx="14" fill="#ffffff" fill-opacity="0.07" stroke="#a5b4fc" stroke-opacity="0.32"/>
+    <text x="570" y="26" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">PAKISTANI FORMULARY ENGINE</text>
+    <text x="570" y="54" fill="#e0e7ff" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800">190 Brands · 66 FDCs</text>
+    <rect x="828" y="0" width="260" height="72" rx="14" fill="#ffffff" fill-opacity="0.07" stroke="#fcd34d" stroke-opacity="0.35"/>
+    <text x="846" y="26" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700">OFFLINE DUAL-GATE SAFETY</text>
+    <text x="846" y="54" fill="#fde68a" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800">Web + Android APK</text>
+  </g>
+</svg>

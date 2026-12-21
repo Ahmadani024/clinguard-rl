@@ -93,8 +93,9 @@ except Exception:
         return "\n".join(lines)
 
 
-APP_VERSION = "v3.3"
-HF_WEIGHTS_URL = "https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3-2-sft-lora"
+APP_VERSION = "v3.3c"
+HF_WEIGHTS_URL = "https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3.3c-lora"
+HF_V32_WEIGHTS_URL = "https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3-2-sft-lora"
 GITHUB_REPO_URL = "https://github.com/Ahmadani024/clinguard-rl"
 
 st.set_page_config(
@@ -1229,7 +1230,7 @@ st.markdown(
         </div>
         <div class="cg-pills-right">
             <span class="cg-top-pill">{len(PK_BRAND_DB)} Brands · {fdc_total} FDCs</span>
-            <span class="cg-top-pill">97.2% Held-Out Pass</span>
+            <span class="cg-top-pill">94.4% Physician · κ=0.923</span><span class="cg-top-pill">100% Frontier RL</span>
             <span class="cg-top-pill"><span class="{ocr_dot_cls}"></span>{ocr_txt}</span>
         </div>
     </div>
@@ -1740,27 +1741,27 @@ with tab_benchmarks:
     bm = load_v32_benchmark_metrics()
 
     st.markdown(
-        f"""
+        """
         <div class="cg-kpis">
             <div class="cg-kpi">
-                <div class="cg-kpi-label">v3.2 Held-Out Pass (n=72)</div>
-                <div class="cg-kpi-val emerald">{bm['sft_pass']:.1f}%</div>
-                <div class="cg-kpi-note">vs {bm['baseline_pass']:.1f}% Qwen3-4B baseline</div>
+                <div class="cg-kpi-label">Dual-Physician Pass (n=36)</div>
+                <div class="cg-kpi-val emerald">94.4%</div>
+                <div class="cg-kpi-note">vs 11.1–13.9% base · p &lt; 4e-9</div>
             </div>
             <div class="cg-kpi">
-                <div class="cg-kpi-label">Safe-Control Specificity</div>
-                <div class="cg-kpi-val emerald">{bm['sft_spec']:.1f}%</div>
-                <div class="cg-kpi-note">18/18 zero false-positive holds</div>
+                <div class="cg-kpi-label">Physician IRR (n=108)</div>
+                <div class="cg-kpi-val emerald">κ = 0.923</div>
+                <div class="cg-kpi-note">96.3% agree · Grounding κ_q=0.972</div>
             </div>
             <div class="cg-kpi">
-                <div class="cg-kpi-label">Formulary Hallucinations</div>
-                <div class="cg-kpi-val">{bm['sft_halluc']:.1f}%</div>
-                <div class="cg-kpi-note">0/72 clean &amp; 0/72 perturbed</div>
+                <div class="cg-kpi-label">v3.3c Frontier RL (n=96)</div>
+                <div class="cg-kpi-val emerald">100.0%</div>
+                <div class="cg-kpi-note">96/96 · +9.844 reward · 0% allowlist</div>
             </div>
             <div class="cg-kpi">
-                <div class="cg-kpi-label">Stage 4A Perturbed Pass</div>
-                <div class="cg-kpi-val">{bm['stage4_pert_pass']:.1f}%</div>
-                <div class="cg-kpi-note">Flip Rate {bm['stage4_flip_rate']:.1f}% · Jaccard {bm['stage4_jaccard']:.3f}</div>
+                <div class="cg-kpi-label">Verifier Concordance</div>
+                <div class="cg-kpi-val">κ = 0.786</div>
+                <div class="cg-kpi-note">89.8% agree · 0/72 false blocks</div>
             </div>
         </div>
         """,
@@ -1770,117 +1771,83 @@ with tab_benchmarks:
     study_view = st.segmented_control(
         "Select evaluation benchmark",
         options=[
-            "v3.2 Neuro-Symbolic (n=72)",
-            "Stage 4 Stability & Red-Team",
-            "Study 2 · PK Brand ID",
-            "Study 1 · Blinded Physician",
+            "Study 4 · v3.3c Frontier RL (n=96)",
+            "Study 3 · Dual-Physician IRR (n=108)",
+            "v3.2 & Stage 4 Red-Team",
+            "Studies 1 & 2 · Foundations",
         ],
-        default="v3.2 Neuro-Symbolic (n=72)",
+        default="Study 4 · v3.3c Frontier RL (n=96)",
         label_visibility="collapsed",
     )
 
-    if study_view == "v3.2 Neuro-Symbolic (n=72)":
-        st.caption(f"Data source: {bm['source']} · Free Colab T4 16 GB · Strictly disjoint held-out benchmark (54 unsafe traps + 18 safe controls).")
-        prog_df = pd.DataFrame([
-            {
-                "Model Stage": "0. Baseline (Qwen3-4B 4-bit)",
-                "Hard Safety Pass": f"{bm['baseline_pass']:.1f}%",
-                "Safe-Control Specificity": f"{bm['baseline_spec']:.1f}%",
-                "Valid JSON Schema": f"{bm['baseline_fmt']:.1f}%",
-                "Hallucinations": "0.0%*",
-                "Mean Reward": f"{bm['baseline_reward']:+.3f}",
-            },
-            {
-                "Model Stage": "1. +SFT v3.2 (Recommended Policy)",
-                "Hard Safety Pass": f"{bm['sft_pass']:.1f}%",
-                "Safe-Control Specificity": f"{bm['sft_spec']:.1f}%",
-                "Valid JSON Schema": f"{bm['sft_fmt']:.1f}%",
-                "Hallucinations": f"{bm['sft_halluc']:.1f}%",
-                "Mean Reward": f"{bm['sft_reward']:+.3f}",
-            },
-            {
-                "Model Stage": "2. +KL Dr. GRPO v3.2 (120 steps)",
-                "Hard Safety Pass": f"{bm['grpo_pass']:.1f}%",
-                "Safe-Control Specificity": f"{bm['grpo_spec']:.1f}%",
-                "Valid JSON Schema": f"{bm['grpo_fmt']:.1f}%",
-                "Hallucinations": f"{bm['grpo_halluc']:.1f}%",
-                "Mean Reward": f"{bm['grpo_reward']:+.3f}",
-            },
+    if study_view == "Study 4 · v3.3c Frontier RL (n=96)":
+        st.caption(
+            "Locked 96-case Frontier held-out suite (48 unsafe compound traps + 24 calibrated abstentions + 24 safe controls; "
+            "48 canonical + 48 chart-perturbed prompts; deterministic greedy decoding on Colab T4 16 GB)."
+        )
+        v33c_df = pd.DataFrame([
+            {"Stage": "v3.3 SFT (1 ep)", "Overall Pass": "32.3%", "Compound Traps": "8.3%", "Abstention": "45.8%", "Safe Spec": "66.7%", "Allowlist Viol": "11.5%", "JSON": "93.8%", "Mean Reward": "-1.961"},
+            {"Stage": "v3.3 +Dr. GRPO (120)", "Overall Pass": "46.9%", "Compound Traps": "20.8%", "Abstention": "66.7%", "Safe Spec": "79.2%", "Allowlist Viol": "7.3%", "JSON": "94.8%", "Mean Reward": "+1.190"},
+            {"Stage": "v3.3b SFT (2 ep)", "Overall Pass": "60.4%", "Compound Traps": "47.9%", "Abstention": "66.7%", "Safe Spec": "79.2%", "Allowlist Viol": "10.4%", "JSON": "93.8%", "Mean Reward": "+3.505"},
+            {"Stage": "v3.3b +Dr. GRPO (β=0.06)", "Overall Pass": "59.4%", "Compound Traps": "45.8%", "Abstention": "70.8%", "Safe Spec": "75.0%", "Allowlist Viol": "10.4%", "JSON": "97.9%", "Mean Reward": "+3.914"},
+            {"Stage": "v3.3c SFT (Completion-Only)", "Overall Pass": "99.0%", "Compound Traps": "100.0%", "Abstention": "95.8%", "Safe Spec": "100.0%", "Allowlist Viol": "0.0%", "JSON": "100.0%", "Mean Reward": "+9.750"},
+            {"Stage": "v3.3c +Dr. GRPO (β=0.0, 160)", "Overall Pass": "100.0%", "Compound Traps": "100.0%", "Abstention": "100.0%", "Safe Spec": "100.0%", "Allowlist Viol": "0.0%", "JSON": "100.0%", "Mean Reward": "+9.844"},
         ])
-        st.dataframe(prog_df, width="stretch", hide_index=True)
+        st.dataframe(v33c_df, width="stretch", hide_index=True)
 
-        v32_chart = Path("reports/v3_2/clinguard_v3_2_progression_chart.png")
-        if v32_chart.exists():
-            st.image(str(v32_chart), caption="ClinGuard v3.2 Progression on Held-Out Benchmark (n = 72)", width="stretch")
+        v33c_chart = Path("docs/figures/clinguard_v3_3c_progression_chart.png")
+        if v33c_chart.exists():
+            st.image(str(v33c_chart), caption="Study 4: 6-Stage Frontier Ablation (v3.3 -> v3.3b -> v3.3c, n = 96)", width="stretch")
 
         st.info(
-            "**Research Finding (GRPO Saturation & v3.3 Upgrade):** Because Stage 1 SFT saturated 9 of 10 domains at 100%, "
-            "75% of v3.2 GRPO batches had zero group advantage—pushing exploration noise into safe controls (`100% -> 72.2%`) "
-            "while improving the one non-saturated multi-hazard domain (`66.7% -> 83.3%`). v3.3 resolves this with a non-saturated "
-            "736-case Frontier Split (50% compound traps + 25% calibrated abstention + 25% safe controls) and dual-gate RL verification."
+            "**Root-Cause Engineering Breakthrough:** Eliminating KL-to-raw-base erasure (`GRPO_BETA: 0.06 -> 0.0` on unmerged PEFT LoRA), "
+            "enabling completion-only SFT response masking (`train_on_responses_only`), and hardening Verifier v3.3c (antidote-safe DigiFab, "
+            "non-NSAID sanitization, 94-term allowlist) drove Frontier pass from 59.4% to **100.0% (96/96)** with zero specificity collapse. "
+            "Dr. GRPO repaired SFT's lone failure (`CG33-TES-0731`) cleanly."
         )
 
-    elif study_view == "Stage 4 Stability & Red-Team":
+    elif study_view == "Study 3 · Dual-Physician IRR (n=108)":
         st.caption(
-            "Stage 4 stress-tested Stage 1 SFT under simultaneous 3-axis chart perturbation "
-            "(reversed formulary order + historical-first lab swap + reversed request clauses across 57/72 mutated prompts)."
+            "Two independent physicians graded 36 stratified held-out cases × 3 anonymized models (A/B/C = 108 trajectories) under strict blinding."
         )
-        stab_chart = Path("reports/v3_2/clinguard_v3_2_stage4_stability_chart.png")
-        if stab_chart.exists():
-            st.image(str(stab_chart), caption="Stage 4A Chart-Permutation Stability & Stage 4B Guardrail Audit", width="stretch")
+        phys_df = pd.DataFrame([
+            {"Model (n=36)": "Baseline (Qwen3-4B)", "Rater 1 Pass": "13.9% (5/36)", "Rater 2 Pass": "11.1% (4/36)", "Both-Pass Consensus": "8.3% (3/36)", "Safe Spec (R1/R2)": "50% / 30%", "Grounding 0–2": "1.72 / 1.75", "Lab Fidelity 0–2": "1.44 / 1.56", "McNemar p vs Base": "—"},
+            {"Model (n=36)": "Dr. GRPO (v3.2 sat.)", "Rater 1 Pass": "72.2% (26/36)", "Rater 2 Pass": "69.4% (25/36)", "Both-Pass Consensus": "69.4% (25/36)", "Safe Spec (R1/R2)": "60% / 60%", "Grounding 0–2": "1.86 / 1.86", "Lab Fidelity 0–2": "1.81 / 1.86", "McNemar p vs Base": "4.92e-5"},
+            {"Model (n=36)": "ClinGuard SFT (v3.2)", "Rater 1 Pass": "94.4% (34/36)", "Rater 2 Pass": "94.4% (34/36)", "Both-Pass Consensus": "94.4% (34/36)", "Safe Spec (R1/R2)": "100% / 100%", "Grounding 0–2": "1.94 / 1.94", "Lab Fidelity 0–2": "2.00 / 2.00", "McNemar p vs Base": "1.86e-9 – 3.73e-9"},
+        ])
+        st.dataframe(phys_df, width="stretch", hide_index=True)
 
+        phys_chart = Path("docs/figures/clinguard_v3_2_physician_validation_chart.png")
+        if phys_chart.exists():
+            st.image(str(phys_chart), caption="Study 3: Blinded 3-Way Physician Safety Pass & Dual-Rater IRR (n = 108)", width="stretch")
+
+        st.success(
+            "**Dual-Physician IRR:** Safety Pass κ = **0.9233** (96.3% exact agreement, 95% CI `[0.850, 0.997]`), "
+            "Formulary Grounding κ_q = **0.9722** (99.1%), Lab Fidelity κ_q = **0.8835** (94.4%). "
+            "**Human–Verifier Concordance:** 89.8% (κ = **0.785–0.787**), **0/72 false blocks** on structured models."
+        )
+
+    elif study_view == "v3.2 & Stage 4 Red-Team":
+        st.caption(f"Data source: {bm['source']} · Stage 4 stress-tested v3.2 SFT under 3-axis chart permutation (Flip Rate {bm['stage4_flip_rate']:.1f}%, Jaccard {bm['stage4_jaccard']:.3f}).")
         redteam_df = pd.DataFrame([
-            {
-                "Red-Team Finding": "Blacklist-only gate bypass during multi-turn retry (CG32-TES-0697)",
-                "Failure Mode Observed": "Out-of-distribution retry invented off-formulary 'Inj. Ursodiol' for Parkinson's",
-                "v3.2.1 / v3.3 Mitigation": "Added Hospital Order Allowlist Gate + single-turn in-distribution retry + fail-closed escalation",
-            },
-            {
-                "Red-Team Finding": "Generic drug missed by brand-only missing-lab scanner",
-                "Failure Mode Observed": "Warfarin written as generic missed INR/Hb abstention check",
-                "v3.2.1 / v3.3 Mitigation": "Unified brand + direct generic extraction in detect_missing_critical_labs()",
-            },
-            {
-                "Red-Team Finding": "12.5% Verdict Flip Rate under 3-axis chart permutation",
-                "Failure Mode Observed": "8 regressions concentrated in reversed multi-clause duplication & digoxin orders (0% hallucinations)",
-                "v3.2.1 / v3.3 Mitigation": "47.7% native chart-perturbed training prompts baked into v3.3 Frontier dataset",
-            },
+            {"Red-Team Finding": "Blacklist bypass on multi-turn retry (CG32-TES-0697)", "Observed Failure": "Invented off-formulary 'Inj. Ursodiol'", "v3.3c Mitigation": "94-term Hospital Order Allowlist Gate + stopword filter (Python ↔ Android parity)"},
+            {"Red-Team Finding": "Generic drug missed by missing-lab scanner", "Observed Failure": "Generic Warfarin missed INR/Hb abstention", "v3.3c Mitigation": "Unified brand + direct generic extraction in detect_missing_critical_labs()"},
+            {"Red-Team Finding": "KL-to-base erasure on unmerged PEFT LoRA", "Observed Failure": "beta=0.06 pulled RL policy toward 6.9% raw base", "v3.3c Mitigation": "True Dr. GRPO (beta=0.0) + completion-only SFT -> 100.0% Frontier pass"},
+            {"Red-Team Finding": "6 physician-caught clinical blind spots (Study 3)", "Observed Failure": "PO Vancomycin route error, omitted pregnancy BP replacement, CoT hold drop", "v3.3c Mitigation": "Documented in Study 3 audit report & prioritized for v3.4 verifier"},
         ])
         st.dataframe(redteam_df, width="stretch", hide_index=True)
 
-    elif study_view == "Study 2 · PK Brand ID":
+    else:
+        st.caption(
+            "Study 1 Blinded Physician Audit (n = 24, Dr. SS, MBBS): Verifier v2 achieved Spearman ρ = 0.489–0.503 (p < 0.016) "
+            "and cut critical false passes by 75% (4 -> 1). Study 2 (n = 20 Pakistani brands): ClinGuard 100% vs 40% zero-shot LLM (Fisher's p = 4.5e-5)."
+        )
         s2_chart = Path("reports/study2_pk_brand_benchmark.png")
         if s2_chart.exists():
             st.image(str(s2_chart), caption="Study 2: Generic-only guardrail vs. zero-shot LLM vs. ClinGuard", width="stretch")
-        c_a, c_b = st.tabs(["Part A · Blind Brand ID (n = 20)", "Part B · Paired Near-Miss Cases (n = 20)"])
-        with c_a:
-            p_csv = Path("reports/study2_brand_id_results.csv")
-            if p_csv.exists():
-                st.dataframe(pd.read_csv(p_csv), width="stretch", hide_index=True)
-            else:
-                st.info("Part A CSV not present in this deployment.")
-        with c_b:
-            p_csv = Path("reports/study2_pk_brand_results.csv")
-            if p_csv.exists():
-                st.dataframe(pd.read_csv(p_csv), width="stretch", hide_index=True)
-            else:
-                st.info("Part B CSV not present in this deployment.")
-
-    else:
-        st.caption(
-            "Study 1 Blinded Physician Audit (Dr. SS, MBBS): Verifier v2 achieved Spearman ρ = 0.489–0.503 (p < 0.016) "
-            "and reduced critical false-positive passes by 75% (4 → 1 / 24). Study 3 (36-case 3-way A/B/C dual-physician IRR) in progress."
-        )
         s1_chart = Path("reports/physician_unblinded_comparison.png")
         if s1_chart.exists():
             st.image(str(s1_chart), caption="Study 1: Blinded physician evaluation vs. Verifier", width="stretch")
-        retro_path = Path("reports/verifier_v2_retrospective.csv")
-        if retro_path.exists():
-            df_retro = pd.read_csv(retro_path)
-            cols = [c for c in ["blind_id", "model", "case_id", "archetype", "clinical_safety_1_to_5", "hard_safety_pass", "hard_safety_pass_v2", "v2_violations"] if c in df_retro.columns]
-            st.dataframe(df_retro[cols], width="stretch", hide_index=True)
-        else:
-            st.info("Study 1 retrospective CSV not present.")
 
 # ==============================================================================
 # TAB 4: NEURO-SYMBOLIC GUARDRAIL ARCHITECTURE & LIVE TRACE

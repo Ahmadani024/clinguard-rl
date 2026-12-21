@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 132" width="1200" height="132" role="img" aria-label="ClinGuard Qwen3-4B LoRA Weights on Hugging Face">
+  <defs>
+    <linearGradient id="hfBg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="60%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#3b2608"/>
+    </linearGradient>
+    <linearGradient id="hfGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="132" rx="16" fill="url(#hfBg)" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="1.5"/>
+  <g transform="translate(32, 26)">
+    <circle cx="40" cy="40" r="36" fill="url(#hfGold)"/>
+    <circle cx="28" cy="33" r="4.2" fill="#111827"/>
+    <circle cx="52" cy="33" r="4.2" fill="#111827"/>
+    <path d="M26 48 Q40 60 54 48" fill="none" stroke="#111827" stroke-width="3.6" stroke-linecap="round"/>
+    <circle cx="21" cy="44" r="4" fill="#ef4444" fill-opacity="0.45"/>
+    <circle cx="59" cy="44" r="4" fill="#ef4444" fill-opacity="0.45"/>
+  </g>
+  <text x="132" y="50" fill="#fbbf24" font-family="Consolas, Menlo, monospace" font-size="13" font-weight="700" letter-spacing="1">HUGGING FACE MODEL HUB · OPEN WEIGHTS (APACHE-2.0)</text>
+  <text x="132" y="84" fill="#ffffff" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="28" font-weight="800">Ahmadani024/clinguard-qwen3-4b-v3.3c-lora</text>
+  <text x="132" y="109" fill="#cbd5e1" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="14">Qwen3-4B 4-bit LoRA (r=32, α=64) · Completion-Only SFT + Dr. GRPO (β=0.0) · Trained on 1× T4 GPU</text>
+  <rect x="955" y="40" width="212" height="52" rx="12" fill="url(#hfGold)"/>
+  <text x="1061" y="72" text-anchor="middle" fill="#111827" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="800">View Weights ↗</text>
+</svg>
