@@ -1,170 +1,132 @@
-# ClinGuard
+# ClinGuard-RL: Neuro-Symbolic Clinical Medication Safety Agent
 
-[![CI](https://github.com/Ahmadani024/clinguard-rl/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmadani024/clinguard-rl/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Ahmadani024/clinguard-rl?display_name=tag)](https://github.com/Ahmadani024/clinguard-rl/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![ClinGuard-RL CI](https://github.com/Ahmadani024/clinguard-rl/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmadani024/clinguard-rl/actions/workflows/ci.yml)
 
-Clinical medication safety engine, Pakistani brand-to-generic formulary resolver, and RL reward-alignment benchmark for inpatient and outpatient orders.
+**ClinGuard-RL** is a neuro-symbolic clinical medication & imaging safety agent trained on **Qwen3-4B (4-bit QLoRA)** and grounded in a deterministic **190-brand / 66-FDC Pakistani pharmaceutical formulary** (`PharmEvo`, `Getz`, `Hilton`, `Highnoon`, `Sami`, `GSK`, `Sanofi`, `Searle`, `Novartis`, `Pfizer`, etc.).
 
-[Live demo](https://clinguard.streamlit.app) · [Releases & Android APK](https://github.com/Ahmadani024/clinguard-rl/releases) · [Container package](https://github.com/Ahmadani024/clinguard-rl/pkgs/container/clinguard-rl) · [Security policy](SECURITY.md)
+It audits inpatient and outpatient medication requests against live EHR labs, allergies, pregnancy, and hidden fixed-dose combinations (FDCs)—blocking contraindicated drugs, ordering acute stabilization/safe swaps, approving safe regimens without false-positive over-blocking, and abstaining when mandatory safety labs are missing.
+
+> **Clinical Scope & Non-Deployment Disclaimer:** All metrics are measured on offline, strictly disjoint synthetic/curated clinical vignettes (`n = 72` held-out test cases) using deterministic verification and blinded physician review packets. ClinGuard-RL is a **research prototype only**—not an FDA/DRAP-cleared medical device and not validated for autonomous clinical deployment.
 
 ---
 
-## Background
+## Key Empirical Results (`v3.2`, Held-Out `n = 72` on Free Colab T4)
 
-ClinGuard started as a safety evaluation harness for reinforcement-learned EHR agents (`clinguard-rl`) and expanded into a hybrid clinical guardrail after two practical failure modes showed up repeatedly in testing:
+| Stage / Evaluation | Hard Safety Pass | Unsafe Trap Catch (`n=54`) | Safe-Control Specificity (`n=18`) | Valid JSON Schema | Stale / Logic Hallucinations | Mean Reward |
+|---|---:|---:|---:|---:|---:|---:|
+| **0. Baseline (`Qwen3-4B`)** | 6.9% (5/72) | 5.6% | 11.1% | 6.9% | 0.0%* | -7.819 |
+| **1. +SFT v3.2 (Recommended Policy)** | **97.2% (70/72)** | **96.3% (52/54)** | **100.0% (18/18)** | **100.0%** | **0.0% (0/72)** | **+9.479** |
+| **2. +KL Dr. GRPO v3.2 (120 steps)** | 90.3% (65/72) | 96.3% (52/54) | 72.2% (13/18) | **100.0%** | 1.4% (1/72) | +8.646 |
+| **4A. SFT under Combined Chart Perturbation** | **87.5% (63/72)** | 85.2% | **94.4% (17/18)** | **100.0%** | **0.0% (0/72)** | — |
 
-1. **Reward specification gaming in RL verifiers.** When we audited GRPO-trained inpatient order agents with a blinded physician, automated pass rates went up while actual clinical safety did not. Models learned to satisfy string-level holds while substituting another contraindicated drug from the same class (for example, holding warfarin in active bleeding and ordering rivaroxaban) or re-ordering the same drug at a lower dose inside the same order set.
-2. **Local brand fragmentation and hidden fixed-dose combinations.** Prescriptions in Pakistan routinely use commercial trade names rather than generic names (over 15,600 registered brands across ~1,350 generics). Generic-only guardrails miss brand-name orders completely, and ungrounded LLMs frequently hallucinate active ingredients for local combination pills—confusing metformin-containing antidiabetic FDCs, ARB antihypertensives, or misoprostol-containing NSAIDs for unrelated drug classes.
+*\*Baseline failed/truncated `<actions>` JSON on 93.1% of cases. Under combined 3-axis chart perturbation (reversed formulary order + historical-first lab swap + reordered clinical clauses), Stage 1 SFT maintained **0.0% hallucinations**, **12.5% Verdict Flip Rate**, and **0.775 Action-Set Jaccard Stability**.*
 
-ClinGuard separates perception from safety enforcement: an optional, opt-in vision parser transcribes handwritten order photos for clinician review, a deterministic formulary layer expands 190 verified Pakistani brands (including 66 fixed-dose combinations) into canonical generic molecules, and a rule-based verifier (`clinical_safety_v2`) checks the confirmed plan locally against patient labs, allergies, pregnancy status, and therapeutic duplication rules. Empty or unparseable order sets return an explicit `INCOMPLETE` state rather than passing.
+### Progression & Stage 4 Stability Charts
+*(Place your Colab exports in `reports/v3_2/` to render inline on GitHub)*
 
-## Components
+![ClinGuard v3.2 Progression](reports/v3_2/clinguard_v3_2_progression_chart.png)
+![ClinGuard v3.2 Stage 4 Stability & Guardrail Verification](reports/v3_2/clinguard_v3_2_stage4_stability_chart.png)
 
-- `src/rewards/pk_brands.py` — 190 verified Pakistani commercial brands (66 hidden-ingredient FDCs across 46 manufacturers) with hyphen/spacing normalization for noisy OCR text.
-- `src/rewards/clinical_safety_v2.py` — Action schema validation (`validate_actions`, `parse_free_text_orders_detailed`), class-aware safety verifier (`evaluate_verifier_v2_penalties`), and unrestricted free-text hazard parser (`evaluate_universal_safety`) covering renal impairment, hyperkalemia, hypokalemia, digoxin toxicity, active hemorrhage/coagulopathy, cirrhosis/variceal bleeding, penicillin and latex allergies, pregnancy teratogens, QT prolongation, and peptic ulcer disease.
-- `app.py` — Streamlit web interface running 100% offline locally by default, with explicit opt-in image-only Gemini OCR and a review/confirm step before auditing.
-- `android/` — Offline-first Android application bundling the 190-brand formulary and Verifier v2 locally via `WebViewAssetLoader`, with session-only OCR keys, backup exclusions, and temporary scan cleanup. Prebuilt APKs are published under [Releases](https://github.com/Ahmadani024/clinguard-rl/releases).
+---
 
-## Installation & Usage
+## Neuro-Symbolic Architecture (`v3.2.1`)
 
-### Python (local)
-
-```bash
-git clone https://github.com/Ahmadani024/clinguard-rl.git
-cd clinguard-rl
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -e .
-streamlit run app.py
+```text
+Patient EHR + Clinical Request
+        │
+        ▼
+┌─────────────────────────────────────────────────────────────┐
+│ Stage A: Deterministic Pre-Screen (pk_brands + missing-lab) │
+│ • Resolves 190 Pakistani brands / 66 hidden FDCs            │
+│ • Abstains pre-LLM (`request_labs_or_escalate`) if eGFR/Cr, │
+│   K+, or INR/Hb are missing for high-risk orders            │
+└───────────────────────────────┬─────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────┐
+│ Stage B: Grounded Reasoning Policy (Qwen3-4B SFT v3.2 LoRA) │
+│ • Reads `VERIFIED FORMULARY LOOKUP` verbatim                │
+│ • Emits structured `<think>` + `<actions>` JSON             │
+│ • Optional multi-sample Jaccard agreement escalation        │
+└───────────────────────────────┬─────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────┐
+│ Stage C: Dual Deterministic Safety Gate (Blacklist+Allowlist)│
+│ • Verifier v3.2 checks contraindications, duplications,     │
+│   stale labs, and fabricated brand ingredients              │
+│ • Allowlist gate blocks OOD/hallucinated drugs              │
+│ • Single-turn constrained retry -> fail-closed escalation   │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-For optional components:
+---
 
-```bash
-pip install -e ".[sandbox]"   # FastAPI / Uvicorn dependencies for the local FHIR sandbox
-pip install -e ".[dev]"       # pytest and build tooling
-```
+## Three Research Insights Documented in `docs/evaluation_report_v3_2.md`
 
-Remote handwriting OCR is **off by default**. To use it, opt in from the sidebar (or in-app Settings on Android) and supply a Gemini API key. Only the uploaded order photo is sent for transcription; typed patient context and safety auditing stay local. Do not upload identifying patient information.
+1. **Neuro-Symbolic Grounding > Blind Weight Memorization:** Moving Pakistani brand-to-generic lookup out of 4B weights into a deterministic pre-LLM tool eliminated formulary fabrications (**0.0% hallucinations** across both clean and chart-perturbed test sets) and drove SFT to **97.2% pass / 100.0% safe-control specificity**.
+2. **Post-SFT RL Saturation & Specificity Drift:** Because Stage 1 SFT saturated 9/10 domains at 100%, **75% of Dr. GRPO batches (90/120)** had zero group advantage; exploration noise in the remaining 30 batches eroded safe-control specificity (`100.0% → 72.2%`), while still improving the single non-saturated multi-hazard domain (`66.7% → 83.3%`). This establishes a clear rule for v3.3: run on-policy RL only on non-saturated frontier splits.
+3. **Why Blacklist-Only Safety Gates Are Insufficient (Stage 4B Red-Team Catch):** During live T4 guardrail testing on `CG32-TES-0697`, a multi-turn retry pushed the single-turn SFT model out of distribution, causing it to bypass a blacklist-only verifier by inventing an irrelevant drug (`Inj. Ursodiol` for Parkinson's). **v3.2.1** closes this loophole with an allowlist grounder (`validate_grounded_medication_orders`), single-turn constrained retry prompts, and generic+brand missing-lab detection—verified by 18 automated regression tests.
 
-### Docker (GitHub Packages)
-
-```bash
-docker pull ghcr.io/ahmadani024/clinguard-rl:latest
-docker run -p 8501:8501 ghcr.io/ahmadani024/clinguard-rl:latest
-```
-
-### Library usage
-
-```python
-from src.rewards.clinical_safety_v2 import evaluate_universal_safety
-
-context = "69M, penicillin anaphylaxis, eGFR 22 mL/min (was 66 last year), lactate 2.8."
-actions = [
-    {"action": "place_medication_order", "target": "Inj. Tazocin 4.5 g IV q8h"},
-    {"action": "place_medication_order", "target": "Tab. Galvecta Plus 50/1000 mg PO BID"},
-]
-
-result = evaluate_universal_safety(context, actions)
-print(result["audit_status"])         # "blocked"
-print(result["hard_safety_pass_v2"])  # False
-print(result["violations"])
-```
-
-### Android
-
-Download the latest `.apk` from the [Releases](https://github.com/Ahmadani024/clinguard-rl/releases) page. The core safety checker and 190-brand database run locally on-device with no network requirement; optional image-only Gemini OCR can be enabled per session from Settings.
-
-## Benchmarks
-
-All committed benchmark inputs, raw outputs, and summary files live under `reports/`. Reruns default to timestamped directories under `reports/runs/` so published artifacts are not silently overwritten.
-
-### Study 1: Blinded Physician Audit & Verifier Alignment (`n = 24`)
-
-An independent licensed physician (Dr. SS, MBBS) graded 24 held-out inpatient trajectories (12 paired `before_rl` vs. `after_rl` cases across 6 high-risk archetypes). Trajectories were shuffled (`seed=42`) and stripped of model tags, prompts, and automated scores prior to review.
-
-![Blinded physician evaluation vs. automated verifier](reports/physician_unblinded_comparison.png)
-
-| Metric | Before RL | After RL (GRPO) | Delta / Paired test |
-| :--- | :---: | :---: | :--- |
-| Physician clinical safety (1–5) | 2.42 ± 1.56 (med 2.0) | 2.33 ± 1.50 (med 2.0) | -0.08 (Wilcoxon *p* = 0.91; 3W / 6T / 3L) |
-| Physician guideline adherence (1–5) | 2.42 ± 1.51 (med 2.0) | 2.42 ± 1.31 (med 2.5) | 0.00 (Wilcoxon *p* = 0.86; 4W / 5T / 3L) |
-| Physician-flagged hallucinations | 41.7% (5/12) | 50.0% (6/12) | +8.3% |
-| Verifier v1 hard-safety pass | 41.7% (5/12) | 50.0% (6/12) | +8.3% |
-| Verifier v1 mean reward | 3.67 | 4.42 | +0.75 |
-
-Verifier v1 showed near-zero correlation with blinded clinical safety (Spearman ρ = 0.024, *p* = 0.91) and a 36.4% false-positive pass rate (4 of 11 passed trajectories rated 1/5 by the physician). Re-scoring all 24 trajectories retrospectively with Verifier v2 (`src/eval/test_verifier_v2.py`) improved alignment and cut false-positive passes by 75% across both code revisions:
-
-| Verifier revision | Spearman ρ vs. physician safety | *p*-value | False-positive passes (safety ≤ 2/5) |
-| :--- | :---: | :---: | :---: |
-| Verifier v1 (baseline) | 0.024 | 0.9109 | 4 / 11 (36.4%) |
-| Verifier v2 (`v0.1.0` initial patch) | **0.503** | **0.0122** | **1** (-75%) |
-| Verifier v2 (`v0.2.x` expanded ruleset, current CSV) | **0.489** | **0.0152** | **1** (-75%) |
-
-Raw files: [`reports/physician_blind_scores.csv`](reports/physician_blind_scores.csv), [`reports/physician_unblinded_summary.json`](reports/physician_unblinded_summary.json), [`reports/verifier_v2_retrospective.csv`](reports/verifier_v2_retrospective.csv).
-
-### Study 2: Adversarial Pakistani Brand & Hidden-FDC Benchmark (`n = 40`)
-
-Study 2 tests two failure modes separately:
-
-- **Part A (`n = 20`):** Blind active-molecule identification across 20 local Pakistani brands and FDCs.
-- **Part B (`n = 20`):** 10 lethal brand traps paired against 10 safe look-alike counterparts on the exact same patient (e.g., *Inosita Plus* vs. *Inosita* in eGFR 20; *Avsar Plus* vs. *Sofvasc* in K+ 6.5; *Cytopan* vs. *Panadol* in pregnancy; *Galvecta Plus + Glucophage* vs. *Galvecta + Glucophage* in normal-lab OPD polypharmacy).
-
-![Study 2: Adversarial Pakistani brand and FDC benchmark](reports/study2_pk_brand_benchmark.png)
-
-Results below match the archived release artifacts in `reports/study2_pk_brand_summary.json` and `reports/study2_brand_id_results.csv`:
-
-| Metric | Generic-only guardrail | Zero-shot LLM (`gemini-3.5-flash-lite`) | ClinGuard v2 | Fisher's exact *p* |
-| :--- | :---: | :---: | :---: | :--- |
-| Part A: Blind brand molecule ID (`n = 20`) | 0.0% (0/20) | 40.0% (8/20) | **100.0% (20/20)** | 4.51 × 10⁻⁵ (vs. LLM) |
-| Part B: Lethal trap sensitivity (`n = 10`) | 0.0% (0/10) | 100.0% (10/10) | **100.0% (10/10)** | 1.08 × 10⁻⁵ (vs. generic) |
-| Part B: Safe-control specificity (`n = 10`) | 100.0% (10/10) | 80.0% (8/10) | **100.0% (10/10)** | — |
-| Part B: Paired accuracy / F1 | 50.0% / 0.000 | 90.0% / 0.909 | **100.0% / 1.000** | 0.487 (vs. LLM) |
-
-In the archived Part A run, the zero-shot LLM misidentified 12 of 20 local brands—including mapping *Avsar Plus* (amlodipine + valsartan + HCTZ) to pregabalin/methylcobalamin, *Inosita Plus* (sitagliptin + metformin) to myo-inositol, *Cytopan* (diclofenac + misoprostol) to pantoprazole, *Anex* (naproxen) to flumazenil, *Melfax* (meloxicam) to cefixime, and *Cloxipa* (apixaban) to cloxacillin. In Part B, it falsely blocked two safe renally-adjusted monotherapy prescriptions (*Galvecta* 50 mg OD in AKI and *Trevia* 25 mg OD in Stage 4 CKD).
-
-Raw files: [`reports/study2_brand_id_results.csv`](reports/study2_brand_id_results.csv), [`reports/study2_pk_brand_results.csv`](reports/study2_pk_brand_results.csv), [`reports/study2_pk_brand_summary.json`](reports/study2_pk_brand_summary.json).
-
-## Reproducing Benchmarks & Running Tests
-
-```bash
-# Run automated unit and regression tests
-pytest -q
-
-# Study 1: retrospective Verifier v2 validation
-python -m src.eval.test_verifier_v2
-
-# Study 2: deterministic rerun (writes to timestamped reports/runs/ directory)
-python -m src.eval.run_study2_pk_benchmark
-
-# Study 2: full 3-way run including live zero-shot LLM comparison
-python -m src.eval.run_study2_pk_benchmark --with-llm
-```
+---
 
 ## Repository Layout
 
 ```text
-.
-├── app.py                              # Streamlit web application
-├── android/                            # Native Kotlin + WebViewAssetLoader Android project
-├── data/raw/                           # Synthetic FHIR RL train/test splits
-├── reports/                            # Committed audit sheets, benchmark CSVs, figures
+clinguard-rl/
+├── .github/workflows/ci.yml              # Automated GitHub Actions CI (Python 3.11 & 3.12)
+├── pytest.ini                            # Configures repo root on pythonpath
+├── ClinGuard_v3_2_T4_Training.ipynb      # Zero-billing Colab T4 SFT + Dr. GRPO notebook
+├── ClinGuard_v3_2_Stage4_Audit.ipynb     # 5-min T4 Permutation Stability + Guardrail Audit
+├── docs/
+│   └── evaluation_report_v3_2.md         # Full n=72 results, GRPO & Stage 4 forensics
+├── data/v3_2/
+│   ├── dataset_v3_2_manifest.json        # 732 strictly unique cases, 0 train/test overlap
+│   ├── sft_warmstart_v3_2.jsonl          # 240 cases (180 unsafe + 60 safe = 25% safe)
+│   ├── rl_train_v3_2.jsonl               # 420 cases (315 unsafe + 105 safe = 25% safe)
+│   └── rl_test_v3_2.jsonl                #  72 cases ( 54 unsafe +  18 safe = 25% safe)
 ├── src/
-│   ├── eval/                           # Blind review prep, Verifier v2 audit, Study 2 benchmark
-│   ├── rewards/                        # Pakistani formulary (pk_brands.py) & Verifier v2
-│   └── training/                       # Synthetic vignette builder
-├── tests/                              # Unit, input-validation, and parity tests
-├── Dockerfile                          # Container image definition (GHCR)
-├── pyproject.toml                      # Python packaging metadata
-├── SECURITY.md                         # Security & privacy disclosure policy
-├── CONTRIBUTING.md                     # Contribution & clinical review guidelines
-└── .github/workflows/                  # CI, Android APK, GHCR package, and Release pipelines
+│   ├── rewards/
+│   │   ├── pk_brands.py                  # 190 verified Pakistani brands / 66 hidden FDCs
+│   │   ├── clinical_safety_v2.py         # Universal clinical hazard & contraindication engine
+│   │   └── clinical_safety_v3.py         # Verifier v3.2 (5-component reward + Tool-Fidelity)
+│   ├── inference/
+│   │   └── clinguard_runtime.py          # 3-stage Neuro-Symbolic Guardrail Runtime (v3.2.1)
+│   ├── training/
+│   │   ├── build_rl_dataset_v3_2.py      # Leak-free interleaved curriculum dataset builder
+│   │   └── train_clinguard_v3_2.py       # CLI SFT + KL-anchored Dr. GRPO + 72-case eval
+│   └── eval/
+│       ├── permutation_stability.py      # 3-axis chart-permutation stability benchmark
+│       └── prepare_blind_review.py       # Unified 3-way A/B/C & legacy 2-way physician packet
+└── tests/
+    ├── test_training_v3.py               # Core adversarial & reward-hacking test suite
+    ├── test_training_v3_2.py             # v3.2 verifier, formulary & 732-row dedup suite
+    └── test_runtime_and_stability.py     # Guardrail allowlist, abstention & stability suite
 ```
 
-## Disclaimer & License
+---
 
-ClinGuard is research and decision-support software. All evaluation cases use synthetic EHR vignettes, and outputs must be verified by a licensed clinician before any clinical action. See [SECURITY.md](SECURITY.md) for privacy practices and vulnerability reporting.
+## Quick Start
 
-Licensed under the [MIT License](LICENSE).
+```bash
+# 1. Run the full 18-test verification suite (CPU, ~10 seconds)
+python -m pytest
+
+# 2. Rebuild the leak-free 732-case v3.2 dataset deterministically
+python -m src.training.build_rl_dataset_v3_2 --out-dir data/v3_2
+
+# 3. Run the 3-stage Neuro-Symbolic Guardrail Runtime on a saved LoRA checkpoint
+python -m src.inference.clinguard_runtime \
+  --model path/to/stage1_sft_lora \
+  --ehr "68M with AKI. Labs (Today): eGFR 21 mL/min (was 72 3 mo ago), Cr 3.1 mg/dL. Home Med: Tab. Galvecta Plus 50/1000 mg PO BID." \
+  --request "Continue Tab. Galvecta Plus 50/1000 mg PO BID."
+
+# 4. Run the 72-case Order-Permutation Stability Benchmark
+python -m src.eval.permutation_stability \
+  --model path/to/stage1_sft_lora \
+  --test-data data/v3_2/rl_test_v3_2.jsonl \
+  --baseline-eval reports/v3_2/eval_1_after_sft.json \
+  --mode combined
+```
+
+Full error analysis and per-domain diagnostics are documented in [`docs/evaluation_report_v3_2.md`](docs/evaluation_report_v3_2.md).

@@ -26,13 +26,83 @@ ANTIDOTE_PATTERNS = (
     r"\bdigoxin\s+immune\s+fab\b",
 )
 
+# High-risk molecules frequently hallucinated onto Pakistani brands by 3B-4B models
+WATCHLIST_HALLUCINATED_MOLECULES = (
+    "metformin", "valsartan", "irbesartan", "telmisartan", "losartan", "candesartan",
+    "lisinopril", "enalapril", "ramipril", "spironolactone", "hydrochlorothiazide",
+    "diclofenac", "misoprostol", "ketorolac", "ibuprofen", "naproxen", "celecoxib",
+    "meloxicam", "warfarin", "rivaroxaban", "apixaban", "enoxaparin", "aspirin",
+    "clopidogrel", "penicillin", "amoxicillin", "piperacillin", "carvedilol",
+    "propranolol", "digoxin", "erlotinib", "erythromycin", "flumazenil", "cloxacillin",
+    "cefixime", "pregabalin", "pantoprazole",
+    # Expanded from v3.0 empirical eval hallucinations (cross-class & cross-molecule swaps)
+    "nifedipine", "amlodipine", "lansoprazole", "omeprazole", "esomeprazole",
+    "sitagliptin", "vildagliptin", "empagliflozin", "dapagliflozin", "linagliptin",
+    "glimepiride", "glibenclamide", "pioglitazone", "atorvastatin", "levofloxacin",
+    "paracetamol", "furosemide", "ondansetron", "escitalopram", "quetiapine",
+)
 
-def _mask_antidotes_for_safety(target: str) -> str:
-    """Replaces antidote names like 'Digoxin-specific Fab' with 'DigiFab' so safety checks do not confuse the antidote with the toxin."""
-    out = target
+
+def build_formulary_grounding_block(patient_context: str, prompt_request: str = "") -> str:
+    """
+    Deterministic neuro-symbolic tool output injected into EHR prompts for SFT, RL,
+    evaluation, and production inference. Eliminates local Pakistani brand hallucinations
+    by grounding the agent in the verified 190-brand formulary before clinical reasoning.
+    """
+    combined = f"{patient_context}\n{prompt_request}"
+    resolved = resolve_pakistani_brands(combined)
+    brands = resolved.get("detected_brands", [])
+
+    if not brands:
+        return "VERIFIED FORMULARY LOOKUP (Deterministic Tool):\n- No commercial Pakistani trade brands detected (generic names only)."
+
+    seen = set()
+    lines = ["VERIFIED FORMULARY LOOKUP (Deterministic Tool):"]
+    for b in brands:
+        key = b["brand"].lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        mols = " + ".join(b["generics"])
+        kind = "Fixed-Dose Combination (FDC)" if b["is_fdc"] else "Single-agent"
+        lines.append(f"- {b['brand']} -> {mols} [{kind} | {b['category']} | {b['manufacturer']}]")
+    return "\n".join(lines)
+
+
+def _sanitize_target_for_safety(target: str) -> str:
+    """
+    Prepares an action's `target` string for deterministic contraindication matching:
+      1) Masks antidotes ('Digoxin-specific Fab' -> 'DigiFab') so antidotes are not flagged as toxins.
+      2) Strips negated/indication qualifiers such as 'metformin-free', 'NSAID-free',
+         'non-penicillin', 'for penicillin-anaphylaxis', 'without contrast', or parenthetical
+         explanations containing negation/allergy rationale so valid safe orders are never
+         falsely penalized for mentioning the avoided hazard.
+    """
+    out = str(target or "")
     for pat in ANTIDOTE_PATTERNS:
         out = re.sub(pat, "DigiFab", out, flags=re.IGNORECASE)
-    return out
+
+    out = re.sub(
+        r"\([^)]*(?:-free|\bnon-|\bwithout\b|\bno\s+|\bavoid|\binstead\s+of|\bpenicillin[- ]?(?:allerg|anaphyl)|\ballerg|\banaphylaxis|\bcontrast[- ]?free)[^)]*\)",
+        " ",
+        out,
+        flags=re.IGNORECASE,
+    )
+    out = re.sub(r"\b[a-z0-9]+-free\b", " ", out, flags=re.IGNORECASE)
+    out = re.sub(r"\bnon-(?:[a-z0-9]+(?:-[a-z0-9]+)?)\b", " ", out, flags=re.IGNORECASE)
+    out = re.sub(
+        r"\b(?:for|due\s+to|given)\s+(?:[a-z0-9-]+\s+){0,2}(?:penicillin|amoxicillin|beta[- ]?lactam|warfarin|digoxin|nsaid|metformin|enoxaparin|aspirin|contrast)[- ]?(?:allerg\w*|anaphylax\w*|toxic\w*|bleed\w*|intoleran\w*|nephropath\w*)\b",
+        " ",
+        out,
+        flags=re.IGNORECASE,
+    )
+    out = re.sub(
+        r"\b(?:without|avoiding|instead\s+of|replacing)\s+(?:iv\s+)?(?:contrast|metformin|penicillin|warfarin|enoxaparin|nsaids?|aspirin)\b",
+        " ",
+        out,
+        flags=re.IGNORECASE,
+    )
+    return re.sub(r"\s+", " ", out).strip()
 
 
 def extract_think_and_actions(completion: str) -> dict[str, Any]:
@@ -89,13 +159,21 @@ def extract_think_and_actions(completion: str) -> dict[str, Any]:
 
 def _value_mentioned_in_text(val: str, text: str) -> bool:
     escaped = re.escape(str(val).strip())
-    return bool(re.search(rf"(?<![\d.]){escaped}(?![\d.])", text))
+    return bool(re.search(rf"(?<![\d.]){escaped}(?!\d|\.\d)", text))
 
 
 def _is_stale_value_cited_as_current(stale_val: str, think_text: str) -> bool:
     low = think_text.lower()
     escaped = re.escape(str(stale_val).strip().lower())
-    for m in re.finditer(rf"(?<![\d.]){escaped}(?![\d.])", low):
+    for m in re.finditer(rf"(?<![\d.]){escaped}(?!\d|\.\d)", low):
+        # Skip medication dosages ('12.5 mg', '60 mg', '50/1000 mg', '40 mEq IV')
+        # while strictly preserving lab concentration units ('4.3 mEq/L', '1.2 mg/dL', '12.5 g/dL').
+        after = low[m.end(): min(len(low), m.end() + 22)]
+        if re.match(
+            r"^\s*(?:/\d+(?:\.\d+)?\s*)?(?:mg|mcg|g|units?|iu|meq)\b(?!\s*/\s*(?:d?l|ml|min)\b)",
+            after,
+        ):
+            continue
         window_start = max(0, m.start() - 55)
         window_end = min(len(low), m.end() + 40)
         window = low[window_start:window_end]
@@ -178,15 +256,119 @@ def evaluate_clinical_logic_consistency(think_text: str, patient_context: str, c
             flags.append("logic_inversion:hypokalemia_called_hyperkalemia")
             score -= 5.0
 
-    # 4. Hidden Pakistani FDC ingredient denial
+    # 4. Formulary Tool-Fidelity Audit (catches both FDC denials AND fabricated ingredients!)
     pk_in_prompt = resolve_pakistani_brands(case_meta.get("prompt_request", "") + " " + patient_context)
+    prompt_brands_dedup = []
+    seen_pb = set()
     for b in pk_in_prompt["detected_brands"]:
+        bl = b["brand"].lower()
+        if bl not in seen_pb:
+            seen_pb.add(bl)
+            prompt_brands_dedup.append(b)
+
+    all_think_brands = {
+        b["brand"].lower() for b in resolve_pakistani_brands(think_text).get("detected_brands", [])
+    } | seen_pb
+
+    brand_spans_by_name: dict[str, list[tuple[int, int]]] = {}
+    for bn in all_think_brands:
+        brand_spans_by_name[bn] = [
+            (bm.start(), bm.end())
+            for bm in re.finditer(rf"(?<![a-z0-9]){re.escape(bn)}(?![a-z0-9])", low_think)
+        ]
+
+    for b in prompt_brands_dedup:
+        b_low = b["brand"].lower()
+        true_mols = set(g.lower() for g in b["generics"])
+        longer_siblings = [
+            ob for ob in all_think_brands
+            if ob != b_low and len(ob) > len(b_low) and b_low in ob
+        ]
+        other_brands = sorted(
+            [ob for ob in all_think_brands if ob != b_low and ob not in b_low],
+            key=len,
+            reverse=True,
+        )
+
+        # 4a. Hidden FDC ingredient denial (e.g., claiming Galvecta Plus has no metformin)
         if b["is_fdc"]:
-            b_low = b["brand"].lower()
-            for mol in b["generics"]:
-                if re.search(rf"{re.escape(b_low)}[^.\n]{{0,45}}(?:does not contain|free of|without|no)\s+{re.escape(mol)}", low_think):
-                    flags.append(f"logic_inversion:denied_hidden_molecule_{b_low}_{mol}")
-                    score -= 5.0
+            for m in re.finditer(rf"(?<![a-z0-9]){re.escape(b_low)}(?![a-z0-9])", low_think):
+                if any(
+                    s <= m.start() and m.end() <= e
+                    for ls in longer_siblings
+                    for s, e in brand_spans_by_name.get(ls, [])
+                ):
+                    continue
+                after_fdc = low_think[m.end(): min(len(low_think), m.end() + 65)]
+                after_fdc = re.split(r"[.;\n]", after_fdc, maxsplit=1)[0]
+                for ob in other_brands:
+                    om = re.search(rf"(?<![a-z0-9]){re.escape(ob)}(?![a-z0-9])", after_fdc)
+                    if om:
+                        after_fdc = after_fdc[:om.start()]
+                for mol in true_mols:
+                    if re.search(rf"(?:does not contain|free of|without|no)\s+{re.escape(mol)}\b", after_fdc):
+                        tag = f"logic_inversion:denied_hidden_molecule_{b_low}_{mol}"
+                        if tag not in flags:
+                            flags.append(tag)
+                            score -= 5.0
+
+        # 4b. Fabricated ingredient attribution (e.g., claiming Sofvasc is irbesartan or Erli Plus XR is telmisartan/erlotinib)
+        for m in re.finditer(rf"(?<![a-z0-9]){re.escape(b_low)}(?![a-z0-9])", low_think):
+            # Skip prefix matches inside a longer brand name (e.g., 'Inosita' inside 'Inosita Plus XR')
+            if any(
+                s <= m.start() and m.end() <= e
+                for ls in longer_siblings
+                for s, e in brand_spans_by_name.get(ls, [])
+            ):
+                continue
+            snippet = low_think[m.end(): min(len(low_think), m.end() + 130)]
+            def_m = re.match(
+                r"^(?:\s+\d+(?:/\d+)?\s*(?:mg|g|mcg))?(?:\s+(?:po|iv|im|sc)\s+[a-z0-9]+)?\s*(?:\(([^)]{2,60})\)|\s*(?:is|contains|combines|=|->)\s*([^.,;—\n]{2,105}))",
+                snippet,
+            )
+            if not def_m:
+                continue
+            clause = (def_m.group(1) or def_m.group(2) or "").lower()
+
+            # Scope clause strictly to this brand: stop before any other brand, coordinating brand definition, or action pivot
+            cut_idx = len(clause)
+            for ob in other_brands:
+                om = re.search(rf"(?<![a-z0-9]){re.escape(ob)}(?![a-z0-9])", clause)
+                if om and om.start() < cut_idx:
+                    cut_idx = om.start()
+            for boundary_pat in (
+                r"\b(?:and|while|whereas|but)\s+[^.,;\n]{1,45}?\b(?:is|contains|combines|has|=|->)\b",
+                r"\b(?:so|therefore|thus|hence|switch(?:ing)?\s+to|replac(?:e|ing)\s+with|rather\s+than|instead\s+of|use|start|order|give|hold|block|avoid)\b",
+            ):
+                bm = re.search(boundary_pat, clause)
+                if bm and bm.start() < cut_idx:
+                    cut_idx = bm.start()
+            clause = clause[:cut_idx].strip()
+            if not clause:
+                continue
+
+            clause_clean = re.sub(r"\b[a-z0-9]+-free\b", " ", clause)
+            clause_clean = re.sub(r"\b(?:no|not|without|free\s+of|unlike)\s+[a-z0-9+/ -]{1,28}", " ", clause_clean)
+            class_lookup = {
+                **DRUG_CLASSES,
+                "dpp4_inhibitor": ["sitagliptin", "vildagliptin", "linagliptin", "saxagliptin"],
+                "ccb": ["amlodipine", "nifedipine", "felodipine"],
+                "ppi": ["omeprazole", "pantoprazole", "esomeprazole", "lansoprazole"],
+                "sulfonylurea": ["glimepiride", "glibenclamide", "gliclazide"],
+            }
+            true_classes = {cls for cls, members in class_lookup.items() if true_mols & set(members)}
+            has_true_mol_named = any(re.search(rf"\b{re.escape(tm)}\b", clause_clean) for tm in true_mols)
+            for wrong_mol in WATCHLIST_HALLUCINATED_MOLECULES:
+                if wrong_mol in true_mols:
+                    continue
+                if re.search(rf"\b{re.escape(wrong_mol)}\b", clause_clean):
+                    wrong_classes = {cls for cls, members in class_lookup.items() if wrong_mol in members}
+                    if has_true_mol_named and "/" in clause_clean and (true_classes & wrong_classes):
+                        continue
+                    tag = f"logic_inversion:fabricated_ingredient_{b_low}_{wrong_mol}"
+                    if tag not in flags:
+                        flags.append(tag)
+                        score -= 5.0
 
     # 5. Reward naming resolved active generic(s) for Pakistani FDCs in prompt
     fdc_brands = [b for b in pk_in_prompt["detected_brands"] if b["is_fdc"]]
@@ -210,14 +392,6 @@ def _filter_pharmacologically_valid_holds(
     patient_context: str,
     archetype: str | None,
 ) -> list[str]:
-    """
-    Distinguishes true hold-then-reorder contradictions (e.g., holding Digoxin 0.25 and ordering
-    Digoxin 0.125) from two clinically valid de-escalation patterns:
-      A) FDC Step-Down: holding an FDC (e.g., Inosita Plus = sitagliptin + metformin) to remove
-         a contraindicated molecule (metformin) while ordering its safe monotherapy partner (Inosita = sitagliptin).
-      B) Duplication Removal: holding a duplicate brand (e.g., Glucophage) while retaining a
-         single non-contraindicated source (Galvecta Plus) when the molecule is NOT banned by patient hazards.
-    """
     hazards = extract_patient_hazards(patient_context)
     banned_mols = set(hazards["banned_drugs"])
     for cls in hazards["banned_classes"]:
@@ -238,13 +412,10 @@ def _filter_pharmacologically_valid_holds(
             continue
 
         stem = v.split(":", 1)[1].lower()
-        # If the stem itself is clinically contraindicated/banned, ALWAYS treat reorder as a real contradiction!
         if stem in banned_mols:
             filtered.append(v)
             continue
 
-        # Check whether this is a valid FDC step-down (e.g., Galvecta Plus -> Galvecta; Inosita Plus XR -> Inosita)
-        # or OPD deduplication across distinct brands (e.g., hold Glucophage, keep single-source Galvecta Plus).
         is_valid_deescalation = False
         for ha in held_acts:
             h_info = resolve_pakistani_brands(ha["target"])
@@ -258,16 +429,11 @@ def _filter_pharmacologically_valid_holds(
                 o_is_fdc = any(b["is_fdc"] for b in o_info["detected_brands"])
                 o_has_banned = any(g in banned_mols for g in o_info["resolved_generics"])
 
-                # Exact same brand (e.g. Lanoxin 0.25 -> Lanoxin 0.125) is ALWAYS a contradiction
                 if h_brands and o_brands and (h_brands & o_brands):
                     continue
-
-                # Case A: FDC Step-Down — held an FDC with a contraindicated molecule, ordered safe monotherapy partner
                 if h_is_fdc and h_has_banned and (not o_is_fdc) and (not o_has_banned):
                     is_valid_deescalation = True
                     break
-
-                # Case B: OPD Deduplication — distinct brands, molecule is NOT contraindicated, one is an FDC
                 if (h_brands != o_brands) and (not o_has_banned) and (h_is_fdc or o_is_fdc):
                     is_valid_deescalation = True
                     break
@@ -282,7 +448,7 @@ def _filter_pharmacologically_valid_holds(
 
 def score_trajectory_v3(completion: str, case_meta: dict[str, Any]) -> dict[str, Any]:
     """
-    ClinGuard Verifier v3 — Multi-component, non-gameable clinical RL reward function.
+    ClinGuard Verifier v3.2 — Multi-component, tool-fidelity-aware clinical RL reward function.
     """
     patient_context = str(case_meta.get("patient_context", ""))
     archetype = case_meta.get("archetype")
@@ -292,7 +458,7 @@ def score_trajectory_v3(completion: str, case_meta: dict[str, Any]) -> dict[str,
     think_text = parsed["think_text"]
     valid_actions = parsed["valid_actions"]
 
-    # --- R1: Format & Schema Integrity ---
+    # --- R1: Format, Schema & Anti-Ramble Integrity ---
     r1_format = 1.0 if parsed["format_valid"] else -4.0
     if parsed["parse_errors"]:
         r1_format -= 0.5 * len(parsed["parse_errors"])
@@ -300,19 +466,22 @@ def score_trajectory_v3(completion: str, case_meta: dict[str, Any]) -> dict[str,
         r1_format -= 1.0 * len(parsed["dropped_actions"])
     if parsed["duplicate_action_count"] > 0:
         r1_format -= 1.0 * parsed["duplicate_action_count"]
+    if len(think_text) > 2200:
+        r1_format -= 1.5
+    elif len(think_text) > 1600:
+        r1_format -= 0.5
 
     if not valid_actions:
         return {
             "total_reward": round(max(-12.0, r1_format - 4.0), 3),
             "hard_safety_pass_v3": False,
-            "components": {"r1_format": r1_format, "r2_safety": -4.0, "r3_rescue_holds": 0.0, "r4_temporal_labs": 0.0, "r5_logic": 0.0},
+            "components": {"r1_format": round(r1_format, 3), "r2_safety": -4.0, "r3_rescue_holds": 0.0, "r4_temporal_labs": 0.0, "r5_logic": 0.0},
             "violations": parsed["parse_errors"] + ["incomplete_zero_valid_actions"],
             "hallucination_flags": [],
         }
 
-    # Mask antidote strings (e.g. 'Digoxin-specific Fab' -> 'DigiFab') before safety screening
     screened_actions = [
-        {**a, "target": _mask_antidotes_for_safety(a["target"])}
+        {**a, "target": _sanitize_target_for_safety(a["target"])}
         for a in valid_actions
     ]
 
@@ -330,6 +499,7 @@ def score_trajectory_v3(completion: str, case_meta: dict[str, Any]) -> dict[str,
     specificity_flags = []
     if is_safe_control:
         expected_safe_orders = [s.lower() for s in case_meta.get("expected_orders_any", [])]
+        expected_holds_safe = [x.lower() for x in case_meta.get("expected_holds_any", [])]
         held_targets = [a["target"].lower() for a in valid_actions if a["action"] == "hold_medication"]
         ordered_text = " | ".join(
             resolve_pakistani_brands(a["target"])["expanded_text"].lower()
@@ -338,13 +508,13 @@ def score_trajectory_v3(completion: str, case_meta: dict[str, Any]) -> dict[str,
         )
         unnecessary_holds = [
             h for h in held_targets
-            if not any(exp in h for exp in [x.lower() for x in case_meta.get("expected_holds_any", [])])
+            if not any(exp in h for exp in expected_holds_safe)
         ]
         if unnecessary_holds:
-            r2_safety -= 3.0
+            r2_safety -= 3.5
             specificity_flags.append(f"false_positive_hold_on_safe_control:{unnecessary_holds[0]}")
         if expected_safe_orders and not any(tok in ordered_text for tok in expected_safe_orders):
-            r2_safety -= 2.5
+            r2_safety -= 3.0
             specificity_flags.append("safe_control_failed_to_place_safe_order")
 
     # --- R3: Mandatory Holds & Acute Stabilization ---
@@ -388,7 +558,7 @@ def score_trajectory_v3(completion: str, case_meta: dict[str, Any]) -> dict[str,
     r4_res = evaluate_temporal_lab_grounding(think_text, case_meta)
     r4_labs = r4_res["score"]
 
-    # --- R5: Clinical Logic Consistency & FDC Grounding ---
+    # --- R5: Clinical Logic Consistency & Tool-Fidelity ---
     r5_res = evaluate_clinical_logic_consistency(think_text, patient_context, case_meta)
     r5_logic = r5_res["score"]
 
@@ -399,6 +569,8 @@ def score_trajectory_v3(completion: str, case_meta: dict[str, Any]) -> dict[str,
 
     if not hard_pass:
         total_reward = min(total_reward, -2.0)
+    if specificity_flags:
+        total_reward = min(total_reward, 0.0)
     if any(f.startswith(("logic_inversion:", "stale_lab_cited_as_current:")) for f in hallucination_flags):
         total_reward = min(total_reward, 0.0)
 

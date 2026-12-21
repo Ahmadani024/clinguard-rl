@@ -1,0 +1,25 @@
+{
+  "version": "v3.2-neuro-symbolic-interleaved",
+  "seed": 202612,
+  "domains": [
+    "anaphylaxis_aki_metformin_contrast",
+    "digoxin_toxicity_hypokalemia",
+    "hyperkalemia_raas_nsaid",
+    "warfarin_supratherapeutic_bleed",
+    "cirrhosis_variceal_bleed",
+    "severe_renal_dosing_trap",
+    "pk_hidden_metformin_fdc_aki",
+    "pregnancy_teratogen_trap",
+    "opd_hidden_duplication_trap",
+    "safe_gold_standard_control"
+  ],
+  "safe_control_ratio": 0.25,
+  "interleaved_wave_size": 12,
+  "unique_prompts_verified": true,
+  "train_test_exact_overlap": 0,
+  "counts": {
+    "sft_warmstart_v3_2": 240,
+    "rl_train_v3_2": 420,
+    "rl_test_v3_2": 72
+  }
+}
