@@ -27,14 +27,17 @@ jobs:
           python -m pip install --upgrade pip
           pip install pytest
 
-      - name: Run full deterministic verifier, dataset, runtime & stability suite
+      - name: Run full deterministic verifier, dataset, runtime, stability, IRR & v3.3 frontier suites
         run: |
-          python -m pytest tests/test_training_v3.py tests/test_training_v3_2.py tests/test_runtime_and_stability.py
+          python -m pytest tests/test_training_v3.py tests/test_training_v3_2.py tests/test_runtime_and_stability.py tests/test_blind_review_scoring.py tests/test_training_v3_3.py
 
       - name: CLI smoke checks
         run: |
           python -m src.training.build_rl_dataset_v3_2 --help
           python -m src.training.train_clinguard_v3_2 --help
+          python -m src.training.build_rl_dataset_v3_3 --help
+          python -m src.training.train_clinguard_v3_3 --help
           python -m src.eval.prepare_blind_review --help
+          python -m src.eval.score_blind_review --help
           python -m src.eval.permutation_stability --help
           python -m src.inference.clinguard_runtime --help

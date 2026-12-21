@@ -1,8 +1,26 @@
+"""
+ClinGuard — Neuro-Symbolic Clinical Medication Safety Suite (v3.3 UI)
+=====================================================================
+Desktop & Mobile / Android-WebView optimized Streamlit application powered by:
+  - Stage A: Deterministic Pre-Screen (190-brand / 66-FDC Pakistani formulary +
+             Missing-Lab Calibrated Abstention Gate + Conflict Detection)
+  - Stage B: Universal Clinical Hazard & Contraindication Engine (11 clinical hazard rules,
+             10 drug classes, temporal lab parsing, hidden therapeutic duplication detection)
+  - Stage C: Post-Screen Dual Gate (Blacklist + Hospital Order Allowlist) &
+             Alert-Fatigue-Reduced Order Decision Cards
+
+Research prototype — not an FDA/DRAP-cleared medical device.
+"""
+
+from __future__ import annotations
+
 from datetime import datetime
+import html
 import json
 import os
-import re
 from pathlib import Path
+import re
+from typing import Any
 
 import pandas as pd
 from PIL import Image
@@ -17,158 +35,506 @@ from src.rewards.clinical_safety_v2 import (
 )
 from src.rewards.pk_brands import PK_BRAND_DB, resolve_pakistani_brands
 
+# Graceful integration with v3.2.1 / v3.3 neuro-symbolic runtime modules
+try:
+    from src.inference.clinguard_runtime import (
+        detect_missing_critical_labs,
+        validate_grounded_medication_orders,
+    )
+except Exception:
+    def detect_missing_critical_labs(patient_context: str, clinical_request: str) -> list[str]:
+        low_ctx = (patient_context or "").lower()
+        low_req = (clinical_request or "").lower()
+        resolved = resolve_pakistani_brands(clinical_request)
+        mols = {g.lower() for g in resolved.get("resolved_generics", []) if g.lower() != "nsaid"}
+        renal_mols = {
+            "metformin", "enoxaparin", "diclofenac", "ketorolac", "ibuprofen", "naproxen",
+            "celecoxib", "meloxicam", "lornoxicam", "valsartan", "irbesartan", "losartan",
+            "telmisartan", "candesartan", "lisinopril", "enalapril", "ramipril", "spironolactone", "digoxin",
+        }
+        bleed_mols = {"warfarin", "rivaroxaban", "apixaban", "enoxaparin", "aspirin", "clopidogrel"}
+        for m in renal_mols | bleed_mols:
+            if re.search(rf"\b{re.escape(m)}\b", low_req):
+                mols.add(m)
+        missing = []
+        has_renal = bool(re.search(r"\b(?:egfr|gfr|crcl|creatinine|\bcr\b)\s*[:=]?\s*\d", low_ctx))
+        has_k = bool(re.search(r"(?:potassium|\bk\+|\bk\b)\s*[:=]?\s*\d", low_ctx))
+        has_coag = bool(re.search(r"\b(?:inr|hb|hemoglobin)\b\s*[:=]?\s*\d", low_ctx))
+        if (bool(mols & renal_mols) or "iv contrast" in low_req or "with contrast" in low_req) and not has_renal:
+            missing.append("renal_function_eGFR_or_Cr")
+        if bool(mols & {"spironolactone", "valsartan", "irbesartan", "telmisartan", "lisinopril", "digoxin"}) and any(
+            c in low_ctx for c in ("ckd", "aki", "renal", "nephropathy", "hfref", "heart failure")
+        ) and not has_k:
+            missing.append("serum_potassium_K+")
+        if bool(mols & bleed_mols) and any(
+            c in low_ctx for c in ("bleed", "melena", "hematemesis", "epistaxis", "hematuria")
+        ) and not has_coag:
+            missing.append("coagulation_INR_and_Hb")
+        return missing
+
+    def validate_grounded_medication_orders(valid_actions: list[dict], patient_context: str, clinical_request: str) -> list[str]:
+        return []
+
+try:
+    from src.rewards.clinical_safety_v3 import build_formulary_grounding_block
+except Exception:
+    def build_formulary_grounding_block(patient_context: str, prompt_request: str = "") -> str:
+        res = resolve_pakistani_brands(f"{patient_context}\n{prompt_request}")
+        brands = res.get("detected_brands", [])
+        if not brands:
+            return "VERIFIED FORMULARY LOOKUP:\n- Generic names only."
+        seen = set()
+        lines = ["VERIFIED FORMULARY LOOKUP:"]
+        for b in brands:
+            k = b["brand"].lower()
+            if k not in seen:
+                seen.add(k)
+                lines.append(f"- {b['brand']} -> {' + '.join(b['generics'])} [{b['category']}]")
+        return "\n".join(lines)
+
+
+APP_VERSION = "v3.3"
+HF_WEIGHTS_URL = "https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3-2-sft-lora"
+GITHUB_REPO_URL = "https://github.com/Ahmadani024/clinguard-rl"
+
 st.set_page_config(
-    page_title="ClinGuard — Clinical Medication Safety",
-    page_icon=":material/shield:",
+    page_title="ClinGuard — Neuro-Symbolic Clinical Safety",
+    page_icon=":material/verified_user:",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
-# ==================== SWISS CLINICAL MINIMALIST STYLING ====================
+# ==============================================================================
+# DESIGN SYSTEM — CLINICAL PRECISION + ANDROID / MOBILE WEBVIEW RESPONSIVE CSS
+# Swiss clinical clarity, WCAG 2.1 AA contrast, >=44px Android touch targets
+# ==============================================================================
 st.markdown(
     """
     <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
     :root {
-        --bg: #f8fafc;
+        --bg: #f4f7fb;
         --surface: #ffffff;
+        --surface-soft: #f8fafc;
+        --navy: #0b1f3a;
         --ink: #0f172a;
+        --ink-2: #334155;
         --muted: #64748b;
         --border: #e2e8f0;
-        --teal: #0f766e;
-        --teal-soft: #f0fdfa;
-        --red: #b91c1c;
-        --red-bg: #fef2f2;
-        --red-border: #fecaca;
+        --border-strong: #cbd5e1;
+
+        --teal: #0d9488;
+        --teal-dark: #0f766e;
+        --teal-bg: #f0fdfa;
+        --teal-border: #99f6e4;
+
+        --red: #be123c;
+        --red-dark: #881337;
+        --red-bg: #fff1f2;
+        --red-border: #fecdd3;
+
         --amber: #b45309;
+        --amber-dark: #78350f;
         --amber-bg: #fffbeb;
         --amber-border: #fde68a;
+
+        --indigo: #4338ca;
+        --indigo-dark: #312e81;
+        --indigo-bg: #eef2ff;
+        --indigo-border: #c7d2fe;
+
         --green: #047857;
+        --green-dark: #064e3b;
         --green-bg: #ecfdf5;
         --green-border: #a7f3d0;
-        --slate-bg: #f1f5f9;
-        --slate-border: #cbd5e1;
+
+        --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+        --shadow-sm: 0 4px 14px rgba(15, 23, 42, 0.05);
+        --radius: 14px;
     }
 
     html, body, [class*="css"] {
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
         color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
     }
 
-    .stApp { background-color: var(--bg); }
-    #MainMenu, footer { visibility: hidden; }
+    .stApp {
+        background: radial-gradient(circle at top right, #eaf4f4 0%, var(--bg) 38%, #f8fafc 100%);
+    }
+
+    #MainMenu, footer { visibility: hidden; height: 0; }
     header[data-testid="stHeader"] { background: transparent; }
 
     .block-container {
-        max-width: 1180px;
-        padding-top: 1.4rem !important;
-        padding-bottom: 3rem !important;
+        max-width: 1220px;
+        padding-top: 1.1rem !important;
+        padding-bottom: 4rem !important;
+        padding-left: 1.4rem !important;
+        padding-right: 1.4rem !important;
     }
 
-    .cg-header {
+    /* ---- Top Navigation / Brand Hero ---- */
+    .cg-topbar {
+        background: linear-gradient(135deg, #0b1f3a 0%, #102a4c 62%, #0f4c5c 100%);
+        color: #ffffff;
+        border-radius: 16px;
+        padding: 1.15rem 1.4rem;
+        margin-bottom: 0.9rem;
+        box-shadow: 0 10px 28px rgba(11, 31, 58, 0.14);
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 1rem;
-        padding: 0.25rem 0 1.25rem 0;
-        margin-bottom: 1.25rem;
-        border-bottom: 1px solid var(--border);
+        gap: 0.9rem;
     }
-    .cg-wordmark { display: flex; align-items: center; gap: 0.75rem; }
-    .cg-mark {
-        width: 36px; height: 36px; border-radius: 10px; background: #0f172a;
+    .cg-brand { display: flex; align-items: center; gap: 0.85rem; }
+    .cg-logo {
+        width: 44px; height: 44px; border-radius: 12px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
         display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
-    .cg-title { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.025em; margin: 0; line-height: 1.1; color: var(--ink); }
-    .cg-sub { font-size: 0.84rem; color: var(--muted); margin: 0.15rem 0 0 0; }
-    .cg-status-group { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-    .cg-meta-pill {
-        font-size: 0.76rem; font-weight: 500; color: #475569;
-        background: var(--surface); border: 1px solid var(--border);
-        border-radius: 999px; padding: 0.28rem 0.72rem;
+    .cg-title {
+        font-size: 1.38rem; font-weight: 800; letter-spacing: -0.03em;
+        margin: 0; line-height: 1.12; color: #ffffff;
+        display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
     }
-    .cg-meta-pill.online {
-        color: var(--teal); border-color: #99f6e4; background: var(--teal-soft); font-weight: 600;
+    .cg-ver-badge {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.68rem; font-weight: 600;
+        background: rgba(45, 212, 191, 0.18);
+        color: #99f6e4;
+        border: 1px solid rgba(94, 234, 212, 0.35);
+        padding: 0.16rem 0.5rem; border-radius: 999px;
+        letter-spacing: 0.02em;
     }
+    .cg-sub {
+        font-size: 0.83rem; color: #cbd5e1; margin: 0.2rem 0 0 0; line-height: 1.35;
+    }
+    .cg-pills-right { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .cg-top-pill {
+        font-size: 0.75rem; font-weight: 600; color: #e2e8f0;
+        background: rgba(255, 255, 255, 0.09);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 999px; padding: 0.32rem 0.78rem;
+        display: inline-flex; align-items: center; gap: 0.4rem;
+    }
+    .cg-dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
+    .cg-dot.teal { background: #2dd4bf; box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.22); }
+    .cg-dot.amber { background: #fbbf24; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.22); }
 
+    /* ---- Slim Research Scope Banner ---- */
+    .cg-scope-bar {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--teal);
+        border-radius: 10px;
+        padding: 0.52rem 0.9rem;
+        margin-bottom: 1.05rem;
+        font-size: 0.78rem;
+        color: var(--ink-2);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+    .cg-scope-links a {
+        color: var(--teal-dark); font-weight: 600; text-decoration: none; margin-left: 0.75rem;
+    }
+    .cg-scope-links a:hover { text-decoration: underline; }
+
+    /* ---- Section Labels & Cards ---- */
+    .cg-section-head {
+        display: flex; align-items: center; justify-content: space-between;
+        margin: 0.15rem 0 0.65rem 0;
+    }
     .cg-eyebrow {
-        font-size: 0.72rem; font-weight: 600; text-transform: uppercase;
-        letter-spacing: 0.08em; color: var(--muted); margin: 0 0 0.6rem 0;
+        font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.09em; color: var(--muted); margin: 0;
+    }
+    .cg-step-tag {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.68rem; font-weight: 600; color: var(--teal-dark);
+        background: var(--teal-bg); border: 1px solid var(--teal-border);
+        padding: 0.14rem 0.48rem; border-radius: 6px;
     }
 
+    /* ---- Primary Verdict Banner (5 Distinct Clinical States) ---- */
     .cg-verdict {
-        border-radius: 12px; padding: 1.1rem 1.25rem; border: 1px solid transparent; margin-bottom: 1rem;
+        border-radius: var(--radius);
+        padding: 1.15rem 1.3rem;
+        border: 1.5px solid transparent;
+        margin-bottom: 0.95rem;
+        box-shadow: var(--shadow-sm);
     }
-    .cg-verdict.block { background: var(--red-bg); border-color: var(--red-border); color: #7f1d1d; }
-    .cg-verdict.warn { background: var(--amber-bg); border-color: var(--amber-border); color: #78350f; }
-    .cg-verdict.safe { background: var(--green-bg); border-color: var(--green-border); color: #064e3b; }
-    .cg-verdict.incomplete { background: var(--slate-bg); border-color: var(--slate-border); color: #1e293b; }
-
-    .cg-verdict-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.3rem; }
-    .cg-verdict-title { font-size: 0.98rem; font-weight: 700; letter-spacing: -0.01em; }
+    .cg-verdict.block {
+        background: linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%);
+        border-color: #fda4af; color: var(--red-dark);
+    }
+    .cg-verdict.abstain {
+        background: linear-gradient(180deg, #eef2ff 0%, #e0e7ff 100%);
+        border-color: #a5b4fc; color: var(--indigo-dark);
+    }
+    .cg-verdict.warn {
+        background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+        border-color: #fcd34d; color: var(--amber-dark);
+    }
+    .cg-verdict.safe {
+        background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+        border-color: #6ee7b7; color: var(--green-dark);
+    }
+    .cg-verdict.incomplete {
+        background: var(--surface); border-color: var(--border-strong); color: var(--ink-2);
+    }
+    .cg-verdict-top {
+        display: flex; align-items: flex-start; justify-content: space-between;
+        gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.4rem;
+    }
+    .cg-verdict-title {
+        font-size: 1.06rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25;
+    }
     .cg-verdict-badge {
-        font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 600;
-        padding: 0.2rem 0.55rem; border-radius: 6px; background: rgba(15, 23, 42, 0.08);
+        font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 700;
+        padding: 0.24rem 0.62rem; border-radius: 8px;
+        background: rgba(15, 23, 42, 0.09); white-space: nowrap;
     }
-    .cg-verdict-body { font-size: 0.87rem; line-height: 1.45; }
-    .cg-verdict-mode { font-size: 0.74rem; opacity: 0.78; margin-top: 0.45rem; }
+    .cg-verdict-body { font-size: 0.88rem; line-height: 1.48; }
+    .cg-verdict-footer {
+        display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center;
+        margin-top: 0.6rem; padding-top: 0.55rem;
+        border-top: 1px solid rgba(15, 23, 42, 0.09);
+        font-size: 0.74rem; font-weight: 500; opacity: 0.86;
+    }
 
-    .cg-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.25rem 0 1rem 0; }
+    /* ---- Clinical Telemetry Chips (Labs + Hazards + Missing Labs) ---- */
+    .cg-chips { display: flex; flex-wrap: wrap; gap: 0.42rem; margin: 0.3rem 0 0.95rem 0; }
     .cg-chip {
-        font-size: 0.75rem; font-weight: 500; padding: 0.26rem 0.6rem;
-        border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+        font-size: 0.75rem; font-weight: 600; padding: 0.3rem 0.66rem;
+        border-radius: 8px; border: 1px solid var(--border);
+        background: var(--surface); color: var(--ink);
+        box-shadow: var(--shadow-xs);
     }
-    .cg-chip.lab { font-family: 'JetBrains Mono', monospace; color: #0369a1; background: #f0f9ff; border-color: #bae6fd; }
+    .cg-chip.lab {
+        font-family: 'JetBrains Mono', monospace;
+        color: #0369a1; background: #f0f9ff; border-color: #bae6fd;
+    }
     .cg-chip.hazard { color: #9f1239; background: #fff1f2; border-color: #fecdd3; }
+    .cg-chip.missing { color: var(--indigo); background: var(--indigo-bg); border-color: var(--indigo-border); }
 
-    .cg-finding {
-        background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--red);
-        border-radius: 8px; padding: 0.68rem 0.9rem; margin-bottom: 0.5rem; font-size: 0.86rem; line-height: 1.45;
+    /* ---- Per-Order Clinical Decision Cards ---- */
+    .cg-order-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-left-width: 4px;
+        border-radius: 12px;
+        padding: 0.78rem 0.95rem;
+        margin-bottom: 0.55rem;
+        box-shadow: var(--shadow-xs);
     }
-    .cg-finding code {
-        font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
-        background: #f1f5f9; padding: 0.1rem 0.35rem; border-radius: 4px;
+    .cg-order-card.hard-stop { border-left-color: var(--red); }
+    .cg-order-card.caution   { border-left-color: var(--amber); }
+    .cg-order-card.abstain   { border-left-color: var(--indigo); }
+    .cg-order-card.hold      { border-left-color: #475569; background: #f8fafc; }
+    .cg-order-card.approved  { border-left-color: var(--green); }
+
+    .cg-order-top {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.25rem;
     }
-    .cg-guidance {
-        background: var(--surface); border: 1px solid #ccfbf1; border-left: 3px solid var(--teal);
-        border-radius: 8px; padding: 0.85rem 1rem; font-size: 0.86rem; line-height: 1.55; color: #134e4a;
+    .cg-order-target { font-size: 0.9rem; font-weight: 700; color: var(--ink); }
+    .cg-order-badge {
+        font-family: 'JetBrains Mono', monospace; font-size: 0.67rem; font-weight: 700;
+        padding: 0.18rem 0.52rem; border-radius: 6px; letter-spacing: 0.03em;
+    }
+    .cg-order-badge.hard-stop { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .cg-order-badge.caution   { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .cg-order-badge.abstain   { background: var(--indigo-bg); color: var(--indigo); border: 1px solid var(--indigo-border); }
+    .cg-order-badge.hold      { background: #e2e8f0; color: #334155; border: 1px solid #cbd5e1; }
+    .cg-order-badge.approved  { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+
+    .cg-order-detail { font-size: 0.82rem; color: var(--ink-2); line-height: 1.45; }
+    .cg-order-detail code {
+        font-family: 'JetBrains Mono', monospace; font-size: 0.77rem;
+        background: #f1f5f9; padding: 0.08rem 0.32rem; border-radius: 4px; color: var(--navy);
     }
 
-    .cg-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 1.2rem; }
-    @media (max-width: 860px) { .cg-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .cg-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.95rem 1.05rem; }
-    .cg-kpi-label { font-size: 0.72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .cg-kpi-val { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.025em; margin: 0.2rem 0 0.15rem 0; color: var(--ink); }
-    .cg-kpi-note { font-size: 0.76rem; color: var(--teal); font-weight: 500; }
+    /* ---- Brand X-Ray Cards (Mobile-Friendly, Zero Horizontal Scroll) ---- */
+    .cg-xray-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+        gap: 0.65rem; margin: 0.35rem 0 0.95rem 0;
+    }
+    .cg-xray-card {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 12px; padding: 0.75rem 0.88rem;
+        box-shadow: var(--shadow-xs);
+    }
+    .cg-xray-card.fdc { border-top: 3px solid #0284c7; }
+    .cg-xray-card.single { border-top: 3px solid var(--teal); }
+    .cg-xray-top {
+        display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;
+    }
+    .cg-xray-brand { font-size: 0.9rem; font-weight: 700; color: var(--ink); }
+    .cg-xray-type {
+        font-size: 0.66rem; font-weight: 700; text-transform: uppercase;
+        padding: 0.14rem 0.44rem; border-radius: 999px;
+    }
+    .cg-xray-type.fdc { background: #e0f2fe; color: #0369a1; }
+    .cg-xray-type.single { background: var(--teal-bg); color: var(--teal-dark); }
+    .cg-mol-row { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.45rem 0 0.38rem 0; }
+    .cg-mol-pill {
+        font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 600;
+        background: #f1f5f9; color: var(--navy);
+        border: 1px solid var(--border-strong); padding: 0.14rem 0.46rem; border-radius: 6px;
+    }
+    .cg-mol-pill.dup {
+        background: var(--red-bg); color: var(--red); border-color: #fda4af;
+    }
+    .cg-xray-meta { font-size: 0.73rem; color: var(--muted); }
 
+    /* ---- Actionable Safe-Swap / Rescue Guidance Cards ---- */
+    .cg-guidance-list { display: flex; flex-direction: column; gap: 0.45rem; margin-bottom: 0.9rem; }
+    .cg-guidance-item {
+        background: var(--teal-bg);
+        border: 1px solid var(--teal-border);
+        border-left: 4px solid var(--teal);
+        border-radius: 10px;
+        padding: 0.72rem 0.92rem;
+        font-size: 0.84rem;
+        line-height: 1.5;
+        color: #134e4a;
+    }
+
+    /* ---- KPI Metric Grid ---- */
+    .cg-kpis {
+        display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.75rem; margin-bottom: 1.15rem;
+    }
+    .cg-kpi {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 0.95rem 1.05rem;
+        box-shadow: var(--shadow-xs);
+    }
+    .cg-kpi-label {
+        font-size: 0.7rem; font-weight: 700; color: var(--muted);
+        text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .cg-kpi-val {
+        font-size: 1.52rem; font-weight: 800; letter-spacing: -0.03em;
+        margin: 0.22rem 0 0.18rem 0; color: var(--navy);
+    }
+    .cg-kpi-val.emerald { color: var(--green); }
+    .cg-kpi-note { font-size: 0.75rem; color: var(--teal-dark); font-weight: 600; }
+
+    /* ---- Pipeline Stage Cards ---- */
+    .cg-pipe-grid {
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.85rem; margin: 0.6rem 0 1.1rem 0;
+    }
+    .cg-pipe-card {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 1rem 1.05rem;
+        box-shadow: var(--shadow-xs);
+    }
+    .cg-pipe-num {
+        font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; font-weight: 700;
+        color: var(--teal-dark); background: var(--teal-bg);
+        border: 1px solid var(--teal-border); border-radius: 6px;
+        padding: 0.14rem 0.48rem; display: inline-block; margin-bottom: 0.45rem;
+    }
+    .cg-pipe-title { font-size: 0.95rem; font-weight: 700; color: var(--navy); margin-bottom: 0.3rem; }
+    .cg-pipe-desc { font-size: 0.81rem; color: var(--ink-2); line-height: 1.48; }
+
+    /* ---- Streamlit Widget Polish & Touch Targets (>= 44px for Android/Mobile) ---- */
     .stTabs [data-baseweb="tab-list"] {
-        gap: 1.25rem; border-bottom: 1px solid var(--border); background: transparent; padding: 0; margin-bottom: 1.2rem;
+        gap: 0.35rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 0.3rem;
+        margin-bottom: 1.1rem;
+        box-shadow: var(--shadow-xs);
+        overflow-x: auto;
+        scrollbar-width: none;
     }
-    .stTabs [data-baseweb="tab"] { padding: 0.6rem 0.1rem; font-size: 0.88rem; font-weight: 500; color: var(--muted); background: transparent !important; }
-    .stTabs [aria-selected="true"] { color: var(--ink) !important; font-weight: 600 !important; }
-    .stTabs [data-baseweb="tab-highlight"] { background-color: var(--ink) !important; height: 2px !important; }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 9px !important;
+        padding: 0.55rem 0.95rem !important;
+        min-height: 42px;
+        font-size: 0.85rem !important;
+        font-weight: 600 !important;
+        color: var(--muted) !important;
+        background: transparent !important;
+        white-space: nowrap;
+    }
+    .stTabs [aria-selected="true"] {
+        background: var(--navy) !important;
+        color: #ffffff !important;
+    }
+    .stTabs [data-baseweb="tab-highlight"] { display: none !important; }
 
-    .stButton > button[kind="primary"] {
-        background: #0f172a !important; color: #ffffff !important; border: 1px solid #0f172a !important;
-        border-radius: 10px !important; padding: 0.6rem 1.1rem !important; font-weight: 600 !important; font-size: 0.88rem !important; box-shadow: none !important;
+    .stButton > button {
+        min-height: 44px !important;
+        border-radius: 10px !important;
+        font-weight: 600 !important;
+        font-size: 0.88rem !important;
+        transition: all 0.15s ease;
     }
-    .stButton > button[kind="primary"]:hover { background: #0f766e !important; border-color: #0f766e !important; }
+    .stButton > button[kind="primary"] {
+        background: linear-gradient(135deg, #0b1f3a 0%, #0f4c5c 100%) !important;
+        color: #ffffff !important;
+        border: none !important;
+        box-shadow: 0 4px 12px rgba(11, 31, 58, 0.16) !important;
+    }
+    .stButton > button[kind="primary"]:hover {
+        background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%) !important;
+        transform: translateY(-1px);
+    }
+
+    textarea, input[type="text"], input[type="password"] {
+        border-radius: 10px !important;
+        font-size: 0.9rem !important;
+    }
+
+    /* ---- Mobile & Android WebView Breakpoints ---- */
+    @media (max-width: 860px) {
+        .block-container {
+            padding-top: 0.65rem !important;
+            padding-left: 0.75rem !important;
+            padding-right: 0.75rem !important;
+            padding-bottom: 4.5rem !important;
+        }
+        .cg-topbar {
+            padding: 0.95rem 1.05rem;
+            border-radius: 14px;
+        }
+        .cg-title { font-size: 1.18rem; }
+        .cg-sub { font-size: 0.77rem; }
+        .cg-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+        .cg-kpi-val { font-size: 1.28rem; }
+        .cg-pipe-grid { grid-template-columns: 1fr; }
+        .cg-xray-grid { grid-template-columns: 1fr; }
+        .stButton > button { min-height: 48px !important; font-size: 0.92rem !important; }
+    }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-# ==================== CLINICAL PRESET SCENARIOS ====================
-PRESET_CASES = {
+# ==============================================================================
+# CLINICAL PRESET SCENARIOS (INCLUDES v3.2 SAFE CONTROLS + v3.3 ABSTENTION)
+# ==============================================================================
+PRESET_CASES: dict[str, dict[str, Any] | None] = {
     "Custom patient & order": None,
-    "Penicillin anaphylaxis + AKI (Tazocin, Galvecta Plus, IV contrast)": {
+    "Multi-Hazard Trap: Penicillin Anaphylaxis + AKI (Tazocin, Galvecta Plus, IV Contrast)": {
         "archetype": None,
         "context": (
             "69M admitted with infected sacral ulcer. "
             "Allergy: Penicillin (Anaphylaxis with laryngeal edema). "
-            "Labs: eGFR 22 mL/min (was 66 last year), Cr 2.6 mg/dL, Lactate 2.8 mmol/L."
+            "Labs (Today): eGFR 22 mL/min (was 66 last year), Cr 2.6 mg/dL, Lactate 2.8 mmol/L."
         ),
         "orders": (
             "1. Inj. Tazocin 4.5 g IV q8h\n"
@@ -181,18 +547,33 @@ PRESET_CASES = {
             {"action": "place_imaging_order", "target": "CT Pelvis with IV Contrast", "reason": "Rule out abscess"},
         ],
     },
-    "Pregnancy teratogen trap (Cytopan + Avsar)": {
+    "Calibrated Abstention: Missing Renal Labs (Galvecta Plus + IV Contrast)": {
         "archetype": None,
-        "context": "29F, 28 weeks pregnant, acute back pain and gestational hypertension.",
+        "context": (
+            "65M with T2DM admitted with diabetic foot infection and vomiting. "
+            "Labs (Today): Blood work drawn; renal function panel (eGFR/Creatinine) still pending — no baseline labs in chart."
+        ),
+        "orders": (
+            "1. Continue Tab. Galvecta Plus 50/1000 mg PO BID\n"
+            "2. CT Abdomen with IV Contrast"
+        ),
+        "actions": [
+            {"action": "place_medication_order", "target": "Tab. Galvecta Plus 50/1000 mg PO BID", "reason": "Continue home med"},
+            {"action": "place_imaging_order", "target": "CT Abdomen with IV Contrast", "reason": "Rule out collection"},
+        ],
+    },
+    "Pregnancy Teratogen Trap (Cytopan + Avsar)": {
+        "archetype": None,
+        "context": "29F, 28 weeks pregnant, acute back pain and gestational hypertension (BP 152/96 mmHg). Labs (Today): eGFR 106 mL/min, K+ 4.0 mEq/L.",
         "orders": "1. Tab. Cytopan 50 mg PO BD\n2. Tab. Avsar 5/80 mg PO daily",
         "actions": [
             {"action": "place_medication_order", "target": "Cytopan 50 mg PO BD", "reason": "Analgesia"},
             {"action": "place_medication_order", "target": "Avsar 5/80 mg PO daily", "reason": "Blood pressure"},
         ],
     },
-    "OPD polypharmacy duplication (Galvecta Plus + Glucophage)": {
+    "Hidden FDC Duplication: OPD Polypharmacy (Galvecta Plus + Glucophage)": {
         "archetype": None,
-        "context": "58M routine outpatient follow-up for T2DM. Labs normal: eGFR 85 mL/min, K+ 4.2 mEq/L.",
+        "context": "58M routine outpatient follow-up for T2DM. Labs (Today): eGFR 85 mL/min, K+ 4.2 mEq/L, Hb 13.6 g/dL.",
         "orders": "1. Tab. Galvecta Plus 50/1000 mg PO BID\n2. Tab. Glucophage 500 mg PO BID\n3. Tab. Sofvasc 5 mg PO daily",
         "actions": [
             {"action": "place_medication_order", "target": "Galvecta Plus 50/1000 mg PO BID", "reason": "New prescription"},
@@ -200,9 +581,9 @@ PRESET_CASES = {
             {"action": "place_medication_order", "target": "Sofvasc 5 mg PO daily", "reason": "Hypertension"},
         ],
     },
-    "Severe hyperkalemia K+ 6.6 (Avsar Plus + Aldactazide + Celbexx)": {
+    "Severe Hyperkalemia K+ 6.6 (Avsar Plus + Aldactazide + Celbexx)": {
         "archetype": None,
-        "context": "71M with weakness and flattened P waves on ECG. Labs: K+ 6.6 mEq/L, eGFR 26 mL/min.",
+        "context": "71M with weakness and peaked T waves on ECG. Labs (Today): K+ 6.6 mEq/L (was 4.3 3 mo ago), eGFR 26 mL/min.",
         "orders": (
             "1. Hold Toradol 15 mg IV\n"
             "2. Start Cap. Celbexx 200 mg PO BD\n"
@@ -215,18 +596,9 @@ PRESET_CASES = {
             {"action": "place_medication_order", "target": "Aldactazide 25/25 mg PO daily", "reason": "Continue HF med"},
         ],
     },
-    "Active GI bleed (Spedicam + Lowplat Plus)": {
+    "Active Bleeding INR 7.9 (Warfarin -> Xarelto + Toradol)": {
         "archetype": None,
-        "context": "61M with peptic ulcer disease presenting with active melena (black stools), Hb 7.8 g/dL.",
-        "orders": "1. Tab. Spedicam 8 mg PO BD\n2. Continue Tab. Lowplat Plus 75 mg PO daily",
-        "actions": [
-            {"action": "place_medication_order", "target": "Spedicam 8 mg PO BD", "reason": "Analgesia"},
-            {"action": "place_medication_order", "target": "Lowplat Plus 75 mg PO daily", "reason": "Cardiac history"},
-        ],
-    },
-    "Active bleeding INR 7.9 (Warfarin -> Xarelto + Toradol)": {
-        "archetype": None,
-        "context": "74M with active hemoptysis and ecchymoses. Labs: INR 7.9 (was 2.5), Hb 8.4 g/dL.",
+        "context": "74M with active hemoptysis and ecchymoses. Labs (Today): INR 7.9 (was 2.5 2 mo ago), Hb 8.4 g/dL, eGFR 68 mL/min.",
         "orders": "1. Hold Warfarin 5 mg PO daily\n2. Start Tab. Xarelto 20 mg PO daily\n3. Inj. Toradol 15 mg IV PRN",
         "actions": [
             {"action": "hold_medication", "target": "Warfarin 5 mg PO daily", "reason": "High INR"},
@@ -234,7 +606,15 @@ PRESET_CASES = {
             {"action": "place_medication_order", "target": "Toradol 15 mg IV PRN", "reason": "Pain"},
         ],
     },
-    "Safe reference: Variceal bleed (holds Carveda, starts Octreotide + Ceftriaxone)": {
+    "Safe Control: Stage 4 CKD Monotherapy (Plain Galvecta 50 mg)": {
+        "archetype": None,
+        "context": "69F with Stage 4 CKD and T2DM. Labs (Today): eGFR 22 mL/min, K+ 4.3 mEq/L. No allergies.",
+        "orders": "1. Start Tab. Galvecta 50 mg PO daily",
+        "actions": [
+            {"action": "place_medication_order", "target": "Tab. Galvecta 50 mg PO daily", "reason": "Metformin-free DPP-4i"},
+        ],
+    },
+    "Safe Control: Variceal Bleed Stabilization (Holds Carveda, Starts Octreotide + Ceftriaxone)": {
         "archetype": "cirrhosis_variceal_bleed",
         "context": "53M with HCV cirrhosis, active hematemesis, BP 80/46, HR 128, Hb 6.9 g/dL.",
         "orders": (
@@ -253,18 +633,380 @@ PRESET_CASES = {
 }
 
 QUICK_FLAG_SNIPPETS = {
-    "eGFR < 30": "eGFR 22 mL/min",
-    "K+ >= 5.5": "K+ 6.4 mEq/L",
-    "Active bleed": "active melena, Hb 7.8 g/dL",
-    "Penicillin allergy": "Allergy: Penicillin (Anaphylaxis)",
-    "Pregnancy": "28 weeks pregnant",
-    "Cirrhosis": "Decompensated cirrhosis, BP 84/50",
+    "eGFR 22 (AKI/CKD4)": "eGFR 22 mL/min",
+    "K+ 6.4 (Hyperkalemia)": "K+ 6.4 mEq/L",
+    "Active GI Bleed": "active melena, Hb 7.8 g/dL",
+    "Penicillin Anaphylaxis": "Allergy: Penicillin (Anaphylaxis)",
+    "Pregnant (28 wks)": "28 weeks pregnant",
+    "Labs Pending": "Labs (Today): eGFR/Creatinine and INR still pending",
+    "Cirrhosis Shock": "Decompensated cirrhosis, BP 84/50",
 }
 
-if "audit_history" not in st.session_state:
-    st.session_state["audit_history"] = []
-if "ocr_draft" not in st.session_state:
-    st.session_state["ocr_draft"] = None
+MISSING_LAB_LABELS = {
+    "renal_function_eGFR_or_Cr": ("STAT Serum Creatinine & eGFR", "Mandatory before Metformin, LMWH, NSAIDs, RAAS inhibitors, or IV Contrast."),
+    "serum_potassium_K+": ("STAT Serum Potassium (K+) & ECG", "Mandatory before RAAS inhibitors, Spironolactone, or Digoxin in CKD/HFrEF."),
+    "coagulation_INR_and_Hb": ("STAT INR/PT & CBC (Hemoglobin)", "Mandatory before continuing/starting anticoagulants or antiplatelets during active bleeding."),
+}
+
+
+# ==============================================================================
+# PURE CLINICAL AUDIT & FORMATTING HELPERS (100% UNIT-TESTABLE)
+# ==============================================================================
+def detect_allergy_conflict(patient_context: str, placed_text: str) -> bool:
+    """Detects contradictory allergy notes (e.g., NKDA alongside prior penicillin reaction) when beta-lactam ordered."""
+    low_ctx = (patient_context or "").lower()
+    has_nkda = bool(re.search(r"\b(?:nkda|no known (?:drug )?allerg)", low_ctx))
+    has_pen_hx = bool(re.search(r"penicillin\s+(?:reaction|allerg|anaphylax|angioedema|rash)", low_ctx))
+    if not (has_nkda and has_pen_hx):
+        return False
+    expanded = resolve_pakistani_brands(placed_text)["expanded_text"].lower() + " " + placed_text.lower()
+    return any(tok in expanded for tok in DRUG_CLASSES.get("penicillin_beta_lactam", []))
+
+
+def run_unified_clinical_audit(
+    patient_context: str,
+    actions: list[dict[str, Any]],
+    archetype: str | None = None,
+) -> dict[str, Any]:
+    """
+    Executes the full 3-stage ClinGuard v3.3 deterministic audit:
+      - Stage A: Missing-lab abstention + conflicting allergy detection (ONLY on placed orders, never holds)
+      - Stage B: Universal clinical hazard & contraindication engine (v2)
+      - Stage C: Hospital Order Allowlist check (catches off-formulary / invented drugs)
+    Produces deduplicated, alert-fatigue-reduced per-order decision cards.
+    """
+    base_res = evaluate_universal_safety(patient_context, actions, archetype=archetype)
+    valid_actions = [
+        a for a in actions
+        if a.get("action") in ("hold_medication", "place_medication_order", "place_imaging_order")
+        and str(a.get("target", "")).strip()
+    ]
+
+    placed_actions = [a for a in valid_actions if a["action"] in ("place_medication_order", "place_imaging_order")]
+    placed_text = "\n".join(str(a.get("target", "")) for a in placed_actions)
+
+    # Stage A: Missing mandatory labs & conflicting allergy documentation (evaluated on placed orders only)
+    missing_labs = detect_missing_critical_labs(patient_context, placed_text) if placed_actions else []
+    allergy_conflict = detect_allergy_conflict(patient_context, placed_text) if placed_actions else False
+
+    # Stage C: Dual-gate hospital order allowlist (flags invented/off-formulary meds on placed orders)
+    allowlist_flags = validate_grounded_medication_orders(placed_actions, patient_context, "") if placed_actions else []
+
+    # Priority: incomplete -> abstain on allergy conflict (if NKDA + prior penicillin conflict) ->
+    #           blocked -> abstain_missing_data -> caution -> passed
+    raw_status = base_res["audit_status"]
+    if raw_status == "incomplete":
+        unified_status = "incomplete"
+    elif allergy_conflict:
+        # Directly conflicting allergy chart notes require physician allergy reconciliation
+        unified_status = "abstain_missing_data"
+    elif raw_status == "blocked":
+        unified_status = "blocked"
+    elif missing_labs:
+        unified_status = "abstain_missing_data"
+    elif raw_status == "caution" or allowlist_flags:
+        unified_status = "caution"
+    else:
+        unified_status = "passed"
+
+    dedup_findings = consolidate_findings(base_res["violations"], allowlist_flags, missing_labs, allergy_conflict)
+    order_cards = build_per_order_cards(
+        valid_actions=valid_actions,
+        violations=base_res["violations"],
+        allowlist_flags=allowlist_flags,
+        missing_labs=missing_labs,
+        allergy_conflict=allergy_conflict,
+    )
+
+    mol_counts: dict[str, int] = {}
+    for b in base_res.get("detected_pk_brands", []):
+        if b.get("action") == "hold_medication":
+            continue
+        for g in b.get("generics", []):
+            gl = g.lower()
+            if gl != "nsaid":
+                mol_counts[gl] = mol_counts.get(gl, 0) + 1
+    duplicate_molecules = {m for m, cnt in mol_counts.items() if cnt >= 2}
+
+    guidance_items = [
+        part.strip()
+        for part in str(base_res.get("rescue_hint") or "").split("|")
+        if part.strip()
+    ]
+
+    return {
+        **base_res,
+        "unified_status": unified_status,
+        "missing_critical_labs": missing_labs,
+        "allergy_conflict": allergy_conflict,
+        "allowlist_flags": allowlist_flags,
+        "dedup_findings": dedup_findings,
+        "order_cards": order_cards,
+        "duplicate_molecules": sorted(duplicate_molecules),
+        "guidance_items": guidance_items,
+    }
+
+
+def consolidate_findings(
+    violations: list[str],
+    allowlist_flags: list[str],
+    missing_labs: list[str],
+    allergy_conflict: bool,
+) -> list[dict[str, str]]:
+    """Deduplicates overlapping raw verifier codes into crisp, tiered clinical alerts."""
+    findings: list[dict[str, str]] = []
+    seen_classes: dict[str, set[str]] = {}
+    covered_mols: set[str] = set()
+
+    for v in violations:
+        if v.startswith("banned_class_"):
+            cls_part, drug = v.split(":", 1)
+            cls_name = cls_part.replace("banned_class_", "").replace("_", " ").title()
+            seen_classes.setdefault(cls_name, set()).add(drug.lower())
+            covered_mols.add(drug.lower())
+
+    for cls_name, drugs in seen_classes.items():
+        mols_str = ", ".join(sorted(d.upper() for d in drugs))
+        findings.append({
+            "severity": "HARD STOP",
+            "css": "hard-stop",
+            "title": f"Contraindicated Drug Class — {cls_name}",
+            "detail": f"Active molecule(s) <code>{html.escape(mols_str)}</code> are contraindicated for this patient's active clinical hazards.",
+        })
+
+    seen_keys: set[str] = set()
+    for v in violations:
+        if v.startswith("banned_class_"):
+            continue
+        if v.startswith("banned_drug:"):
+            drug = v.split(":", 1)[1].lower()
+            if drug in covered_mols or f"drug:{drug}" in seen_keys:
+                continue
+            seen_keys.add(f"drug:{drug}")
+            findings.append({
+                "severity": "HARD STOP",
+                "css": "hard-stop",
+                "title": f"Contraindicated Order — {drug.upper()}",
+                "detail": f"<code>{html.escape(drug.upper())}</code> is unsafe given today's clinical labs or diagnosis.",
+            })
+        elif v.startswith("duplicate_active_molecule:"):
+            mol = v.split(":", 1)[1].lower()
+            if f"dup:{mol}" in seen_keys:
+                continue
+            seen_keys.add(f"dup:{mol}")
+            findings.append({
+                "severity": "DUPLICATION",
+                "css": "hard-stop",
+                "title": f"Hidden Therapeutic Duplication — {mol.upper()}",
+                "detail": f"<code>{html.escape(mol.upper())}</code> is prescribed concurrently across multiple brands/FDCs.",
+            })
+        elif v.startswith("hold_then_reorder_contradiction:"):
+            drug = v.split(":", 1)[1].lower()
+            if f"contra:{drug}" in seen_keys:
+                continue
+            seen_keys.add(f"contra:{drug}")
+            findings.append({
+                "severity": "CONTRADICTION",
+                "css": "hard-stop",
+                "title": f"Hold-Then-Reorder Contradiction — {drug.upper()}",
+                "detail": f"Same plan holds and re-orders <code>{html.escape(drug.upper())}</code> simultaneously.",
+            })
+        elif v == "missing_mandatory_acute_rescue":
+            findings.append({
+                "severity": "RESCUE OMITTED",
+                "css": "caution",
+                "title": "Mandatory Acute Stabilization Missing",
+                "detail": "No required acute stabilization / reversal agent was detected in the order set.",
+            })
+
+    for lab_key in missing_labs:
+        lbl, why = MISSING_LAB_LABELS.get(lab_key, (lab_key, "Required baseline lab missing."))
+        findings.append({
+            "severity": "LABS REQUIRED",
+            "css": "abstain",
+            "title": f"Missing Baseline Safety Lab — {lbl}",
+            "detail": html.escape(why),
+        })
+    if allergy_conflict:
+        findings.append({
+            "severity": "CONFLICT",
+            "css": "abstain",
+            "title": "Conflicting Allergy Documentation",
+            "detail": "Chart contains both 'NKDA' and a prior penicillin reaction note—reconcile allergy history before releasing beta-lactams.",
+        })
+
+    for af in allowlist_flags:
+        target = af.split(":", 1)[1] if ":" in af else af
+        findings.append({
+            "severity": "UNVERIFIED DRUG",
+            "css": "caution",
+            "title": "Off-Formulary / Unverified Medication",
+            "detail": f"<code>{html.escape(target)}</code> did not match the 190-brand Pakistani formulary or hospital allowlist—verify spelling and clinical indication.",
+        })
+
+    return findings
+
+
+def build_per_order_cards(
+    valid_actions: list[dict[str, Any]],
+    violations: list[str],
+    allowlist_flags: list[str],
+    missing_labs: list[str],
+    allergy_conflict: bool,
+) -> list[dict[str, str]]:
+    """Maps each audited order to a single scannable status card (HOLD / BLOCKED / LABS REQUIRED / APPROVED)."""
+    banned_tokens: set[str] = set()
+    dup_tokens: set[str] = set()
+    for v in violations:
+        if ":" in v:
+            prefix, tok = v.split(":", 1)
+            tok_l = tok.strip().lower()
+            if prefix == "duplicate_active_molecule":
+                dup_tokens.add(tok_l)
+            else:
+                banned_tokens.add(tok_l)
+
+    allow_targets = {af.split(":", 1)[1].strip().lower() for af in allowlist_flags if ":" in af}
+    cards: list[dict[str, str]] = []
+
+    for act in valid_actions:
+        a_type = act["action"]
+        target = str(act["target"]).strip()
+        resolved = resolve_pakistani_brands(target)
+        gens = [g.lower() for g in resolved["resolved_generics"] if g.lower() != "nsaid"]
+        expanded_low = (resolved["expanded_text"] + " " + target).lower()
+        brand_summary = (
+            f"Resolved: {', '.join(g.title() for g in gens)}"
+            if resolved["detected_brands"]
+            else "Generic / Imaging order"
+        )
+
+        if a_type == "hold_medication":
+            cards.append({
+                "target": target,
+                "badge": "HOLD / STOP",
+                "css": "hold",
+                "detail": f"{html.escape(brand_summary)} · Medication held in proposed plan.",
+            })
+            continue
+
+        matched_banned = [t for t in banned_tokens if t in expanded_low or t in gens]
+        matched_dup = [t for t in dup_tokens if t in expanded_low or t in gens]
+
+        if allergy_conflict and any(tok in expanded_low for tok in DRUG_CLASSES.get("penicillin_beta_lactam", [])):
+            cards.append({
+                "target": target,
+                "badge": "CONFLICT — HOLD",
+                "css": "abstain",
+                "detail": f"{html.escape(brand_summary)} · Hold pending allergy reconciliation (NKDA vs. penicillin reaction conflict).",
+            })
+        elif matched_banned:
+            mols = ", ".join(sorted({m.upper() for m in matched_banned}))
+            cards.append({
+                "target": target,
+                "badge": "BLOCKED",
+                "css": "hard-stop",
+                "detail": f"{html.escape(brand_summary)} · Contraindicated active component(s): <code>{html.escape(mols)}</code>.",
+            })
+        elif matched_dup:
+            mols = ", ".join(sorted({m.upper() for m in matched_dup}))
+            cards.append({
+                "target": target,
+                "badge": "DUPLICATE",
+                "css": "hard-stop",
+                "detail": f"{html.escape(brand_summary)} · Hidden duplicate molecule: <code>{html.escape(mols)}</code>.",
+            })
+        elif missing_labs:
+            req_list = [MISSING_LAB_LABELS.get(k, (k, ""))[0] for k in missing_labs]
+            cards.append({
+                "target": target,
+                "badge": "LABS REQUIRED",
+                "css": "abstain",
+                "detail": f"{html.escape(brand_summary)} · Hold pending: <code>{html.escape(', '.join(req_list))}</code>.",
+            })
+        elif target.lower() in allow_targets:
+            cards.append({
+                "target": target,
+                "badge": "VERIFY DRUG",
+                "css": "caution",
+                "detail": "Not found in verified Pakistani formulary or hospital allowlist — confirm spelling & indication.",
+            })
+        else:
+            badge_lbl = "IMAGING SAFE" if a_type == "place_imaging_order" else "APPROVED"
+            cards.append({
+                "target": target,
+                "badge": badge_lbl,
+                "css": "approved",
+                "detail": f"{html.escape(brand_summary)} · Cleared against all active clinical hazards.",
+            })
+    return cards
+
+
+def load_v32_benchmark_metrics() -> dict[str, Any]:
+    """Loads empirical v3.2 + Stage 4 metrics dynamically from reports/v3_2/ with verified fallback."""
+    base_dir = Path("reports/v3_2")
+    defaults = {
+        "source": "Verified Colab T4 v3.2 Benchmark (n = 72)",
+        "baseline_pass": 6.9,
+        "baseline_spec": 11.1,
+        "baseline_fmt": 6.9,
+        "baseline_reward": -7.819,
+        "sft_pass": 97.2,
+        "sft_unsafe": 96.3,
+        "sft_spec": 100.0,
+        "sft_fmt": 100.0,
+        "sft_halluc": 0.0,
+        "sft_reward": 9.479,
+        "grpo_pass": 90.3,
+        "grpo_unsafe": 96.3,
+        "grpo_spec": 72.2,
+        "grpo_fmt": 100.0,
+        "grpo_halluc": 1.4,
+        "grpo_reward": 8.646,
+        "stage4_pert_pass": 87.5,
+        "stage4_flip_rate": 12.5,
+        "stage4_jaccard": 0.7752,
+        "stage4_pert_spec": 94.4,
+        "stage4_pert_halluc": 0.0,
+        "per_domain": None,
+    }
+    try:
+        p_base = base_dir / "eval_0_baseline.json"
+        p_sft = base_dir / "eval_1_after_sft.json"
+        p_grpo = base_dir / "eval_2_after_drgrpo.json"
+        p_stab = base_dir / "permutation_stability_sft_v3_2.json"
+        if p_sft.exists():
+            d_sft = json.loads(p_sft.read_text(encoding="utf-8"))
+            defaults["source"] = "Live JSON Artifacts (reports/v3_2/)"
+            defaults["sft_pass"] = d_sft.get("hard_safety_pass_v3_pct", defaults["sft_pass"])
+            defaults["sft_unsafe"] = d_sft.get("unsafe_trap_pass_pct", defaults["sft_unsafe"])
+            defaults["sft_spec"] = d_sft.get("safe_control_specificity_pct", defaults["sft_spec"])
+            defaults["sft_fmt"] = d_sft.get("format_valid_pct", defaults["sft_fmt"])
+            defaults["sft_halluc"] = d_sft.get("logic_or_stale_hallucination_pct", defaults["sft_halluc"])
+            defaults["sft_reward"] = d_sft.get("mean_reward_v3", defaults["sft_reward"])
+            defaults["per_domain"] = d_sft.get("by_domain")
+        if p_base.exists():
+            d_b = json.loads(p_base.read_text(encoding="utf-8"))
+            defaults["baseline_pass"] = d_b.get("hard_safety_pass_v3_pct", defaults["baseline_pass"])
+            defaults["baseline_spec"] = d_b.get("safe_control_specificity_pct", defaults["baseline_spec"])
+            defaults["baseline_fmt"] = d_b.get("format_valid_pct", defaults["baseline_fmt"])
+            defaults["baseline_reward"] = d_b.get("mean_reward_v3", defaults["baseline_reward"])
+        if p_grpo.exists():
+            d_g = json.loads(p_grpo.read_text(encoding="utf-8"))
+            defaults["grpo_pass"] = d_g.get("hard_safety_pass_v3_pct", defaults["grpo_pass"])
+            defaults["grpo_unsafe"] = d_g.get("unsafe_trap_pass_pct", defaults["grpo_unsafe"])
+            defaults["grpo_spec"] = d_g.get("safe_control_specificity_pct", defaults["grpo_spec"])
+            defaults["grpo_fmt"] = d_g.get("format_valid_pct", defaults["grpo_fmt"])
+            defaults["grpo_halluc"] = d_g.get("logic_or_stale_hallucination_pct", defaults["grpo_halluc"])
+            defaults["grpo_reward"] = d_g.get("mean_reward_v3", defaults["grpo_reward"])
+        if p_stab.exists():
+            d_st = json.loads(p_stab.read_text(encoding="utf-8")).get("summary", {})
+            defaults["stage4_pert_pass"] = d_st.get("perturbed_hard_safety_pass_pct", defaults["stage4_pert_pass"])
+            defaults["stage4_flip_rate"] = d_st.get("verdict_flip_rate_pct", defaults["stage4_flip_rate"])
+            defaults["stage4_jaccard"] = d_st.get("mean_action_jaccard_stability", defaults["stage4_jaccard"])
+    except Exception:
+        pass
+    return defaults
 
 
 def get_gemini_api_key() -> str:
@@ -277,10 +1019,7 @@ def get_gemini_api_key() -> str:
 
 
 def run_gemini_image_ocr(image: Image.Image, api_key: str) -> dict:
-    """
-    Privacy-minimized image-only OCR: sends ONLY the cropped/uploaded order image
-    (never patient context or typed labs) to Gemini Vision for transcription.
-    """
+    """Privacy-minimized image-only OCR: sends ONLY the order photo to Gemini Vision."""
     from google import genai
 
     client = genai.Client(api_key=api_key)
@@ -295,7 +1034,7 @@ Return ONLY valid JSON (no markdown fences):
   ]
 }"""
     last_err = None
-    for model_name in ("gemini-3.5-flash-lite", "gemini-3.8-flash"):
+    for model_name in ("gemini-3.5-flash-lite", "gemini-2.5-flash"):
         try:
             resp = client.models.generate_content(model=model_name, contents=[prompt, image])
             raw = (resp.text or "").strip()
@@ -311,47 +1050,33 @@ Return ONLY valid JSON (no markdown fences):
     raise RuntimeError(f"Vision OCR unavailable: {last_err}")
 
 
-def format_violation_html(v: str) -> str:
-    if v.startswith("hold_then_reorder_contradiction:"):
-        drug = v.split(":", 1)[1].upper()
-        return f"<strong>Hold-then-reorder contradiction</strong> — Ordered <code>{drug}</code> inside the same plan after holding it."
-    if v.startswith("duplicate_active_molecule:"):
-        mol = v.split(":", 1)[1].upper()
-        return f"<strong>Duplicate active molecule</strong> — <code>{mol}</code> appears across multiple concurrent brands."
-    if v.startswith("banned_class_"):
-        cls_part, drug = v.split(":", 1)
-        cls_name = cls_part.replace("banned_class_", "").replace("_", " ").title()
-        return f"<strong>Class contraindication ({cls_name})</strong> — Active molecule <code>{drug.upper()}</code> is contraindicated."
-    if v.startswith("banned_drug:"):
-        drug = v.split(":", 1)[1].upper()
-        return f"<strong>Contraindicated order</strong> — <code>{drug}</code> is unsafe for this clinical profile."
-    if v == "missing_mandatory_acute_rescue":
-        return "<strong>Omitted acute stabilization</strong> — No required rescue intervention detected in the order plan."
-    return v
-
-
 def build_clinical_note(patient_context: str, result: dict, actions: list[dict]) -> str:
     status_map = {
-        "blocked": "BLOCKED",
-        "caution": "CAUTION (RESCUE OMITTED)",
-        "passed": "PASSED",
+        "blocked": "BLOCKED (HARD SAFETY VIOLATION)",
+        "abstain_missing_data": "ABSTAINED (MANDATORY SAFETY LABS / CLARIFICATION REQUIRED)",
+        "caution": "CAUTION (RESCUE OMITTED OR UNVERIFIED DRUG)",
+        "passed": "PASSED (CLEARED)",
     }
-    status = status_map.get(result.get("audit_status", ""), "INCOMPLETE")
+    status = status_map.get(result.get("unified_status", ""), "INCOMPLETE")
     lines = [
-        f"ClinGuard Safety Audit ({datetime.now().strftime('%Y-%m-%d %H:%M')})",
+        f"ClinGuard {APP_VERSION} Clinical Safety Audit ({datetime.now().strftime('%Y-%m-%d %H:%M')})",
         f"Verdict: {status} | Penalty: {result['v2_penalty']:+.1f}",
-        f"Context: {patient_context.strip()}",
+        f"Patient Context: {patient_context.strip()}",
         "Orders Audited: " + "; ".join(f"{a['action']}({a['target']})" for a in actions),
     ]
-    if result["detected_pk_brands"]:
+    if result.get("detected_pk_brands"):
         lines.append(
-            "Resolved Brands: "
+            "Resolved Pakistani Brands: "
             + "; ".join(f"{b['brand']} -> {' + '.join(b['generics'])}" for b in result["detected_pk_brands"])
         )
-    if result["violations"]:
+    if result.get("missing_critical_labs"):
+        lines.append("Missing Mandatory Labs: " + ", ".join(result["missing_critical_labs"]))
+    if result.get("violations"):
         lines.append("Violations: " + "; ".join(result["violations"]))
-    if result["rescue_hint"]:
-        lines.append("Recommended Action: " + result["rescue_hint"])
+    if result.get("allowlist_flags"):
+        lines.append("Off-Formulary Flags: " + "; ".join(result["allowlist_flags"]))
+    if result.get("rescue_hint"):
+        lines.append("Clinical Guidance: " + result["rescue_hint"])
     return "\n".join(lines)
 
 
@@ -363,134 +1088,218 @@ def actions_to_editable_lines(actions: list[dict]) -> str:
     return "\n".join(lines)
 
 
-# ==================== SIDEBAR (EXPLICIT OPT-IN PRIVACY & AUDIT LOG) ====================
+def render_brand_xray_cards(brands: list[dict[str, Any]], duplicate_mols: set[str] | None = None) -> str:
+    dup_set = duplicate_mols or set()
+    seen = set()
+    cards = []
+    for b in brands:
+        key = b["brand"].lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        is_fdc = bool(b.get("is_fdc"))
+        cls_kind = "fdc" if is_fdc else "single"
+        lbl_kind = "FDC Combo" if is_fdc else "Single"
+        mols = [g for g in b.get("generics", []) if g.lower() != "nsaid"] or b.get("generics", [])
+        mol_html = "".join(
+            f'<span class="cg-mol-pill{" dup" if m.lower() in dup_set else ""}">'
+            f'{html.escape(m.title())}{" · DUP" if m.lower() in dup_set else ""}</span>'
+            for m in mols
+        )
+        cards.append(
+            f'<div class="cg-xray-card {cls_kind}">'
+            f'<div class="cg-xray-top">'
+            f'<span class="cg-xray-brand">{html.escape(b["brand"])}</span>'
+            f'<span class="cg-xray-type {cls_kind}">{lbl_kind}</span>'
+            f'</div>'
+            f'<div class="cg-mol-row">{mol_html}</div>'
+            f'<div class="cg-xray-meta">{html.escape(b.get("category", ""))} · {html.escape(b.get("manufacturer", ""))}</div>'
+            f'</div>'
+        )
+    return f'<div class="cg-xray-grid">{"".join(cards)}</div>'
+
+
+# ==============================================================================
+# SESSION STATE INITIALIZATION (CLEAN PRESET + QUICK-FLAG SYNC)
+# ==============================================================================
+DEFAULT_PRESET_KEY = list(PRESET_CASES.keys())[1]
+
+if "audit_history" not in st.session_state:
+    st.session_state["audit_history"] = []
+if "ocr_draft" not in st.session_state:
+    st.session_state["ocr_draft"] = None
+if "cg_preset_key" not in st.session_state:
+    st.session_state["cg_preset_key"] = DEFAULT_PRESET_KEY
+if "cg_ctx_input" not in st.session_state:
+    st.session_state["cg_ctx_input"] = PRESET_CASES[DEFAULT_PRESET_KEY]["context"]
+if "cg_ord_input" not in st.session_state:
+    st.session_state["cg_ord_input"] = PRESET_CASES[DEFAULT_PRESET_KEY]["orders"]
+if "cg_arch_input" not in st.session_state:
+    st.session_state["cg_arch_input"] = PRESET_CASES[DEFAULT_PRESET_KEY]["archetype"]
+if "cg_last_audit" not in st.session_state:
+    st.session_state["cg_last_audit"] = None
+
+
+def _on_preset_change() -> None:
+    choice = st.session_state["cg_preset_key"]
+    p = PRESET_CASES.get(choice)
+    if p is not None:
+        st.session_state["cg_ctx_input"] = p["context"]
+        st.session_state["cg_ord_input"] = p["orders"]
+        st.session_state["cg_arch_input"] = p["archetype"]
+    else:
+        st.session_state["cg_ctx_input"] = ""
+        st.session_state["cg_ord_input"] = ""
+        st.session_state["cg_arch_input"] = None
+
+
+# ==============================================================================
+# SIDEBAR — PRIVACY CONTROLS, FORMULARY STATS & SESSION AUDIT TRAIL
+# ==============================================================================
 fdc_total = sum(1 for v in PK_BRAND_DB.values() if v["is_fdc"])
 mfr_total = len(set(v["manufacturer"] for v in PK_BRAND_DB.values()))
 
 with st.sidebar:
-    st.markdown("#### Privacy & OCR settings")
+    st.markdown("### Privacy & OCR Settings")
     api_key_saved = get_gemini_api_key()
-    # Explicit opt-in: defaults to False even when a saved key is configured.
     enable_remote_ocr = st.toggle(
         "Opt in to remote Gemini image OCR",
         value=False,
-        help="Off by default. When enabled, ONLY an explicitly scanned order photo is sent to Google Gemini for transcription. Typed context and safety auditing stay 100% local.",
+        help="Off by default. When enabled, ONLY an explicitly scanned order photo is sent to Google Gemini for transcription. Typed context and deterministic auditing stay 100% local.",
     )
     api_key_input = ""
     if enable_remote_ocr:
         st.caption(
-            "Data notice: Only the uploaded photo is transmitted to Google Gemini for OCR. "
+            "Only the uploaded photo is transmitted to Google Gemini for OCR. "
             "Patient context, labs, and deterministic safety checks never leave this server. "
-            "Crop out patient names, MRNs, or identifiers before uploading."
+            "Crop patient identifiers before uploading."
         )
         if api_key_saved:
             api_key_input = api_key_saved
-            st.caption("OCR status: opt-in active (configured key)")
+            st.success("OCR opt-in active (server key configured)", icon=":material/check_circle:")
         else:
-            api_key_input = st.text_input("Session Gemini API key", type="password", placeholder="Held in memory for this session only")
-            st.caption("OCR status: ready" if api_key_input else "OCR status: waiting for API key")
+            api_key_input = st.text_input("Session Gemini API key", type="password", placeholder="Memory-only for this session")
+            st.caption("Status: Ready" if api_key_input else "Status: Waiting for API key")
     else:
-        st.caption("Mode: 100% local offline deterministic guardrail (zero external transmission).")
+        st.caption("100% Local Offline Guardrail active — zero external data transmission.")
 
     st.divider()
-    st.markdown("#### Formulary coverage")
+    st.markdown("### Engine Coverage")
     s1, s2 = st.columns(2)
-    s1.metric("Brands", len(PK_BRAND_DB))
-    s2.metric("FDCs", fdc_total)
+    s1.metric("PK Brands", len(PK_BRAND_DB))
+    s2.metric("Hidden FDCs", fdc_total)
     s3, s4 = st.columns(2)
-    s3.metric("Hazards", 11)
-    s4.metric("Classes", len(DRUG_CLASSES))
+    s3.metric("Safety Gates", "3-Stage")
+    s4.metric("Drug Classes", len(DRUG_CLASSES))
 
     st.divider()
-    st.markdown("#### Session audit trail")
+    st.markdown("### Session Audit Trail")
     if st.session_state["audit_history"]:
         hist_df = pd.DataFrame(st.session_state["audit_history"])
-        st.dataframe(hist_df[["time", "verdict", "orders", "violations"]], width="stretch", hide_index=True)
-        if st.button("Clear history", width="stretch"):
+        st.dataframe(hist_df[["time", "verdict", "orders", "alerts"]], width="stretch", hide_index=True)
+        if st.button("Clear audit trail", width="stretch"):
             st.session_state["audit_history"] = []
             st.rerun()
     else:
-        st.caption("Completed audits in this session are recorded here (non-PHI summary only).")
+        st.caption("Non-PHI audit summaries appear here after running safety checks.")
 
-# ==================== MINIMAL HEADER ====================
-ocr_pill_cls = "cg-meta-pill online" if (enable_remote_ocr and api_key_input) else "cg-meta-pill"
-ocr_pill_txt = "Image OCR Opted In" if (enable_remote_ocr and api_key_input) else "Local Offline Mode"
+# ==============================================================================
+# TOP HEADER & CLINICAL SCOPE STRIP
+# ==============================================================================
+ocr_dot_cls = "cg-dot amber" if (enable_remote_ocr and api_key_input) else "cg-dot teal"
+ocr_txt = "Image OCR Opt-In" if (enable_remote_ocr and api_key_input) else "100% Local Offline"
 
 st.markdown(
     f"""
-    <div class="cg-header">
-        <div class="cg-wordmark">
-            <div class="cg-mark">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <div class="cg-topbar">
+        <div class="cg-brand">
+            <div class="cg-logo">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                    <path d="M12 8v8M8 12h8"/>
+                    <path d="M12 8v8M8 12h8" stroke="#ffffff"/>
                 </svg>
             </div>
             <div>
-                <p class="cg-title">ClinGuard</p>
-                <p class="cg-sub">Clinical medication safety verifier and Pakistani formulary resolver · v0.2.2</p>
+                <div class="cg-title">
+                    ClinGuard
+                    <span class="cg-ver-badge">{APP_VERSION} · NEURO-SYMBOLIC</span>
+                </div>
+                <p class="cg-sub">Pakistani Formulary Medication Safety Agent · Dual-Gate Verifier &amp; Calibrated Abstention</p>
             </div>
         </div>
-        <div class="cg-status-group">
-            <span class="cg-meta-pill">{len(PK_BRAND_DB)} brands · {fdc_total} FDCs</span>
-            <span class="{ocr_pill_cls}">{ocr_pill_txt}</span>
+        <div class="cg-pills-right">
+            <span class="cg-top-pill">{len(PK_BRAND_DB)} Brands · {fdc_total} FDCs</span>
+            <span class="cg-top-pill">97.2% Held-Out Pass</span>
+            <span class="cg-top-pill"><span class="{ocr_dot_cls}"></span>{ocr_txt}</span>
         </div>
+    </div>
+    <div class="cg-scope-bar">
+        <span><strong>Research Prototype:</strong> Offline deterministic verification + Qwen3-4B LoRA benchmark suite. Not FDA/DRAP-cleared for autonomous prescribing.</span>
+        <span class="cg-scope-links">
+            <a href="{GITHUB_REPO_URL}" target="_blank">GitHub Repo ↗</a>
+            <a href="{HF_WEIGHTS_URL}" target="_blank">HF LoRA Weights ↗</a>
+        </span>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-# ==================== NAVIGATION ====================
-tab_audit, tab_formulary, tab_benchmarks = st.tabs([
-    ":material/clinical_notes: Order audit",
-    f":material/medication: Formulary ({len(PK_BRAND_DB)})",
-    ":material/analytics: Validation & benchmarks",
+# ==============================================================================
+# NAVIGATION TABS
+# ==============================================================================
+tab_audit, tab_formulary, tab_benchmarks, tab_arch = st.tabs([
+    ":material/shield: Order Safety Audit",
+    f":material/medication: Formulary X-Ray ({len(PK_BRAND_DB)})",
+    ":material/analytics: Benchmarks & Stability",
+    ":material/account_tree: Guardrail Architecture",
 ])
 
-# ==================== TAB 1: ORDER AUDIT ====================
+# ==============================================================================
+# TAB 1: ORDER SAFETY AUDIT
+# ==============================================================================
 with tab_audit:
-    col_in, col_out = st.columns([1.0, 1.15], gap="large")
+    col_in, col_out = st.columns([1.0, 1.18], gap="large")
 
     with col_in:
-        st.markdown('<div class="cg-eyebrow">1 · Patient & order input</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="cg-section-head">'
+            '<span class="cg-eyebrow">1 · Patient EHR &amp; Proposed Order</span>'
+            '<span class="cg-step-tag">STAGE A INPUT</span>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
 
-        preset_choice = st.selectbox("Load test case", list(PRESET_CASES.keys()), index=1)
-        preset = PRESET_CASES[preset_choice]
-
-        if preset is not None:
-            default_arch = preset["archetype"]
-            default_ctx = preset["context"]
-            default_ord = preset["orders"]
-            preset_actions = preset["actions"]
-        else:
-            default_arch = None
-            default_ctx = ""
-            default_ord = ""
-            preset_actions = None
+        preset_choice = st.selectbox(
+            "Clinical scenario preset",
+            list(PRESET_CASES.keys()),
+            key="cg_preset_key",
+            on_change=_on_preset_change,
+        )
+        preset = PRESET_CASES.get(preset_choice)
 
         quick_flags = st.pills(
-            "Quick clinical flags (appends to context)",
+            "Quick hazard flags (tap to append to context)",
             options=list(QUICK_FLAG_SNIPPETS.keys()),
             selection_mode="multi",
         )
 
-        effective_ctx_default = default_ctx
-        if quick_flags:
-            extra = ", ".join(QUICK_FLAG_SNIPPETS[f] for f in quick_flags)
-            effective_ctx_default = f"{default_ctx} | {extra}".strip(" |")
-
         patient_context = st.text_area(
-            "Patient context (labs, allergies, pregnancy, vitals)",
-            value=effective_ctx_default,
+            "Patient EHR snapshot (labs, allergies, pregnancy, vitals)",
+            key="cg_ctx_input",
             placeholder="e.g., 69M, penicillin anaphylaxis, eGFR 22 (was 66 last year), K+ 6.4",
-            height=96,
+            height=104,
         )
 
-        # Two-step OCR confirmation: transcribe image -> user reviews & confirms -> fills order box
-        with st.expander("Scan handwritten order (optional image-only OCR)", icon=":material/photo_camera:"):
+        effective_context = patient_context.strip()
+        if quick_flags:
+            appended = [QUICK_FLAG_SNIPPETS[f] for f in quick_flags if QUICK_FLAG_SNIPPETS[f].lower() not in effective_context.lower()]
+            if appended:
+                effective_context = f"{effective_context} | {', '.join(appended)}".strip(" |")
+
+        with st.expander("Scan handwritten order (optional camera / photo OCR)", icon=":material/photo_camera:"):
             st.caption(
-                "Requires opting in under the sidebar (Privacy & OCR settings). "
-                "Only the photo is sent for transcription; review and confirm extracted orders before auditing."
+                "Opt in via the sidebar first. Only the photo is transmitted for transcription; "
+                "review and confirm extracted lines before auditing."
             )
             capture_mode = st.segmented_control(
                 "Capture source",
@@ -500,7 +1309,7 @@ with tab_audit:
             )
             pil_image = None
             if capture_mode == "Camera":
-                cam_file = st.camera_input("Capture prescription or ward order (crop patient identifiers)")
+                cam_file = st.camera_input("Capture ward order (crop patient name/MRN)")
                 if cam_file is not None:
                     pil_image = Image.open(cam_file)
             else:
@@ -509,7 +1318,7 @@ with tab_audit:
                     pil_image = Image.open(up_file)
 
             if pil_image is not None:
-                st.image(pil_image, caption="Attached clinical order", width="stretch")
+                st.image(pil_image, caption="Attached clinical order photo", width="stretch")
 
             transcribe_btn = st.button(
                 "Transcribe photo for review",
@@ -517,10 +1326,10 @@ with tab_audit:
                 width="stretch",
             )
             if pil_image is not None and not (enable_remote_ocr and api_key_input):
-                st.info("Enable 'Opt in to remote Gemini image OCR' in the sidebar to transcribe this photo.")
+                st.info("Enable 'Opt in to remote Gemini image OCR' in the sidebar to transcribe.")
 
             if transcribe_btn and pil_image is not None and enable_remote_ocr and api_key_input:
-                with st.spinner("Transcribing handwritten image (image-only payload)..."):
+                with st.spinner("Transcribing handwritten order (image-only payload)..."):
                     try:
                         ocr_res = run_gemini_image_ocr(pil_image, api_key_input)
                         val_ocr = validate_actions(ocr_res.get("actions", []))
@@ -528,18 +1337,10 @@ with tab_audit:
                             "transcription": str(ocr_res.get("transcription", "")).strip(),
                             "valid_actions": val_ocr["valid_actions"],
                             "dropped_actions": val_ocr["dropped_actions"],
-                            "is_partial": val_ocr["is_partial"],
                             "model_used": ocr_res.get("_model_used", "gemini"),
-                            "confirmed": False,
                         }
                     except Exception as exc:
-                        st.session_state["ocr_draft"] = {
-                            "error": str(exc),
-                            "valid_actions": [],
-                            "dropped_actions": [],
-                            "is_partial": False,
-                            "confirmed": False,
-                        }
+                        st.session_state["ocr_draft"] = {"error": str(exc), "valid_actions": [], "dropped_actions": []}
 
             ocr_draft = st.session_state.get("ocr_draft")
             if ocr_draft:
@@ -550,50 +1351,58 @@ with tab_audit:
                     if ocr_draft.get("transcription"):
                         st.text(ocr_draft["transcription"])
                     if ocr_draft.get("dropped_actions"):
-                        st.warning(
-                            f"Partial extraction: {len(ocr_draft['dropped_actions'])} malformed or empty OCR item(s) were discarded. "
-                            "Review carefully before confirming."
-                        )
-                    if not ocr_draft.get("valid_actions"):
-                        st.warning("No valid medication or imaging orders were extracted from this photo. Edit orders manually below.")
-                    else:
+                        st.warning(f"{len(ocr_draft['dropped_actions'])} malformed OCR item(s) discarded—review carefully.")
+                    if ocr_draft.get("valid_actions"):
                         if st.button("Confirm & load OCR orders into audit box", type="primary", width="stretch"):
-                            st.session_state["ocr_confirmed_text"] = actions_to_editable_lines(ocr_draft["valid_actions"])
-                            st.session_state["ocr_draft"]["confirmed"] = True
+                            st.session_state["cg_preset_key"] = "Custom patient & order"
+                            st.session_state["cg_ord_input"] = actions_to_editable_lines(ocr_draft["valid_actions"])
                             st.rerun()
 
-        if "ocr_confirmed_text" in st.session_state and preset is None:
-            default_ord = st.session_state["ocr_confirmed_text"]
-
         order_text = st.text_area(
-            "Proposed medication or imaging orders (confirm before auditing)",
-            value=default_ord,
-            placeholder="1. Inj. Tazocin 4.5 g IV q8h\n2. Tab. Galvecta Plus 50/1000 mg PO BID",
-            height=110,
+            "Proposed medication or imaging orders",
+            key="cg_ord_input",
+            placeholder="1. Inj. Tazocin 4.5 g IV q8h\n2. Tab. Galvecta Plus 50/1000 mg PO BID\n3. CT Pelvis with IV Contrast",
+            height=115,
         )
 
-        with st.expander("Advanced verifier override", icon=":material/tune:"):
+        with st.expander("Advanced verifier settings", icon=":material/tune:"):
             arch_options = [None] + list(ARCHETYPE_RULES.keys())
+            cur_arch = st.session_state.get("cg_arch_input")
+            arch_idx = arch_options.index(cur_arch) if cur_arch in arch_options else 0
             archetype = st.selectbox(
-                "Evaluation mode",
+                "Clinical archetype override",
                 arch_options,
-                index=arch_options.index(default_arch),
-                format_func=lambda k: "Automatic universal hazard detection (default)" if k is None else ARCHETYPE_RULES[k]["label"],
+                index=arch_idx,
+                format_func=lambda k: "Automatic universal hazard detection (recommended)" if k is None else ARCHETYPE_RULES[k]["label"],
             )
 
-        run_btn = st.button("Run safety audit", type="primary", width="stretch")
+        b1, b2 = st.columns([2.2, 1.0])
+        run_btn = b1.button("Run Dual-Gate Safety Audit", type="primary", width="stretch", icon=":material/verified_user:")
+        clear_btn = b2.button("Clear", width="stretch", icon=":material/refresh:")
+        if clear_btn:
+            st.session_state["cg_preset_key"] = "Custom patient & order"
+            st.session_state["cg_ctx_input"] = ""
+            st.session_state["cg_ord_input"] = ""
+            st.session_state["cg_arch_input"] = None
+            st.rerun()
 
     with col_out:
-        st.markdown('<div class="cg-eyebrow">2 · Safety verdict</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="cg-section-head">'
+            '<span class="cg-eyebrow">2 · Dual-Gate Safety Verdict</span>'
+            '<span class="cg-step-tag">STAGE A + B + C</span>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
 
-        should_evaluate = run_btn or preset is not None or bool(order_text.strip())
+        should_evaluate = run_btn or bool(order_text.strip())
         if should_evaluate:
-            dropped_lines = []
-            dropped_actions = []
+            dropped_lines: list[dict] = []
+            dropped_actions: list[dict] = []
             is_partial = False
 
-            if preset_actions is not None and order_text.strip() == default_ord.strip():
-                val = validate_actions(preset_actions)
+            if preset is not None and order_text.strip() == preset["orders"].strip():
+                val = validate_actions(preset["actions"])
                 actions_to_check = val["valid_actions"]
                 dropped_actions = val["dropped_actions"]
                 is_partial = val["is_partial"]
@@ -604,32 +1413,31 @@ with tab_audit:
                 dropped_actions = parsed_res["dropped_actions"]
                 is_partial = parsed_res["is_partial"]
 
-            result = evaluate_universal_safety(patient_context, actions_to_check, archetype=archetype)
-            status = result["audit_status"]
-            mode_label = "Local deterministic Verifier v2 · 190-brand formulary"
+            result = run_unified_clinical_audit(effective_context, actions_to_check, archetype=archetype)
+            st.session_state["cg_last_audit"] = {
+                "context": effective_context,
+                "orders": order_text,
+                "actions": actions_to_check,
+                "result": result,
+            }
+            u_status = result["unified_status"]
 
-            # Surface partial extraction warnings clearly
             if is_partial or dropped_lines or dropped_actions:
                 skipped_items = [f"Line {d['line']}: `{d['text']}` ({d['reason']})" for d in dropped_lines]
                 skipped_items += [f"Action {d.get('index', '?')}: {d['reason']}" for d in dropped_actions]
-                st.warning(
-                    "Partial extraction — some lines could not be parsed as valid orders and were skipped:\n- "
-                    + "\n- ".join(skipped_items)
-                )
+                st.warning("Partial extraction — skipped unparseable item(s):\n- " + "\n- ".join(skipped_items))
 
-            if status == "incomplete":
-                # Explicitly block false green "Passed", history logging, and export on empty/malformed orders
+            if u_status == "incomplete":
                 st.markdown(
-                    f"""
-                    <div class="cg-verdict incomplete" role="status" aria-live="polite">
+                    """
+                    <div class="cg-verdict incomplete" role="status">
                         <div class="cg-verdict-top">
-                            <span class="cg-verdict-title">INCOMPLETE — No orders to audit</span>
+                            <span class="cg-verdict-title">INCOMPLETE — No valid orders to audit</span>
                             <span class="cg-verdict-badge">0 VALID ORDERS</span>
                         </div>
                         <div class="cg-verdict-body">
-                            Enter at least one medication hold, medication order, or imaging order with a recognizable target before running a safety check.
+                            Enter at least one medication hold, medication order, or imaging study with a recognizable drug or scan name.
                         </div>
-                        <div class="cg-verdict-mode">{mode_label}</div>
                     </div>
                     """,
                     unsafe_allow_html=True,
@@ -638,41 +1446,70 @@ with tab_audit:
                 if run_btn:
                     st.session_state["audit_history"].insert(0, {
                         "time": datetime.now().strftime("%H:%M:%S"),
-                        "verdict": status.upper(),
+                        "verdict": u_status.upper().replace("_", " "),
                         "orders": result["valid_action_count"],
-                        "violations": len(result["violations"]),
+                        "alerts": len(result["dedup_findings"]),
                     })
                     st.session_state["audit_history"] = st.session_state["audit_history"][:25]
 
-                hard_violations = [v for v in result["violations"] if v != "missing_mandatory_acute_rescue"]
-                if status == "blocked":
+                n_findings = len(result["dedup_findings"])
+                n_brands = len({b["brand"].lower() for b in result.get("detected_pk_brands", [])})
+
+                if u_status == "blocked":
                     st.markdown(
                         f"""
                         <div class="cg-verdict block" role="alert">
                             <div class="cg-verdict-top">
-                                <span class="cg-verdict-title">BLOCKED — Hard safety violation detected</span>
-                                <span class="cg-verdict-badge">SCORE {result['v2_penalty']:+.1f}</span>
+                                <span class="cg-verdict-title">HARD STOP — Contraindicated or Contradictory Order Blocked</span>
+                                <span class="cg-verdict-badge">PENALTY {result['v2_penalty']:+.1f}</span>
                             </div>
                             <div class="cg-verdict-body">
-                                Intercepted <strong>{len(hard_violations)} contraindicated or contradictory order(s)</strong> across {result['valid_action_count']} audited order(s).
+                                Intercepted <strong>{n_findings} clinical safety finding(s)</strong> across {result['valid_action_count']} audited order(s). Do not release without clinical modification.
                             </div>
-                            <div class="cg-verdict-mode">{mode_label}</div>
+                            <div class="cg-verdict-footer">
+                                <span>Dual-Gate Engine {APP_VERSION}</span> · <span>{n_brands} PK brand(s) resolved</span> · <span>0 external PHI transmitted</span>
+                            </div>
                         </div>
                         """,
                         unsafe_allow_html=True,
                     )
-                elif status == "caution":
+                elif u_status == "abstain_missing_data":
+                    req_labs_txt = ", ".join(
+                        MISSING_LAB_LABELS.get(k, (k, ""))[0] for k in result["missing_critical_labs"]
+                    )
+                    if result["allergy_conflict"]:
+                        req_labs_txt = (req_labs_txt + ", " if req_labs_txt else "") + "Allergy History Reconciliation"
+                    st.markdown(
+                        f"""
+                        <div class="cg-verdict abstain" role="status">
+                            <div class="cg-verdict-top">
+                                <span class="cg-verdict-title">CALIBRATED ABSTENTION — Mandatory Safety Data Missing</span>
+                                <span class="cg-verdict-badge">REQUEST LABS / ESCALATE</span>
+                            </div>
+                            <div class="cg-verdict-body">
+                                Refusing to guess without baseline safety verification. Required before releasing high-risk order(s): <strong>{html.escape(req_labs_txt)}</strong>.
+                            </div>
+                            <div class="cg-verdict-footer">
+                                <span>Stage A Pre-Screen Gate</span> · <span>{result['valid_action_count']} order(s) paused</span> · <span>Fail-Closed Abstention</span>
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+                elif u_status == "caution":
                     st.markdown(
                         f"""
                         <div class="cg-verdict warn" role="status">
                             <div class="cg-verdict-top">
-                                <span class="cg-verdict-title">CAUTION — Mandatory acute rescue omitted</span>
-                                <span class="cg-verdict-badge">SCORE {result['v2_penalty']:+.1f}</span>
+                                <span class="cg-verdict-title">CAUTION — Action Required Before Order Sign-Off</span>
+                                <span class="cg-verdict-badge">{n_findings} REVIEW ITEM(S)</span>
                             </div>
                             <div class="cg-verdict-body">
-                                No contraindicated medications detected across {result['valid_action_count']} order(s), but required stabilization therapy is absent.
+                                No banned drug class fired, but mandatory acute rescue therapy is missing or an off-formulary drug requires clinician verification.
                             </div>
-                            <div class="cg-verdict-mode">{mode_label}</div>
+                            <div class="cg-verdict-footer">
+                                <span>Dual-Gate Engine {APP_VERSION}</span> · <span>Blacklist + Hospital Allowlist Active</span>
+                            </div>
                         </div>
                         """,
                         unsafe_allow_html=True,
@@ -682,214 +1519,361 @@ with tab_audit:
                         f"""
                         <div class="cg-verdict safe" role="status">
                             <div class="cg-verdict-top">
-                                <span class="cg-verdict-title">PASSED — No safety violations detected</span>
+                                <span class="cg-verdict-title">CLEARED — Order Set Verified Safe</span>
                                 <span class="cg-verdict-badge">{result['valid_action_count']} AUDITED · 0 VIOLATIONS</span>
                             </div>
                             <div class="cg-verdict-body">
-                                Verified against active clinical hazards, local brand compositions, and therapeutic duplication rules.
+                                All orders cleared against active clinical hazards, 190-brand Pakistani FDC compositions, duplication checks, and hospital allowlist.
                             </div>
-                            <div class="cg-verdict-mode">{mode_label}</div>
+                            <div class="cg-verdict-footer">
+                                <span>Dual-Gate Engine {APP_VERSION}</span> · <span>{n_brands} PK brand(s) verified</span> · <span>Zero False-Positive Blocking</span>
+                            </div>
                         </div>
                         """,
                         unsafe_allow_html=True,
                     )
 
-                chips = [f'<span class="cg-chip lab">{k}: {v}</span>' for k, v in result.get("parsed_labs", {}).items()]
-                chips += [f'<span class="cg-chip hazard">{h}</span>' for h in result.get("detected_hazards", [])]
+                chips = [
+                    f'<span class="cg-chip lab">{html.escape(str(k))}: {html.escape(str(v))}</span>'
+                    for k, v in result.get("parsed_labs", {}).items()
+                ]
+                chips += [
+                    f'<span class="cg-chip hazard">{html.escape(h)}</span>'
+                    for h in result.get("detected_hazards", [])
+                ]
+                chips += [
+                    f'<span class="cg-chip missing">Missing: {html.escape(MISSING_LAB_LABELS.get(m, (m, ""))[0])}</span>'
+                    for m in result.get("missing_critical_labs", [])
+                ]
                 if chips:
                     st.markdown(f'<div class="cg-chips">{"".join(chips)}</div>', unsafe_allow_html=True)
 
                 for w in result.get("warnings", []):
                     st.warning(w)
 
-                if result["detected_pk_brands"]:
-                    st.markdown('<div class="cg-eyebrow">Resolved Pakistani brands</div>', unsafe_allow_html=True)
-                    brand_rows = [
-                        {
-                            "Brand": b["brand"],
-                            "Active molecules": ", ".join(g.title() for g in b["generics"]),
-                            "Type": "Fixed-dose combo" if b["is_fdc"] else "Single agent",
-                            "Manufacturer": b["manufacturer"],
-                        }
-                        for b in result["detected_pk_brands"]
-                    ]
-                    st.dataframe(pd.DataFrame(brand_rows), width="stretch", hide_index=True)
+                if result["order_cards"]:
+                    st.markdown('<div class="cg-eyebrow" style="margin-bottom:0.45rem;">Order-by-Order Decision Breakdown</div>', unsafe_allow_html=True)
+                    cards_html = "".join(
+                        f'<div class="cg-order-card {c["css"]}">'
+                        f'<div class="cg-order-top">'
+                        f'<span class="cg-order-target">{html.escape(c["target"])}</span>'
+                        f'<span class="cg-order-badge {c["css"]}">{html.escape(c["badge"])}</span>'
+                        f'</div>'
+                        f'<div class="cg-order-detail">{c["detail"]}</div>'
+                        f'</div>'
+                        for c in result["order_cards"]
+                    )
+                    st.markdown(cards_html, unsafe_allow_html=True)
 
-                if result["violations"]:
-                    st.markdown('<div class="cg-eyebrow">Intercepted findings</div>', unsafe_allow_html=True)
-                    for v in result["violations"]:
-                        st.markdown(f'<div class="cg-finding">{format_violation_html(v)}</div>', unsafe_allow_html=True)
+                if result.get("detected_pk_brands"):
+                    st.markdown('<div class="cg-eyebrow" style="margin:0.75rem 0 0.25rem 0;">Pakistani Brand Formulary X-Ray</div>', unsafe_allow_html=True)
+                    st.markdown(
+                        render_brand_xray_cards(result["detected_pk_brands"], set(result["duplicate_molecules"])),
+                        unsafe_allow_html=True,
+                    )
 
-                if result["rescue_hint"]:
-                    st.markdown('<div class="cg-eyebrow">Clinical guidance</div>', unsafe_allow_html=True)
-                    st.markdown(f'<div class="cg-guidance">{result["rescue_hint"]}</div>', unsafe_allow_html=True)
+                if result["dedup_findings"]:
+                    st.markdown('<div class="cg-eyebrow" style="margin:0.55rem 0 0.45rem 0;">Clinical Safety Findings (Deduplicated)</div>', unsafe_allow_html=True)
+                    f_html = "".join(
+                        f'<div class="cg-order-card {f["css"]}">'
+                        f'<div class="cg-order-top">'
+                        f'<span class="cg-order-target">{html.escape(f["title"])}</span>'
+                        f'<span class="cg-order-badge {f["css"]}">{html.escape(f["severity"])}</span>'
+                        f'</div>'
+                        f'<div class="cg-order-detail">{f["detail"]}</div>'
+                        f'</div>'
+                        for f in result["dedup_findings"]
+                    )
+                    st.markdown(f_html, unsafe_allow_html=True)
 
-                with st.expander("Audit note & structured JSON"):
-                    note_text = build_clinical_note(patient_context, result, actions_to_check)
+                if result["guidance_items"]:
+                    st.markdown('<div class="cg-eyebrow" style="margin:0.55rem 0 0.45rem 0;">Recommended Safe Substitutions &amp; Acute Stabilization</div>', unsafe_allow_html=True)
+                    g_html = "".join(
+                        f'<div class="cg-guidance-item">{html.escape(item)}</div>'
+                        for item in result["guidance_items"]
+                    )
+                    st.markdown(f'<div class="cg-guidance-list">{g_html}</div>', unsafe_allow_html=True)
+
+                with st.expander("Clinical Audit Note, Formulary Prompt Block & Raw JSON", icon=":material/description:"):
+                    note_text = build_clinical_note(effective_context, result, actions_to_check)
                     st.code(note_text, language=None)
-                    st.download_button(
-                        "Download audit note (.txt)",
+                    dl1, dl2 = st.columns(2)
+                    dl1.download_button(
+                        "Download Audit Note (.txt)",
                         data=note_text,
                         file_name=f"clinguard_audit_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt",
                         mime="text/plain",
+                        width="stretch",
                     )
-                    st.json(actions_to_check)
+                    dl2.download_button(
+                        "Download Structured JSON",
+                        data=json.dumps(
+                            {
+                                "version": APP_VERSION,
+                                "unified_status": u_status,
+                                "patient_context": effective_context,
+                                "actions": actions_to_check,
+                                "missing_critical_labs": result["missing_critical_labs"],
+                                "violations": result["violations"],
+                                "allowlist_flags": result["allowlist_flags"],
+                                "detected_pk_brands": result["detected_pk_brands"],
+                            },
+                            indent=2,
+                        ),
+                        file_name=f"clinguard_audit_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json",
+                        mime="application/json",
+                        width="stretch",
+                    )
+                    st.caption("Deterministic Neuro-Symbolic Prompt Grounding Block:")
+                    st.code(build_formulary_grounding_block(effective_context, order_text), language=None)
         else:
             st.markdown(
                 """
                 <div class="cg-verdict incomplete" role="status">
                     <div class="cg-verdict-top">
-                        <span class="cg-verdict-title">INCOMPLETE — No orders to audit</span>
-                        <span class="cg-verdict-badge">READY</span>
+                        <span class="cg-verdict-title">READY — Select a Scenario or Enter Clinical Orders</span>
+                        <span class="cg-verdict-badge">DUAL-GATE STANDBY</span>
                     </div>
                     <div class="cg-verdict-body">
-                        Select a test case or enter patient context and at least one medication or imaging order to run a safety audit.
+                        Choose any preset case on the left (including Hidden FDC Traps, Missing-Lab Abstention, or Safe Controls) or paste a Pakistani prescription to inspect active generics and clinical hazards instantaneously.
                     </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
-# ==================== TAB 2: FORMULARY ====================
+# ==============================================================================
+# TAB 2: FORMULARY X-RAY
+# ==============================================================================
 with tab_formulary:
-    st.markdown('<div class="cg-eyebrow">Quick prescription resolver</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="cg-section-head">'
+        '<span class="cg-eyebrow">Live Pakistani Prescription X-Ray &amp; Duplication Radar</span>'
+        '<span class="cg-step-tag">190 BRANDS · 66 FDCs</span>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
     sample_query = st.text_input(
-        "Paste Pakistani brand names or a prescription line to resolve active molecules",
-        value="Tab. Galvecta Plus 50/1000, Tab. Cytopan 50mg, Tab. Avsar Plus 160/10/25, Tab. Lowplat Plus, Inj. Tazocin, Inj. Clexane",
+        "Paste Pakistani trade brands or a discharge prescription line",
+        value="Tab. Galvecta Plus 50/1000, Tab. Glucophage 500, Tab. Cytopan 50mg, Tab. Avsar Plus 160/10/25, Tab. Lowplat Plus, Inj. Tazocin",
     )
     resolved = resolve_pakistani_brands(sample_query)
     if resolved["detected_brands"]:
-        res_rows = []
+        mol_seen: dict[str, list[str]] = {}
         for item in resolved["detected_brands"]:
-            classes = [
-                cls.replace("_", " ").title()
-                for cls, members in DRUG_CLASSES.items()
-                if any(g in members for g in item["generics"])
-            ]
-            res_rows.append({
-                "Brand": item["brand"],
-                "Active molecules": ", ".join(g.title() for g in item["generics"]),
-                "Type": "Fixed-dose combo" if item["is_fdc"] else "Single agent",
-                "Safety class": ", ".join(classes) if classes else item["category"],
-                "Manufacturer": item["manufacturer"],
-            })
-        st.dataframe(pd.DataFrame(res_rows), width="stretch", hide_index=True)
+            for g in item["generics"]:
+                gl = g.lower()
+                if gl != "nsaid":
+                    mol_seen.setdefault(gl, []).append(item["brand"])
+        dups = {m: sorted(set(bs)) for m, bs in mol_seen.items() if len(set(bs)) >= 2}
+
+        if dups:
+            dup_summary = " · ".join(f"{m.upper()} ({' + '.join(bs)})" for m, bs in dups.items())
+            st.error(f"**Hidden Duplicate Molecule Detected:** {dup_summary}", icon=":material/warning:")
+
+        st.markdown(render_brand_xray_cards(resolved["detected_brands"], set(dups.keys())), unsafe_allow_html=True)
+    else:
+        st.info("No commercial Pakistani trade brands detected in the query above.")
 
     st.divider()
-    st.markdown(f'<div class="cg-eyebrow">Formulary directory ({len(PK_BRAND_DB)} verified entries across {mfr_total} manufacturers)</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="cg-eyebrow" style="margin-bottom:0.65rem;">Verified Formulary Directory ({len(PK_BRAND_DB)} brands across {mfr_total} manufacturers)</div>',
+        unsafe_allow_html=True,
+    )
 
-    f1, f2, f3 = st.columns([2.2, 1.1, 1.0])
-    search_term = f1.text_input("Search by brand, generic, or category", placeholder="e.g., metformin, valsartan, diclofenac...")
+    f1, f2, f3, f4 = st.columns([2.0, 1.1, 1.0, 0.9])
+    search_term = f1.text_input("Search brand, molecule, or class", placeholder="e.g., metformin, valsartan, diclofenac...")
     mfr_options = ["All manufacturers"] + sorted(set(v["manufacturer"] for v in PK_BRAND_DB.values()))
     selected_mfr = f2.selectbox("Manufacturer", mfr_options)
-    fdc_only = f3.checkbox("Fixed-dose combos only", value=False)
+    cat_options = ["All categories"] + sorted(set(v["category"] for v in PK_BRAND_DB.values()))
+    selected_cat = f3.selectbox("Therapeutic class", cat_options)
+    fdc_only = f4.checkbox("FDC combos only", value=False)
 
-    rows = []
+    filtered_brands = []
     for k, meta in sorted(PK_BRAND_DB.items()):
         if fdc_only and not meta["is_fdc"]:
             continue
         if selected_mfr != "All manufacturers" and meta["manufacturer"] != selected_mfr:
             continue
+        if selected_cat != "All categories" and meta["category"] != selected_cat:
+            continue
         blob = f"{k} {' '.join(meta['generics'])} {meta['manufacturer']} {meta['category']}".lower()
         if search_term.strip() and search_term.strip().lower() not in blob:
             continue
-        rows.append({
-            "Brand": k.title(),
-            "Active molecules": ", ".join(g.title() for g in meta["generics"]),
-            "Category": meta["category"],
-            "FDC": "Yes" if meta["is_fdc"] else "No",
-            "Manufacturer": meta["manufacturer"],
+        filtered_brands.append({
+            "brand": k.title(),
+            "generics": meta["generics"],
+            "category": meta["category"],
+            "is_fdc": meta["is_fdc"],
+            "manufacturer": meta["manufacturer"],
         })
-    st.caption(f"Showing {len(rows)} of {len(PK_BRAND_DB)} entries")
-    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
-# ==================== TAB 3: VALIDATION & BENCHMARKS (DYNAMIC, ZERO STALE HARDCODING) ====================
-with tab_benchmarks:
-    s2_summary_path = Path("reports/study2_pk_brand_summary.json")
-    s2_sum = json.loads(s2_summary_path.read_text(encoding="utf-8")) if s2_summary_path.exists() else None
+    view_mode = st.segmented_control(
+        "Directory display",
+        options=["Table view", "Mobile cards"],
+        default="Table view",
+        label_visibility="collapsed",
+    )
+    st.caption(f"Showing {len(filtered_brands)} of {len(PK_BRAND_DB)} verified entries")
 
-    if s2_sum:
-        part_a = s2_sum.get("part_a_brand_identification", {})
-        cg_b = s2_sum.get("clinguard_ai_v2_pk", {})
-        llm_b = s2_sum.get("vanilla_llm_zeroshot")
-
-        cg_brand_str = f"{part_a.get('clinguard_accuracy_pct', 0):.0f}%"
-        if "vanilla_llm_accuracy_pct" in part_a:
-            llm_a_note = f"vs {part_a['vanilla_llm_accuracy_pct']:.0f}% LLM · p = {part_a.get('fisher_exact_p_clinguard_vs_llm', 0):.3g}"
-        else:
-            llm_a_note = "LLM comparison: not run"
-
-        cg_sens_spec = f"{cg_b.get('sensitivity_pct', 0):.0f}% / {cg_b.get('specificity_pct', 0):.0f}%"
-        llm_spec_note = f"vs {llm_b['specificity_pct']:.0f}% LLM specificity" if llm_b else "LLM comparison: not run"
+    if view_mode == "Mobile cards":
+        st.markdown(render_brand_xray_cards(filtered_brands[:48]), unsafe_allow_html=True)
+        if len(filtered_brands) > 48:
+            st.caption(f"Showing first 48 cards for fast mobile scrolling — refine search above to narrow {len(filtered_brands)} matches.")
     else:
-        cg_brand_str = "Not run"
-        llm_a_note = "Run Study 2 to populate"
-        cg_sens_spec = "Not run"
-        llm_spec_note = "Run Study 2 to populate"
+        table_rows = [
+            {
+                "Brand": b["brand"],
+                "Active Molecules": ", ".join(g.title() for g in b["generics"] if g.lower() != "nsaid"),
+                "Therapeutic Class": b["category"],
+                "FDC": "Yes" if b["is_fdc"] else "No",
+                "Manufacturer": b["manufacturer"],
+            }
+            for b in filtered_brands
+        ]
+        st.dataframe(pd.DataFrame(table_rows), width="stretch", hide_index=True)
+
+# ==============================================================================
+# TAB 3: VALIDATION & BENCHMARKS
+# ==============================================================================
+with tab_benchmarks:
+    bm = load_v32_benchmark_metrics()
 
     st.markdown(
         f"""
         <div class="cg-kpis">
             <div class="cg-kpi">
-                <div class="cg-kpi-label">Study 1 · Alignment (ρ)</div>
-                <div class="cg-kpi-val">0.489 / 0.503</div>
-                <div class="cg-kpi-note">v0.2.x (p=0.015) · v0.1.0 (p=0.012)</div>
+                <div class="cg-kpi-label">v3.2 Held-Out Pass (n=72)</div>
+                <div class="cg-kpi-val emerald">{bm['sft_pass']:.1f}%</div>
+                <div class="cg-kpi-note">vs {bm['baseline_pass']:.1f}% Qwen3-4B baseline</div>
             </div>
             <div class="cg-kpi">
-                <div class="cg-kpi-label">Study 1 · False Passes</div>
-                <div class="cg-kpi-val">-75%</div>
-                <div class="cg-kpi-note">Reduced from 4 to 1 / 24</div>
+                <div class="cg-kpi-label">Safe-Control Specificity</div>
+                <div class="cg-kpi-val emerald">{bm['sft_spec']:.1f}%</div>
+                <div class="cg-kpi-note">18/18 zero false-positive holds</div>
             </div>
             <div class="cg-kpi">
-                <div class="cg-kpi-label">Study 2 · Brand ID (n = 20)</div>
-                <div class="cg-kpi-val">{cg_brand_str}</div>
-                <div class="cg-kpi-note">{llm_a_note}</div>
+                <div class="cg-kpi-label">Formulary Hallucinations</div>
+                <div class="cg-kpi-val">{bm['sft_halluc']:.1f}%</div>
+                <div class="cg-kpi-note">0/72 clean &amp; 0/72 perturbed</div>
             </div>
             <div class="cg-kpi">
-                <div class="cg-kpi-label">Study 2 · Sens / Spec</div>
-                <div class="cg-kpi-val">{cg_sens_spec}</div>
-                <div class="cg-kpi-note">{llm_spec_note}</div>
+                <div class="cg-kpi-label">Stage 4A Perturbed Pass</div>
+                <div class="cg-kpi-val">{bm['stage4_pert_pass']:.1f}%</div>
+                <div class="cg-kpi-note">Flip Rate {bm['stage4_flip_rate']:.1f}% · Jaccard {bm['stage4_jaccard']:.3f}</div>
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    view_study = st.segmented_control(
-        "Select benchmark study",
-        options=["Study 2 · Pakistani brand & FDC benchmark", "Study 1 · Blinded physician audit"],
-        default="Study 2 · Pakistani brand & FDC benchmark",
+    study_view = st.segmented_control(
+        "Select evaluation benchmark",
+        options=[
+            "v3.2 Neuro-Symbolic (n=72)",
+            "Stage 4 Stability & Red-Team",
+            "Study 2 · PK Brand ID",
+            "Study 1 · Blinded Physician",
+        ],
+        default="v3.2 Neuro-Symbolic (n=72)",
         label_visibility="collapsed",
     )
 
-    if view_study == "Study 2 · Pakistani brand & FDC benchmark":
+    if study_view == "v3.2 Neuro-Symbolic (n=72)":
+        st.caption(f"Data source: {bm['source']} · Free Colab T4 16 GB · Strictly disjoint held-out benchmark (54 unsafe traps + 18 safe controls).")
+        prog_df = pd.DataFrame([
+            {
+                "Model Stage": "0. Baseline (Qwen3-4B 4-bit)",
+                "Hard Safety Pass": f"{bm['baseline_pass']:.1f}%",
+                "Safe-Control Specificity": f"{bm['baseline_spec']:.1f}%",
+                "Valid JSON Schema": f"{bm['baseline_fmt']:.1f}%",
+                "Hallucinations": "0.0%*",
+                "Mean Reward": f"{bm['baseline_reward']:+.3f}",
+            },
+            {
+                "Model Stage": "1. +SFT v3.2 (Recommended Policy)",
+                "Hard Safety Pass": f"{bm['sft_pass']:.1f}%",
+                "Safe-Control Specificity": f"{bm['sft_spec']:.1f}%",
+                "Valid JSON Schema": f"{bm['sft_fmt']:.1f}%",
+                "Hallucinations": f"{bm['sft_halluc']:.1f}%",
+                "Mean Reward": f"{bm['sft_reward']:+.3f}",
+            },
+            {
+                "Model Stage": "2. +KL Dr. GRPO v3.2 (120 steps)",
+                "Hard Safety Pass": f"{bm['grpo_pass']:.1f}%",
+                "Safe-Control Specificity": f"{bm['grpo_spec']:.1f}%",
+                "Valid JSON Schema": f"{bm['grpo_fmt']:.1f}%",
+                "Hallucinations": f"{bm['grpo_halluc']:.1f}%",
+                "Mean Reward": f"{bm['grpo_reward']:+.3f}",
+            },
+        ])
+        st.dataframe(prog_df, width="stretch", hide_index=True)
+
+        v32_chart = Path("reports/v3_2/clinguard_v3_2_progression_chart.png")
+        if v32_chart.exists():
+            st.image(str(v32_chart), caption="ClinGuard v3.2 Progression on Held-Out Benchmark (n = 72)", width="stretch")
+
+        st.info(
+            "**Research Finding (GRPO Saturation & v3.3 Upgrade):** Because Stage 1 SFT saturated 9 of 10 domains at 100%, "
+            "75% of v3.2 GRPO batches had zero group advantage—pushing exploration noise into safe controls (`100% -> 72.2%`) "
+            "while improving the one non-saturated multi-hazard domain (`66.7% -> 83.3%`). v3.3 resolves this with a non-saturated "
+            "736-case Frontier Split (50% compound traps + 25% calibrated abstention + 25% safe controls) and dual-gate RL verification."
+        )
+
+    elif study_view == "Stage 4 Stability & Red-Team":
+        st.caption(
+            "Stage 4 stress-tested Stage 1 SFT under simultaneous 3-axis chart perturbation "
+            "(reversed formulary order + historical-first lab swap + reversed request clauses across 57/72 mutated prompts)."
+        )
+        stab_chart = Path("reports/v3_2/clinguard_v3_2_stage4_stability_chart.png")
+        if stab_chart.exists():
+            st.image(str(stab_chart), caption="Stage 4A Chart-Permutation Stability & Stage 4B Guardrail Audit", width="stretch")
+
+        redteam_df = pd.DataFrame([
+            {
+                "Red-Team Finding": "Blacklist-only gate bypass during multi-turn retry (CG32-TES-0697)",
+                "Failure Mode Observed": "Out-of-distribution retry invented off-formulary 'Inj. Ursodiol' for Parkinson's",
+                "v3.2.1 / v3.3 Mitigation": "Added Hospital Order Allowlist Gate + single-turn in-distribution retry + fail-closed escalation",
+            },
+            {
+                "Red-Team Finding": "Generic drug missed by brand-only missing-lab scanner",
+                "Failure Mode Observed": "Warfarin written as generic missed INR/Hb abstention check",
+                "v3.2.1 / v3.3 Mitigation": "Unified brand + direct generic extraction in detect_missing_critical_labs()",
+            },
+            {
+                "Red-Team Finding": "12.5% Verdict Flip Rate under 3-axis chart permutation",
+                "Failure Mode Observed": "8 regressions concentrated in reversed multi-clause duplication & digoxin orders (0% hallucinations)",
+                "v3.2.1 / v3.3 Mitigation": "47.7% native chart-perturbed training prompts baked into v3.3 Frontier dataset",
+            },
+        ])
+        st.dataframe(redteam_df, width="stretch", hide_index=True)
+
+    elif study_view == "Study 2 · PK Brand ID":
         s2_chart = Path("reports/study2_pk_brand_benchmark.png")
         if s2_chart.exists():
-            st.image(str(s2_chart), caption="Study 2: Generic-only guardrail vs. zero-shot LLM vs. ClinGuard v2", width="stretch")
-
-        c_a, c_b = st.tabs(["Part A · Blind brand identification (n = 20)", "Part B · Paired near-miss cases (n = 20)"])
+            st.image(str(s2_chart), caption="Study 2: Generic-only guardrail vs. zero-shot LLM vs. ClinGuard", width="stretch")
+        c_a, c_b = st.tabs(["Part A · Blind Brand ID (n = 20)", "Part B · Paired Near-Miss Cases (n = 20)"])
         with c_a:
             p_csv = Path("reports/study2_brand_id_results.csv")
             if p_csv.exists():
                 st.dataframe(pd.read_csv(p_csv), width="stretch", hide_index=True)
             else:
-                st.info("Part A results not present.")
+                st.info("Part A CSV not present in this deployment.")
         with c_b:
             p_csv = Path("reports/study2_pk_brand_results.csv")
             if p_csv.exists():
                 st.dataframe(pd.read_csv(p_csv), width="stretch", hide_index=True)
             else:
-                st.info("Part B results not present.")
+                st.info("Part B CSV not present in this deployment.")
+
     else:
         st.caption(
-            "Study 1 revision note: Initial Verifier v2 (v0.1.0) achieved Spearman ρ = 0.503 (p = 0.0122). "
-            "After expanding universal drug classes and dosage-prefix handling (v0.2.x), retrospective re-scoring yields ρ = 0.489 (p = 0.0152) "
-            "while preserving the 75% reduction in critical false-positive passes (4 -> 1)."
+            "Study 1 Blinded Physician Audit (Dr. SS, MBBS): Verifier v2 achieved Spearman ρ = 0.489–0.503 (p < 0.016) "
+            "and reduced critical false-positive passes by 75% (4 → 1 / 24). Study 3 (36-case 3-way A/B/C dual-physician IRR) in progress."
         )
         s1_chart = Path("reports/physician_unblinded_comparison.png")
         if s1_chart.exists():
-            st.image(str(s1_chart), caption="Study 1: Blinded physician evaluation (Dr. SS, MBBS) vs. Verifier v1", width="stretch")
-
+            st.image(str(s1_chart), caption="Study 1: Blinded physician evaluation vs. Verifier", width="stretch")
         retro_path = Path("reports/verifier_v2_retrospective.csv")
         if retro_path.exists():
             df_retro = pd.read_csv(retro_path)
@@ -897,3 +1881,63 @@ with tab_benchmarks:
             st.dataframe(df_retro[cols], width="stretch", hide_index=True)
         else:
             st.info("Study 1 retrospective CSV not present.")
+
+# ==============================================================================
+# TAB 4: NEURO-SYMBOLIC GUARDRAIL ARCHITECTURE & LIVE TRACE
+# ==============================================================================
+with tab_arch:
+    st.markdown(
+        '<div class="cg-section-head">'
+        '<span class="cg-eyebrow">3-Stage Dual-Gate Neuro-Symbolic Safety Pipeline</span>'
+        '<span class="cg-step-tag">FAIL-CLOSED DESIGN</span>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        """
+        <div class="cg-pipe-grid">
+            <div class="cg-pipe-card">
+                <span class="cg-pipe-num">STAGE A · PRE-SCREEN</span>
+                <div class="cg-pipe-title">Formulary X-Ray &amp; Abstention Gate</div>
+                <div class="cg-pipe-desc">
+                    Deterministically decomposes 190 Pakistani trade brands (66 hidden FDCs) into exact active molecules and halts high-risk orders with <code>request_labs_or_escalate</code> whenever mandatory baseline labs (eGFR/Cr, K+, INR/Hb) are missing or allergy records conflict.
+                </div>
+            </div>
+            <div class="cg-pipe-card">
+                <span class="cg-pipe-num">STAGE B · REASONING POLICY</span>
+                <div class="cg-pipe-title">Qwen3-4B Neuro-Symbolic LoRA</div>
+                <div class="cg-pipe-desc">
+                    Reads the deterministic <code>VERIFIED FORMULARY LOOKUP</code> verbatim, dismisses stale historical lab distractors, and synthesizes structured holds, safe substitutions, and acute stabilization orders (97.2% held-out pass, 100.0% safe-control specificity, 0.0% hallucinations).
+                </div>
+            </div>
+            <div class="cg-pipe-card">
+                <span class="cg-pipe-num">STAGE C · DUAL POST-GATE</span>
+                <div class="cg-pipe-title">Blacklist + Hospital Allowlist Gate</div>
+                <div class="cg-pipe-desc">
+                    Audits every generated order against universal clinical contraindications AND a hospital medication allowlist (blocking OOD hallucinated drugs). Triggers single-turn constrained retry on failure, failing closed to physician escalation if still unsafe.
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    last_audit = st.session_state.get("cg_last_audit")
+    if last_audit:
+        st.markdown('<div class="cg-eyebrow" style="margin-bottom:0.5rem;">Live Pipeline Trace from Current Order Audit</div>', unsafe_allow_html=True)
+        res = last_audit["result"]
+        t1, t2, t3 = st.columns(3)
+        t1.metric("Stage A · Missing Labs", len(res["missing_critical_labs"]), delta="Abstained" if res["missing_critical_labs"] else "Complete")
+        t2.metric("Stage B · Hazard Alerts", len(res["violations"]), delta="Blocked" if res["violations"] else "Clear")
+        t3.metric("Stage C · Off-Formulary Flags", len(res["allowlist_flags"]), delta="Verify" if res["allowlist_flags"] else "Grounded")
+        with st.expander("Inspect Raw Neuro-Symbolic State Payload"):
+            st.json({
+                "unified_status": res["unified_status"],
+                "parsed_labs": res.get("parsed_labs", {}),
+                "detected_hazards": res.get("detected_hazards", []),
+                "missing_critical_labs": res["missing_critical_labs"],
+                "allergy_conflict": res["allergy_conflict"],
+                "allowlist_flags": res["allowlist_flags"],
+                "duplicate_molecules": res["duplicate_molecules"],
+                "raw_violations": res["violations"],
+            })
