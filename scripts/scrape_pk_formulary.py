@@ -57,7 +57,8 @@ def _http_get(url: str, timeout: float = 45.0) -> bytes:
         url,
         headers={"User-Agent": USER_AGENT, "Accept": "text/html", "Accept-Encoding": "gzip"},
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 - https only, host checked above
+    # https only and the host is checked above, so the scheme audit does not apply.
+    with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
         body = response.read()
         if response.headers.get("Content-Encoding", "").lower() == "gzip":
             body = gzip.decompress(body)
