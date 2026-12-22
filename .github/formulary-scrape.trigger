@@ -1,1 +1,2 @@
-probe 2
+probe
+run 2
