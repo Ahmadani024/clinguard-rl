@@ -70,8 +70,10 @@ def robots_allows(url: str) -> bool:
     try:
         text = _http_get(ROBOTS_URL).decode("utf-8", "replace")
     except urllib.error.HTTPError as exc:
+        print(f"robots.txt answered HTTP {exc.code} ({exc.reason}); server={exc.headers.get('Server')}", flush=True)
         # A missing robots.txt means no restrictions; anything else fails closed.
         return exc.code == 404
+    print(f"robots.txt ({len(text)} bytes): {text[:200]!r}", flush=True)
     parser = urllib.robotparser.RobotFileParser()
     parser.parse(text.splitlines())
     return parser.can_fetch(USER_AGENT, url)
