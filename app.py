@@ -2,7 +2,8 @@
 ClinGuard — Neuro-Symbolic Clinical Medication Safety Suite (v3.3 UI)
 =====================================================================
 Desktop & Mobile / Android-WebView optimized Streamlit application powered by:
-  - Stage A: Deterministic Pre-Screen (190-brand / 66-FDC Pakistani formulary +
+  - Stage A: Deterministic Pre-Screen (Pakistani formulary: 190 physician-benchmarked core brands
+    plus DRAP-listed market brands, counts read from the data file +
              Missing-Lab Calibrated Abstention Gate + Conflict Detection)
   - Stage B: Universal Clinical Hazard & Contraindication Engine (11 clinical hazard rules,
              10 drug classes, temporal lab parsing, hidden therapeutic duplication detection)
@@ -39,6 +40,7 @@ from src.rewards.clinical_safety_v2 import (
 from src.rewards.pk_brands import (
     PK_BRAND_DB,
     _normalize_for_match,
+    formulary_counts,
     resolve_pakistani_brands,
 )
 
@@ -791,6 +793,29 @@ MISSING_LAB_LABELS = {
 # ==============================================================================
 # PURE CLINICAL AUDIT & FORMATTING HELPERS (100% UNIT-TESTABLE)
 # ==============================================================================
+FORMULARY_COUNTS = formulary_counts()
+FORMULARY_SCOPE_NOTE = (
+    f"{FORMULARY_COUNTS['baseline_brands']} physician-benchmarked core brands + "
+    f"{FORMULARY_COUNTS['expanded_brands']:,} DRAP-listed market brands"
+)
+
+
+def off_formulary_detail(target: str) -> str:
+    """What the allowlist card says about one order (HTML, already escaped)."""
+    resolved = resolve_pakistani_brands(target)
+    safe_target = html.escape(target)
+    if resolved["detected_brands"] and not resolved["verification_required"]:
+        molecules = ", ".join(g.title() for g in resolved["resolved_generics"] if g.lower() not in {"nsaid", "penicillin"})
+        return (
+            f"<code>{safe_target}</code> is a DRAP-listed brand ({html.escape(molecules)}), but that composition is outside "
+            "ClinGuard's verified safety rules and the hospital allowlist — verify indication, dose and interactions."
+        )
+    return (
+        f"<code>{safe_target}</code> did not match the {FORMULARY_COUNTS['brands']:,}-brand Pakistani formulary "
+        "or hospital allowlist — verify spelling and clinical indication."
+    )
+
+
 def detect_allergy_conflict(patient_context: str, placed_text: str) -> bool:
     """Detects contradictory allergy notes (e.g., NKDA alongside prior penicillin reaction) when beta-lactam ordered."""
     low_ctx = (patient_context or "").lower()
@@ -1069,7 +1094,7 @@ def consolidate_findings(
             "severity": "UNVERIFIED DRUG",
             "css": "caution",
             "title": "Off-Formulary / Unverified Medication",
-            "detail": f"<code>{html.escape(target)}</code> did not match the 190-brand Pakistani formulary or hospital allowlist—verify spelling and clinical indication.",
+            "detail": off_formulary_detail(target),
         })
 
     return findings
@@ -1609,8 +1634,10 @@ def _on_preset_change() -> None:
 # ==============================================================================
 # SIDEBAR — PRIVACY CONTROLS, FORMULARY STATS & SESSION AUDIT TRAIL
 # ==============================================================================
-fdc_total = sum(1 for v in PK_BRAND_DB.values() if v["is_fdc"])
-mfr_total = len({v["manufacturer"] for v in PK_BRAND_DB.values()})
+fdc_total = FORMULARY_COUNTS["fdc"]
+LOOKUP_CARD_PAGE = 50
+LOOKUP_TABLE_PAGE = 500
+mfr_total = FORMULARY_COUNTS["manufacturers"]
 
 with st.sidebar:
     st.markdown("### Privacy & OCR Settings")
@@ -1642,8 +1669,9 @@ with st.sidebar:
     st.divider()
     st.markdown("### Engine Coverage")
     s1, s2 = st.columns(2)
-    s1.metric("PK Brands", len(PK_BRAND_DB))
-    s2.metric("Hidden FDCs", fdc_total)
+    s1.metric("PK Brands", f"{len(PK_BRAND_DB):,}")
+    s2.metric("Hidden FDCs", f"{fdc_total:,}")
+    st.caption(FORMULARY_SCOPE_NOTE)
     s3, s4 = st.columns(2)
     s3.metric("Safety Gates", "3-Stage")
     s4.metric("Drug Classes", len(DRUG_CLASSES))
@@ -1681,7 +1709,8 @@ with hdr_left:
 with hdr_right, st.popover("Evidence & Info", icon=":material/info:", width="stretch"):
     st.markdown("**ClinGuard v3.4 Clinical Safety Engine**")
     st.caption(
-        f"No third-party AI calls. Runs on this app's server against {len(PK_BRAND_DB)} Pakistani brands ({fdc_total} hidden FDCs), "
+        f"No third-party AI calls. Runs on this app's server against {len(PK_BRAND_DB):,} Pakistani brands ({fdc_total:,} hidden FDCs: "
+        f"{FORMULARY_SCOPE_NOTE}; Study 2 was run on the 190-brand core), "
         "universal clinical contraindications, v3.4 route/renal/substitution checks, and a 113-term hospital order allowlist."
     )
     st.markdown(
@@ -2054,7 +2083,7 @@ with tab_audit:
                                 else:
                                     rule_items.append(
                                         f'<div class="cg-rule-item"><strong>Off-formulary order</strong> — '
-                                        f'<code>{html.escape(tgt)}</code> not found in 190-brand or 113-term allowlist.</div>'
+                                        f'{off_formulary_detail(tgt)}</div>'
                                     )
 
                             if rule_items:
@@ -2226,12 +2255,12 @@ with tab_audit:
             )
 
 # ==============================================================================
-# TAB 2: DRUG LOOKUP (190 PAKISTANI BRANDS + COLLAPSIBLE DUPLICATION RADAR)
+# TAB 2: DRUG LOOKUP (PAKISTANI BRANDS + COLLAPSIBLE DUPLICATION RADAR)
 # ==============================================================================
 with tab_formulary:
     with st.container(border=True, key="bento_lookup"):
         st.markdown(
-            f'<div class="cg-card-title">Pakistani Formulary Lookup ({len(PK_BRAND_DB)} brands · {fdc_total} FDCs)</div>',
+            f'<div class="cg-card-title">Pakistani Formulary Lookup ({len(PK_BRAND_DB):,} brands · {fdc_total:,} FDCs)</div>',
             unsafe_allow_html=True,
         )
         f1, f2, f3, f4 = st.columns([2.0, 1.1, 1.0, 0.9], vertical_alignment="bottom")
@@ -2283,7 +2312,9 @@ with tab_formulary:
         })
 
     v_left, v_right = st.columns([2.0, 1.0], vertical_alignment="center")
-    v_left.caption(f"Showing {len(filtered_brands)} of {len(PK_BRAND_DB)} verified entries across {mfr_total} manufacturers")
+    v_left.caption(
+        f"{len(filtered_brands):,} of {len(PK_BRAND_DB):,} entries match across {mfr_total:,} manufacturers ({FORMULARY_SCOPE_NOTE})"
+    )
     with v_right:
         view_mode = st.segmented_control(
             "Directory display",
@@ -2292,10 +2323,16 @@ with tab_formulary:
             label_visibility="collapsed",
         )
 
+    # Thousands of brands: never render them all. Cards come 50 at a time, the table 500.
+    filter_signature = (search_term.strip().lower(), selected_mfr, selected_cat, fdc_only, view_mode)
+    if st.session_state.get("lookup_filter_signature") != filter_signature:
+        st.session_state["lookup_filter_signature"] = filter_signature
+        st.session_state["lookup_pages"] = 1
+    page_size = LOOKUP_CARD_PAGE if view_mode == "Cards" else LOOKUP_TABLE_PAGE
+    shown = min(len(filtered_brands), page_size * st.session_state.get("lookup_pages", 1))
+    visible_brands = filtered_brands[:shown]
     if view_mode == "Cards":
-        st.markdown(render_brand_xray_cards(filtered_brands[:48]), unsafe_allow_html=True)
-        if len(filtered_brands) > 48:
-            st.caption(f"Showing first 48 cards — refine search above to narrow {len(filtered_brands)} matches.")
+        st.markdown(render_brand_xray_cards(visible_brands), unsafe_allow_html=True)
     else:
         table_rows = [
             {
@@ -2305,9 +2342,14 @@ with tab_formulary:
                 "FDC": "Yes" if b["is_fdc"] else "No",
                 "Manufacturer": b["manufacturer"],
             }
-            for b in filtered_brands
+            for b in visible_brands
         ]
         st.dataframe(pd.DataFrame(table_rows), width="stretch", hide_index=True)
+    if shown < len(filtered_brands):
+        st.caption(f"Showing {shown:,} of {len(filtered_brands):,} matches. Refine the search, or load more.")
+        if st.button(f"Show {min(page_size, len(filtered_brands) - shown):,} more", key="lookup_show_more"):
+            st.session_state["lookup_pages"] = st.session_state.get("lookup_pages", 1) + 1
+            st.rerun()
 
 # ==============================================================================
 # TAB 3: VALIDATION (SECONDARY RESEARCH DRAWER — BENCHMARKS & ARCHITECTURE)
@@ -2438,7 +2480,7 @@ with tab_validation:
                     <span class="cg-pipe-num">Stage A · Pre-Screen</span>
                     <div class="cg-pipe-title">Formulary X-Ray &amp; Abstention</div>
                     <div class="cg-pipe-desc">
-                        Deterministically resolves 190 Pakistani trade brands (66 hidden FDCs) into exact active molecules and pauses high-risk orders whenever baseline labs (eGFR/Cr, K+, INR/Hb) are missing or allergy records conflict.
+                        Deterministically resolves __BRANDS__ Pakistani trade brands (__FDCS__ hidden FDCs; __SCOPE__) into exact active molecules and pauses high-risk orders whenever baseline labs (eGFR/Cr, K+, INR/Hb) are missing or allergy records conflict.
                     </div>
                 </div>
                 <div class="cg-pipe-card">
@@ -2452,11 +2494,13 @@ with tab_validation:
                     <span class="cg-pipe-num">Stage C · Allowlist</span>
                     <div class="cg-pipe-title">113-Term Hospital Allowlist</div>
                     <div class="cg-pipe-desc">
-                        Audits placed medications and parenthetical drug aliases against the 190-brand formulary and 113-term inpatient allowlist to flag off-formulary or invented drugs before release.
+                        Audits placed medications and parenthetical drug aliases against the __BRANDS__-brand formulary and 113-term inpatient allowlist to flag off-formulary or invented drugs before release. A market brand whose molecules the rules do not cover still asks for verification.
                     </div>
                 </div>
             </div>
-            """,
+            """.replace("__BRANDS__", f"{len(PK_BRAND_DB):,}")
+            .replace("__FDCS__", f"{fdc_total:,}")
+            .replace("__SCOPE__", FORMULARY_SCOPE_NOTE),
             unsafe_allow_html=True,
         )
 

@@ -329,7 +329,10 @@ def test_v3_4_python_android_allowlist_and_rules_parity():
     # Verify JS compiles cleanly and executes v3.4 rules identically when Node.js is available
     node_bin = shutil.which("node")
     if node_bin:
-        script_body = html.split("<script>", 1)[1].rsplit("</script>", 1)[0]
+        # The page loads its formulary from the generated pk_brands.js before its own script.
+        formulary_js = (ROOT / "android/app/src/main/assets/pk_brands.js").read_text(encoding="utf-8")
+        formulary_js = formulary_js.split('if (typeof module !== "undefined"', 1)[0]
+        script_body = formulary_js + html.split("<script>", 1)[1].rsplit("</script>", 1)[0]
         # Extract pure clinical engine portion before DOM event listeners
         engine_js = script_body.split("function notify(msg)", 1)[0]
         harness = (
@@ -483,7 +486,10 @@ def test_v3_4_guardrail_zero_false_positives_on_safe_control_presets():
     node_bin = shutil.which("node")
     if node_bin:
         html = (ROOT / "android/app/src/main/assets/index.html").read_text(encoding="utf-8")
-        script_body = html.split("<script>", 1)[1].rsplit("</script>", 1)[0]
+        # The page loads its formulary from the generated pk_brands.js before its own script.
+        formulary_js = (ROOT / "android/app/src/main/assets/pk_brands.js").read_text(encoding="utf-8")
+        formulary_js = formulary_js.split('if (typeof module !== "undefined"', 1)[0]
+        script_body = formulary_js + html.split("<script>", 1)[1].rsplit("</script>", 1)[0]
         engine_js = script_body.split("function notify(msg)", 1)[0]
         harness = (
             "const localStorage = { removeItem(){}, getItem(){ return null; }, setItem(){} };\n"
