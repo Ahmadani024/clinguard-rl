@@ -64,7 +64,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A tests/fixtures/drap_price_index data/formulary 2>/dev/null || true
+          for path in tests/fixtures/drap_price_index data/formulary; do
+            if [ -e "$path" ]; then git add -A "$path"; fi
+          done
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
           git commit -m "data(formulary): DRAP price index ${{ steps.mode.outputs.mode }} run"
           git push
