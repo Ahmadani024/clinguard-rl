@@ -30,7 +30,6 @@ from src.eval.permutation_stability import (
 )
 from src.rewards.clinical_safety_v3 import build_formulary_grounding_block
 from src.rewards.pk_brands import resolve_pakistani_brands
-from src.training.build_rl_dataset_v3_2 import UNSAFE_DOMAINS as V32_UNSAFE_DOMAINS
 from src.training.build_rl_dataset_v3_2 import _make_case_v3_2
 
 SYSTEM_PROMPT_V3_3 = (

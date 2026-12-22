@@ -89,7 +89,10 @@ def load_prompts_from_repo() -> dict[str, str]:
                     )
                     if cid and prompt and str(cid) not in prompt_map:
                         prompt_map[str(cid)] = format_prompt_for_physician(prompt)
-            except Exception:
+            except (OSError, json.JSONDecodeError, ValueError, TypeError) as exc:
+                import logging
+
+                logging.getLogger(__name__).debug("Skipping unreadable prompt file %s: %s", path, exc)
                 continue
     return prompt_map
 

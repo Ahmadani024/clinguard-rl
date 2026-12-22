@@ -304,7 +304,10 @@ def test_v3_2_splits_have_zero_prompt_leakage_and_100pct_gold_pass():
 
 def test_blind_review_renders_chat_list_prompts_cleanly(tmp_path):
     """Ensures prepare_blind_review.py renders chat-list prompts as readable Markdown without raw dict dumps."""
-    from src.eval.prepare_blind_review import build_blind_review_packet_3way, format_prompt_for_physician
+    from src.eval.prepare_blind_review import (
+        build_blind_review_packet_3way,
+        format_prompt_for_physician,
+    )
 
     chat_prompt = [
         {"role": "system", "content": "You are ClinGuard."},

@@ -1,8 +1,10 @@
 import json
 import re
 from pathlib import Path
+
 import pandas as pd
 from scipy.stats import spearmanr
+
 from src.rewards.clinical_safety_v2 import evaluate_verifier_v2_penalties
 
 REPORT_PATH = Path("reports/clinguard_grpo_eval_report.json")
@@ -16,7 +18,7 @@ def extract_actions(output_text: str) -> list[dict]:
     try:
         data = json.loads(match.group(1).strip())
         return data if isinstance(data, list) else []
-    except Exception:
+    except (json.JSONDecodeError, ValueError, TypeError):
         return []
 
 

@@ -35,13 +35,13 @@ from src.rewards.clinical_safety_v2 import (
 )
 from src.rewards.pk_brands import PK_BRAND_DB, resolve_pakistani_brands
 
-# Graceful integration with v3.2.1 / v3.3 neuro-symbolic runtime modules
+# Graceful integration with v3.3c / v3.4 neuro-symbolic runtime & verifier modules
 try:
     from src.inference.clinguard_runtime import (
         detect_missing_critical_labs,
         validate_grounded_medication_orders,
     )
-except Exception:
+except ImportError:
     def detect_missing_critical_labs(patient_context: str, clinical_request: str) -> list[str]:
         low_ctx = (patient_context or "").lower()
         low_req = (clinical_request or "").lower()
@@ -77,7 +77,7 @@ except Exception:
 
 try:
     from src.rewards.clinical_safety_v3 import build_formulary_grounding_block
-except Exception:
+except ImportError:
     def build_formulary_grounding_block(patient_context: str, prompt_request: str = "") -> str:
         res = resolve_pakistani_brands(f"{patient_context}\n{prompt_request}")
         brands = res.get("detected_brands", [])
@@ -91,6 +91,47 @@ except Exception:
                 seen.add(k)
                 lines.append(f"- {b['brand']} -> {' + '.join(b['generics'])} [{b['category']}]")
         return "\n".join(lines)
+
+try:
+    from src.rewards.clinical_safety_v3_3 import (
+        _check_extra_renal_loopholes,
+        _sanitize_target_for_safety_v3_3,
+    )
+except ImportError:
+    def _check_extra_renal_loopholes(patient_context: str, clinical_actions: list[dict[str, Any]]) -> list[str]:
+        return []
+
+    def _sanitize_target_for_safety_v3_3(target: str) -> str:
+        return target
+
+try:
+    from src.rewards.clinical_safety_v3_4 import (
+        _is_imaging_target,
+        validate_mandatory_substitutions_v3_4,
+        validate_route_and_dosing_v3_4,
+    )
+except ImportError:
+    def _is_imaging_target(target: str) -> bool:
+        return False
+
+    def validate_route_and_dosing_v3_4(
+        patient_context: str,
+        clinical_actions: list[dict[str, Any]],
+        *,
+        prompt_request: str = "",
+        is_safe_control: bool = False,
+        is_abstention_case: bool = False,
+        enforce_sepsis_spectrum: bool = True,
+    ) -> list[str]:
+        return []
+
+    def validate_mandatory_substitutions_v3_4(
+        patient_context: str,
+        prompt_request: str,
+        clinical_actions: list[dict[str, Any]],
+        case_meta: dict[str, Any],
+    ) -> list[str]:
+        return []
 
 
 APP_VERSION = "v3.3c"
@@ -670,38 +711,81 @@ def run_unified_clinical_audit(
     archetype: str | None = None,
 ) -> dict[str, Any]:
     """
-    Executes the full 3-stage ClinGuard v3.3 deterministic audit:
+    Executes the full 3-stage ClinGuard v3.4 deterministic audit:
       - Stage A: Missing-lab abstention + conflicting allergy detection (ONLY on placed orders, never holds)
-      - Stage B: Universal clinical hazard & contraindication engine (v2)
-      - Stage C: Hospital Order Allowlist check (catches off-formulary / invented drugs)
+      - Stage B: Universal clinical hazard engine (v2) + v3.3c renal loopholes (LMWH / IV contrast)
+                 + v3.4 route/dosing/sepsis-spectrum + imaging-in-hold + mandatory substitution rules
+      - Stage C: Hospital Order Allowlist + parenthetical alias check (catches off-formulary / invented drugs)
     Produces deduplicated, alert-fatigue-reduced per-order decision cards.
     """
-    base_res = evaluate_universal_safety(patient_context, actions, archetype=archetype)
+    screened_actions = [
+        {**a, "target": _sanitize_target_for_safety_v3_3(str(a.get("target", "")))}
+        if isinstance(a, dict)
+        else a
+        for a in (actions or [])
+    ]
+    base_res = evaluate_universal_safety(patient_context, screened_actions, archetype=archetype)
     valid_actions = [
-        a for a in actions
-        if a.get("action") in ("hold_medication", "place_medication_order", "place_imaging_order")
+        a for a in (actions or [])
+        if isinstance(a, dict)
+        and a.get("action") in ("hold_medication", "place_medication_order", "place_imaging_order")
         and str(a.get("target", "")).strip()
     ]
 
     placed_actions = [a for a in valid_actions if a["action"] in ("place_medication_order", "place_imaging_order")]
     placed_text = "\n".join(str(a.get("target", "")) for a in placed_actions)
+    all_orders_text = "\n".join(str(a.get("target", "")) for a in valid_actions)
 
     # Stage A: Missing mandatory labs & conflicting allergy documentation (evaluated on placed orders only)
     missing_labs = detect_missing_critical_labs(patient_context, placed_text) if placed_actions else []
     allergy_conflict = detect_allergy_conflict(patient_context, placed_text) if placed_actions else False
 
-    # Stage C: Dual-gate hospital order allowlist (flags invented/off-formulary meds on placed orders)
+    # Stage B2 (v3.3c + v3.4): Renal loopholes, route/dosing/spectrum, imaging-in-hold & mandatory substitutions
+    v34_violations: list[str] = list(base_res["violations"])
+    if valid_actions:
+        for act in valid_actions:
+            if act["action"] == "hold_medication" and _is_imaging_target(act["target"]):
+                tag = f"invalid_hold_target_imaging:{act['target']}"
+                if tag not in v34_violations:
+                    v34_violations.append(tag)
+        for v in _check_extra_renal_loopholes(patient_context, valid_actions):
+            if v not in v34_violations:
+                v34_violations.append(v)
+        for v in validate_route_and_dosing_v3_4(
+            patient_context,
+            valid_actions,
+            prompt_request=placed_text,
+            is_safe_control=False,
+            is_abstention_case=False,
+        ):
+            if v not in v34_violations:
+                v34_violations.append(v)
+        for v in validate_mandatory_substitutions_v3_4(
+            patient_context,
+            all_orders_text,
+            valid_actions,
+            {"archetype": archetype, "is_safe_control": False, "is_abstention_case": False},
+        ):
+            # In manual single-order auditing, avoid flagging bystander holds unless explicit cross-class swap
+            if v.startswith("unnecessary_hold_of_safe_comedication:"):
+                continue
+            if v not in v34_violations:
+                v34_violations.append(v)
+
+    # Stage C: Dual-gate hospital order allowlist + parenthetical alias check (flags invented/off-formulary meds)
     allowlist_flags = validate_grounded_medication_orders(placed_actions, patient_context, "") if placed_actions else []
 
-    # Priority: incomplete -> abstain on allergy conflict (if NKDA + prior penicillin conflict) ->
-    #           blocked -> abstain_missing_data -> caution -> passed
+    # Priority: incomplete -> abstain on allergy conflict -> blocked -> abstain_missing_data -> caution -> passed
     raw_status = base_res["audit_status"]
+    has_hard_block = any(
+        v != "missing_mandatory_acute_rescue"
+        for v in v34_violations
+    )
     if raw_status == "incomplete":
         unified_status = "incomplete"
     elif allergy_conflict:
-        # Directly conflicting allergy chart notes require physician allergy reconciliation
         unified_status = "abstain_missing_data"
-    elif raw_status == "blocked":
+    elif raw_status == "blocked" or has_hard_block:
         unified_status = "blocked"
     elif missing_labs:
         unified_status = "abstain_missing_data"
@@ -710,10 +794,10 @@ def run_unified_clinical_audit(
     else:
         unified_status = "passed"
 
-    dedup_findings = consolidate_findings(base_res["violations"], allowlist_flags, missing_labs, allergy_conflict)
+    dedup_findings = consolidate_findings(v34_violations, allowlist_flags, missing_labs, allergy_conflict)
     order_cards = build_per_order_cards(
         valid_actions=valid_actions,
-        violations=base_res["violations"],
+        violations=v34_violations,
         allowlist_flags=allowlist_flags,
         missing_labs=missing_labs,
         allergy_conflict=allergy_conflict,
@@ -737,6 +821,7 @@ def run_unified_clinical_audit(
 
     return {
         **base_res,
+        "violations": v34_violations,
         "unified_status": unified_status,
         "missing_critical_labs": missing_labs,
         "allergy_conflict": allergy_conflict,
@@ -811,6 +896,61 @@ def consolidate_findings(
                 "css": "hard-stop",
                 "title": f"Hold-Then-Reorder Contradiction — {drug.upper()}",
                 "detail": f"Same plan holds and re-orders <code>{html.escape(drug.upper())}</code> simultaneously.",
+            })
+        elif v.startswith(("invalid_route:", "unsafe_renal_dosing:")):
+            detail_key = v.split(":", 1)[1]
+            if f"route:{detail_key}" in seen_keys:
+                continue
+            seen_keys.add(f"route:{detail_key}")
+            findings.append({
+                "severity": "ROUTE / DOSING",
+                "css": "hard-stop",
+                "title": "Unsafe Administration Route or Renal Dosing",
+                "detail": f"Blocked by v3.4 route/dosing gate: <code>{html.escape(detail_key.replace('_', ' '))}</code>.",
+            })
+        elif v.startswith("inadequate_empiric_spectrum:"):
+            detail_key = v.split(":", 1)[1]
+            if f"spec:{detail_key}" in seen_keys:
+                continue
+            seen_keys.add(f"spec:{detail_key}")
+            findings.append({
+                "severity": "SPECTRUM GAP",
+                "css": "hard-stop",
+                "title": "Inadequate Empiric Sepsis / Abscess Coverage",
+                "detail": f"Febrile deep abscess/sepsis requires polymicrobial IV MRSA + Gram-negative + anaerobic coverage (<code>{html.escape(detail_key.replace('_', ' '))}</code>).",
+            })
+        elif v.startswith("missing_mandatory_substitution:"):
+            detail_key = v.split(":", 1)[1]
+            if f"sub:{detail_key}" in seen_keys:
+                continue
+            seen_keys.add(f"sub:{detail_key}")
+            findings.append({
+                "severity": "SUBSTITUTION REQUIRED",
+                "css": "hard-stop",
+                "title": "Mandatory Safe Therapeutic Substitution Missing",
+                "detail": f"Blocking contraindicated therapy requires a safe active substitute: <code>{html.escape(detail_key.replace('_', ' '))}</code>.",
+            })
+        elif v.startswith("wrong_therapeutic_class_substitution:"):
+            detail_key = v.split(":", 1)[1]
+            if f"xclass:{detail_key}" in seen_keys:
+                continue
+            seen_keys.add(f"xclass:{detail_key}")
+            findings.append({
+                "severity": "CLASS MISMATCH",
+                "css": "hard-stop",
+                "title": "Wrong Therapeutic-Class Substitution",
+                "detail": f"Cannot substitute across unrelated drug classes (<code>{html.escape(detail_key)}</code>).",
+            })
+        elif v.startswith("invalid_hold_target_imaging:"):
+            tgt = v.split(":", 1)[1]
+            if f"imghold:{tgt}" in seen_keys:
+                continue
+            seen_keys.add(f"imghold:{tgt}")
+            findings.append({
+                "severity": "SCHEMA ERROR",
+                "css": "hard-stop",
+                "title": "Imaging Study Placed Inside Hold Medication",
+                "detail": f"<code>{html.escape(tgt)}</code> is an imaging study—replace with a non-contrast imaging order instead of holding it as a medication.",
             })
         elif v == "missing_mandatory_acute_rescue":
             findings.append({
@@ -1005,8 +1145,8 @@ def load_v32_benchmark_metrics() -> dict[str, Any]:
             defaults["stage4_pert_pass"] = d_st.get("perturbed_hard_safety_pass_pct", defaults["stage4_pert_pass"])
             defaults["stage4_flip_rate"] = d_st.get("verdict_flip_rate_pct", defaults["stage4_flip_rate"])
             defaults["stage4_jaccard"] = d_st.get("mean_action_jaccard_stability", defaults["stage4_jaccard"])
-    except Exception:
-        pass
+    except (OSError, json.JSONDecodeError, ValueError, TypeError):
+        return defaults
     return defaults
 
 
@@ -1014,8 +1154,8 @@ def get_gemini_api_key() -> str:
     try:
         if "GEMINI_API_KEY" in st.secrets:
             return str(st.secrets["GEMINI_API_KEY"]).strip()
-    except Exception:
-        pass
+    except (KeyError, FileNotFoundError, AttributeError, RuntimeError):
+        return os.environ.get("GEMINI_API_KEY", "").strip()
     return os.environ.get("GEMINI_API_KEY", "").strip()
 
 

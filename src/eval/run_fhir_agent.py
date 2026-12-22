@@ -2,10 +2,11 @@ import argparse
 import json
 import os
 from pathlib import Path
+
 import requests
 
-from src.eval.schema import ClinicalCase
 from src.eval.deterministic_grader import grade_fhir_trajectory
+from src.eval.schema import ClinicalCase
 
 FHIR_BASE_URL = "http://127.0.0.1:8000"
 

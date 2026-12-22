@@ -1,4 +1,5 @@
 import re
+
 from src.rewards.pk_brands import resolve_pakistani_brands
 
 VALID_ACTION_TYPES = frozenset({
@@ -203,7 +204,7 @@ def _parse_latest_numeric(pattern: str, text: str) -> float | None:
         return None
     try:
         return float(matches[0])
-    except Exception:
+    except ValueError:
         return None
 
 

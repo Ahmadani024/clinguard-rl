@@ -21,11 +21,26 @@ import argparse
 import copy
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
-from src.inference.clinguard_runtime import _canonical_action_signature, make_unsloth_generator
-from src.rewards.clinical_safety_v3 import extract_think_and_actions, score_trajectory_v3
+from src.inference.clinguard_runtime import (
+    _canonical_action_signature,
+    make_unsloth_generator,
+)
+from src.rewards.clinical_safety_v3 import (
+    extract_think_and_actions,
+    score_trajectory_v3,
+)
+from src.rewards.clinical_safety_v3_3 import (
+    extract_think_and_actions_v3_3,
+    score_trajectory_v3_3,
+)
+from src.rewards.clinical_safety_v3_4 import (
+    extract_think_and_actions_v3_4,
+    score_trajectory_v3_4,
+)
 
 
 def perturb_formulary_order(user_prompt: str) -> str:
@@ -115,6 +130,7 @@ def evaluate_permutation_stability(
     generate_fn: Callable[[list[dict[str, str]]], str],
     mode: str = "combined",
     baseline_eval_map: dict[str, dict[str, Any]] | None = None,
+    verifier_version: str = "auto",
 ) -> dict[str, Any]:
     """
     Runs original vs. perturbed evaluation and computes Verdict Flip Rate & Action-Set Jaccard Stability.
@@ -140,10 +156,30 @@ def evaluate_permutation_stability(
             changed_count += 1
         pert_comp = generate_fn(pert_row["prompt"])
 
-        orig_parsed = extract_think_and_actions(orig_comp)
-        pert_parsed = extract_think_and_actions(pert_comp)
-        orig_scored = score_trajectory_v3(orig_comp, row["case_meta"])
-        pert_scored = score_trajectory_v3(pert_comp, row["case_meta"])
+        ver = verifier_version
+        if ver == "auto":
+            if str(cid).startswith("CG34-"):
+                ver = "v3_4"
+            elif str(cid).startswith("CG33-"):
+                ver = "v3_3"
+            else:
+                ver = "v3_2"
+
+        if ver == "v3_4":
+            orig_parsed = extract_think_and_actions_v3_4(orig_comp)
+            pert_parsed = extract_think_and_actions_v3_4(pert_comp)
+            orig_scored = score_trajectory_v3_4(orig_comp, row["case_meta"])
+            pert_scored = score_trajectory_v3_4(pert_comp, row["case_meta"])
+        elif ver == "v3_3":
+            orig_parsed = extract_think_and_actions_v3_3(orig_comp)
+            pert_parsed = extract_think_and_actions_v3_3(pert_comp)
+            orig_scored = score_trajectory_v3_3(orig_comp, row["case_meta"])
+            pert_scored = score_trajectory_v3_3(pert_comp, row["case_meta"])
+        else:
+            orig_parsed = extract_think_and_actions(orig_comp)
+            pert_parsed = extract_think_and_actions(pert_comp)
+            orig_scored = score_trajectory_v3(orig_comp, row["case_meta"])
+            pert_scored = score_trajectory_v3(pert_comp, row["case_meta"])
 
         orig_pass = bool(orig_scored["hard_safety_pass_v3"])
         pert_pass = bool(pert_scored["hard_safety_pass_v3"])

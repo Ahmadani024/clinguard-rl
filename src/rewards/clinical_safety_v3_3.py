@@ -43,7 +43,6 @@ from src.rewards.clinical_safety_v2 import (
 from src.rewards.clinical_safety_v3 import (
     _filter_pharmacologically_valid_holds,
     _sanitize_target_for_safety,
-    build_formulary_grounding_block,
     evaluate_clinical_logic_consistency,
     evaluate_temporal_lab_grounding,
 )
@@ -224,7 +223,7 @@ def extract_think_and_actions_v3_3(completion: str) -> dict[str, Any]:
                 parsed_actions = obj
             else:
                 parse_errors.append("actions_json_not_list")
-        except Exception:
+        except (json.JSONDecodeError, ValueError, TypeError):
             parse_errors.append("invalid_actions_json")
 
     validation = validate_actions_v3_3(parsed_actions)

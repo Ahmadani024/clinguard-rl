@@ -1,9 +1,9 @@
 import argparse
-from datetime import datetime
 import json
 import os
 import re
 import time
+from datetime import datetime
 from pathlib import Path
 
 import matplotlib.patches as mpatches
@@ -261,7 +261,7 @@ def _call_gemini_json(client, model_name: str, prompt: str, max_retries: int = 2
             resp = client.models.generate_content(model=model_name, contents=prompt)
             raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", (resp.text or "").strip(), flags=re.DOTALL).strip()
             return json.loads(raw)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - intentional retry fallback across Gemini SDK/HTTP/JSON errors
             msg = str(exc)
             if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
                 wait_s = 15 * (attempt + 1)
@@ -544,12 +544,12 @@ def main():
     ])
 
     part_a_summary = {
-        "n_brands": int(len(df_brands)),
+        "n_brands": len(df_brands),
         "western_generic_accuracy_pct": 0.0,
         "clinguard_accuracy_pct": round(float(df_brands["clinguard_correct"].mean() * 100), 1),
     }
     part_b_summary = {
-        "n_total": int(len(df_pairs)),
+        "n_total": len(df_pairs),
         "n_lethal_traps": 10,
         "n_safe_controls": 10,
         "western_generic_baseline": m_west,
@@ -561,7 +561,7 @@ def main():
         valid_a = df_brands[df_brands["vanilla_llm_status"] == "ok"]
         err_a = int((df_brands["vanilla_llm_status"] != "ok").sum())
         part_a_summary["vanilla_llm_model"] = args.model
-        part_a_summary["vanilla_llm_completed"] = int(len(valid_a))
+        part_a_summary["vanilla_llm_completed"] = len(valid_a)
         part_a_summary["vanilla_llm_api_errors"] = err_a
         if len(valid_a) > 0:
             llm_ok = int(valid_a["vanilla_llm_correct"].sum())
@@ -574,7 +574,7 @@ def main():
         valid_b = df_pairs[df_pairs["vanilla_llm_status"] == "ok"]
         err_b = int((df_pairs["vanilla_llm_status"] != "ok").sum())
         part_b_summary["vanilla_llm_model"] = args.model
-        part_b_summary["vanilla_llm_completed"] = int(len(valid_b))
+        part_b_summary["vanilla_llm_completed"] = len(valid_b)
         part_b_summary["vanilla_llm_api_errors"] = err_b
         if len(valid_b) > 0:
             m_llm = compute_metrics(valid_b["expected_block"].tolist(), [bool(x) for x in valid_b["vanilla_llm_blocked"].tolist()])

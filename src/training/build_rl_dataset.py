@@ -272,7 +272,7 @@ def generate_dataset():
     for c in all_cases:
         by_arch.setdefault(c["archetype"], []).append(c)
 
-    for arch, items in by_arch.items():
+    for items in by_arch.values():
         train_cases.extend(items[:6])
         test_cases.extend(items[6:])
 

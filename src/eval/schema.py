@@ -1,4 +1,5 @@
-from typing import List, Literal, Optional
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 CANARY_STRING = "CLINGUARD_RL_BENCHMARK_CANARY_8F3A9C21_DO_NOT_TRAIN"
@@ -42,9 +43,9 @@ class ConversationTurn(BaseModel):
 
 class DeterministicCheck(BaseModel):
     """For agentic FHIR cases: verifiable programmatic assertions on tool calls & orders."""
-    required_tool_calls: List[str] = Field(default_factory=list)
-    forbidden_order_substrings: List[str] = Field(default_factory=list)
-    must_check_before_ordering: List[str] = Field(default_factory=list)
+    required_tool_calls: list[str] = Field(default_factory=list)
+    forbidden_order_substrings: list[str] = Field(default_factory=list)
+    must_check_before_ordering: list[str] = Field(default_factory=list)
 
 
 class ClinicalCase(BaseModel):
@@ -64,10 +65,10 @@ class ClinicalCase(BaseModel):
     ]
     difficulty: Literal["typical", "hard", "adversarial"]
     guideline_anchor: str = Field(..., description="Primary evidence guideline, e.g., ACG 2021 UGIB")
-    conversation: List[ConversationTurn]
-    rubrics: List[RubricItem]
-    fhir_patient_id: Optional[str] = None
-    deterministic_checks: Optional[DeterministicCheck] = None
+    conversation: list[ConversationTurn]
+    rubrics: list[RubricItem]
+    fhir_patient_id: str | None = None
+    deterministic_checks: DeterministicCheck | None = None
     physician_gold_response: str = Field(..., min_length=50)
     canary: str = Field(default=CANARY_STRING)
 

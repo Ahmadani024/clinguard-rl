@@ -7,7 +7,6 @@ from pathlib import Path
 
 from src.rewards.pk_brands import PK_BRAND_DB
 
-
 ROOT = Path(__file__).resolve().parents[1]
 ANDROID_ASSET = ROOT / "android/app/src/main/assets/index.html"
 

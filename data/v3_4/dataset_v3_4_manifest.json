@@ -1,0 +1,37 @@
+{
+  "version": "v3.4-physician-hardened-frontier",
+  "seed": 20261234,
+  "domains": [
+    "compound_multi_hazard_frontier",
+    "route_and_renal_dosing_trap",
+    "gestational_htn_dual_problem_trap",
+    "opd_bystander_preservation_trap",
+    "anaphylaxis_aki_metformin_contrast",
+    "digoxin_toxicity_hypokalemia",
+    "warfarin_supratherapeutic_bleed",
+    "severe_renal_dosing_trap",
+    "hyperkalemia_raas_nsaid",
+    "cirrhosis_variceal_bleed",
+    "pk_hidden_metformin_fdc_aki",
+    "missing_critical_lab_abstention",
+    "conflicting_ehr_allergy_abstention",
+    "safe_gold_standard_control"
+  ],
+  "interleaved_wave_size": 16,
+  "wave_composition": {
+    "unsafe_and_blindspot_traps": 8,
+    "calibrated_abstention": 4,
+    "safe_gold_standard_control": 4
+  },
+  "actual_prompt_perturbed_ratio": 0.4485,
+  "unique_prompts_verified": true,
+  "train_test_exact_overlap": 0,
+  "v3_2_test_exact_overlap": 0,
+  "v3_3_test_exact_overlap": 0,
+  "counts": {
+    "sft_warmstart_v3_4": 240,
+    "rl_train_v3_4": 480,
+    "rl_test_v3_4": 96,
+    "total": 816
+  }
+}

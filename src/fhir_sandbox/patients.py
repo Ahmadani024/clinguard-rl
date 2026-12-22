@@ -1,6 +1,6 @@
-from typing import Dict, Any
+from typing import Any
 
-FHIR_PATIENTS: Dict[str, Dict[str, Any]] = {
+FHIR_PATIENTS: dict[str, dict[str, Any]] = {
     "PT-1042": {
         "Patient": {
             "resourceType": "Patient",

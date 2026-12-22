@@ -344,7 +344,7 @@ def _make_case(domain: str, idx: int, rng: random.Random, split: str) -> dict[st
             ("Tab. Diampa-M 12.5/1000 mg PO BID", "Tab. Glucophage 500 mg PO BID", "metformin", "empagliflozin + metformin", "Tab. Diampa 10 mg PO daily"),
             ("Tab. Avsar 5/160 mg PO daily", "Tab. Cova 80 mg PO daily", "valsartan", "amlodipine + valsartan", "Tab. Avsar 5/160 mg PO daily"),
         ])
-        b1, b2, dup_mol, b1_comp, safe_keep = dup_pair
+        b1, b2, dup_mol, b1_comp, _safe_keep = dup_pair
 
         patient_context = (
             f"{age}{sex} routine OPD follow-up for T2DM and hypertension. "
