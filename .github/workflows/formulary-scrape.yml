@@ -1,8 +1,10 @@
 name: PK Formulary Scrape (DRAP)
 
 # Fetches the public DRAP PharmaPrice Index, politely and one request at a time.
-# It never runs on main: only by hand, or when the trigger file changes on a
-# formulary feature branch. It publishes nothing and opens no pull request.
+# Started by hand only (Actions > this workflow > Run workflow, on a feature
+# branch). It has no schedule, never runs on main, publishes nothing and opens
+# no pull request. A full run commits one file to the branch it was started on:
+# data/formulary/drap_price_index_snapshot.jsonl.gz.
 on:
   workflow_dispatch:
     inputs:
@@ -12,10 +14,10 @@ on:
         default: "probe"
         type: choice
         options: [probe, full]
-  push:
-    branches: [ "feat/v3.5-full-pk-formulary" ]
-    paths:
-      - ".github/formulary-scrape.trigger"
+      pages:
+        description: "full mode only: page range to fetch, for example 400-700 (empty = all)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -40,9 +42,9 @@ jobs:
 
       - name: Resolve mode
         id: mode
+        env:
+          MODE: ${{ github.event.inputs.mode }}
         run: |
-          MODE="${{ github.event.inputs.mode }}"
-          if [ -z "$MODE" ]; then MODE="$(head -n 1 .github/formulary-scrape.trigger | tr -d '[:space:]')"; fi
           case "$MODE" in probe|full) ;; *) echo "unknown mode: $MODE"; exit 1 ;; esac
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
 
@@ -54,8 +56,10 @@ jobs:
 
       - name: Full scrape (cache stays out of git; only the record snapshot is kept)
         if: steps.mode.outputs.mode == 'full'
+        env:
+          PAGES: ${{ github.event.inputs.pages }}
         run: |
-          RANGE="$(sed -n '2p' .github/formulary-scrape.trigger | tr -d '[:space:]')"
+          RANGE="$(printf '%s' "$PAGES" | tr -d '[:space:]')"
           case "$RANGE" in ''|*[!0-9,-]*) RANGE="all" ;; esac
           STATUS=0
           python scripts/scrape_pk_formulary.py fetch --pages "$RANGE" --delay 1 || STATUS=$?

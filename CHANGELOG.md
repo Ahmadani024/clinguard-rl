@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - Formulary v3.5.0
+
+### Added
+- Pakistani formulary grown from 190 brands / 66 FDCs to **6,701 brands / 891 FDCs**: the 190 physician-benchmarked brands, unchanged, plus 6,511 brands read from the DRAP PharmaPrice Index (1,114 pages, 22,271 rows, scraped 2026-12-22). Every added brand takes its generics from DRAP's printed composition line and carries `source`, `source_url`, `scraped_at` and registration numbers in `data/formulary/pk_brands_provenance.json`. 2,709 product names were set aside with a reason (`docs/formulary_quarantine_report.md`).
+- `scripts/scrape_pk_formulary.py` (fetch, parse, build), `scripts/validate_pk_formulary.py`, `scripts/sync_formulary_to_android.py`, and a reviewed INN vocabulary (`data/formulary/inn_vocabulary.json`).
+- `tests/test_formulary_expansion.py` (60 tests): baseline integrity, provenance, salt residue, collisions, Python and Android parity for exact and near-miss matching, speed, asset sync.
+- Ten longer forms of benchmarked brands that used to be read as the shorter brand (for example Erli Plus, Cresar AM, Cresar H, Mictel Plus, Risek Insta).
+
+### Changed
+- The formulary is one data file, `src/rewards/data/pk_brands.json`, loaded by `src/rewards/pk_brands.py` and generated into `android/app/src/main/assets/pk_brands.js` for the offline app.
+- Brand matching is indexed in Python and JS: token-window exact lookup and a delete-neighbourhood near-miss index. Typo budgets are tighter (0 up to 5 letters, 1 for 6 to 9, 2 from 10).
+- A recognised market brand whose molecules are outside current rule coverage keeps the off-formulary caution. The allowlists are still fed by the 190 benchmarked brands only.
+- `DRUG_CLASSES` extended in Python and Android (NSAIDs, ARBs/ACE inhibitors, penicillins, ethacrynic acid, sotagliflozin).
+- Streamlit and Android brand lists page 50 at a time; Android search is debounced; counts on screen come from the data. Android `versionName "3.5.0"` / `versionCode 4`.
+
+### Known
+- DRAP registers "Lovenox" as levofloxacin; the benchmarked entry (enoxaparin) was kept. See `docs/pk_formulary_expansion_report.md`.
+
 ## [0.2.2] - 2026-12-20
 
 ### Security & Privacy

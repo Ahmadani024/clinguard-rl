@@ -26,7 +26,7 @@
 General-purpose LLMs fail catastrophically on regional brand-name fixed-dose combinations (FDCs): in blinded testing across 20 Pakistani trade brands, an ungrounded frontier LLM identified active ingredients on only **40.0% (8/20)** of drugs—confusing **Cytopan** (*diclofenac + misoprostol*, abortifacient in pregnancy) for *pantoprazole*, **Cloxipa** (*apixaban*) for *cloxacillin*, and **Avsar Plus** (*amlodipine + valsartan + HCTZ*) for *pregabalin + methylcobalamin*.
 
 ClinGuard solves this by combining:
-1. A **deterministic 190-brand / 66-FDC Pakistani Formulary Lookup** (100% offline, exact parity across Python, Streamlit, and Android JS).
+1. A **deterministic Pakistani Formulary Lookup of 6,701 brands / 891 FDCs** (190 physician-benchmarked core brands + 6,511 brands read from DRAP's price index; 100% offline, exact parity across Python, Streamlit, and Android JS). Published benchmarks were run on the 190-brand core.
 2. A **3-Stage Dual-Gate Verifier** (**Stage A:** Calibrated Missing-Lab & Allergy-Conflict Abstention; **Stage B:** Universal Clinical Hazard & Temporal-Lab Blacklist; **Stage C:** 94-Term Hospital Order Allowlist blocking OOD hallucinations).
 3. **Qwen3-4B (4-bit LoRA)** aligned via **Completion-Only SFT + Dr. GRPO ($eta = 0.0$)** on a single free 16 GB Colab T4 GPU.
 
@@ -36,7 +36,7 @@ ClinGuard solves this by combining:
 
 ```mermaid
 flowchart LR
-    EHR[Patient EHR + Proposed Orders] --> PK[Deterministic Pakistani Formulary<br/>190 Brands · 66 FDCs · 100% Offline]
+    EHR[Patient EHR + Proposed Orders] --> PK[Deterministic Pakistani Formulary<br/>6,701 Brands · 891 FDCs · 100% Offline]
     PK --> AGT[Qwen3-4B ClinGuard Agent<br/>&lt;think&gt; + 4-Action JSON]
     AGT --> SA[Stage A: Pre-Screen Gate<br/>Missing eGFR/K+/INR &amp; Allergy Conflicts<br/>→ request_labs_or_escalate]
     SA --> SB[Stage B: Universal Safety Blacklist<br/>Drug Classes · Temporal Labs · Duplications<br/>Antidote-Safe &amp; LMWH/Contrast Guarded]
@@ -46,7 +46,7 @@ flowchart LR
 
 | Safety Layer | Problem Solved | Key Mechanism |
 |---|---|---|
-| **Pakistani Formulary X-Ray** | Zero-shot LLMs hallucinate 60% of local FDCs | Longest-match span resolution across 190 verified brands / 66 FDCs |
+| **Pakistani Formulary X-Ray** | Zero-shot LLMs hallucinate 60% of local FDCs | Longest-match span resolution across 6,701 brands / 891 FDCs (190 physician-benchmarked, 6,511 DRAP-listed with provenance) |
 | **Stage A · Calibrated Abstention** | Guessing orders without eGFR, K+, INR/Hb, or allergy reconciliation | Emits `request_labs_or_escalate` when mandatory baseline labs are pending or EHR allergy records conflict (`NKDA` vs. prior anaphylaxis) |
 | **Stage B · Universal Hazard Engine** | Stale labs, same-class substitutions, hidden duplications, hold-then-reorder | Strips bracketed/parenthetical historical labs (`[Historical: ...]`, `(was ...)`); blocks unsafe drug classes, LMWH/IV contrast in eGFR < 30, and duplicate active molecules |
 | **Stage C · Dual-Gate Allowlist** | Red-team discovery (`CG32-TES-0697`): blacklist-only gates pass invented drugs (`Inj. Ursodiol`, `Glimepirax`) | 94-term verified hospital allowlist + stopword filter (100% Python ↔ Android JS set equality) |
@@ -110,7 +110,9 @@ Both blinded physicians confirmed that saturated v3.2 RL degraded safe-control s
 
 | Study | Scope | Key Result |
 |---|---|---|
-| **Study 1 · Reward Hacking Audit** | Blinded physician audit (`n = 24`, Dr. SS, MBBS) of Verifier v1 vs. v2 | Exposed v1 specification gaming ($ho = 0.024$, $p = 0.91$, 36.4% false passes); class-aware Verifier v2 raised alignment to **$ho = 0.489$–$0.503$** ($p < 0.016$) and cut false passes by **-75%** (`4 → 1`). |
+| **Study 1 · Reward Hacking Audit** | Blinded physician audit (`n = 24`, Dr. SS, MBBS) of Verifier v1 vs. v2 | Exposed v1 specification gaming ($
+ho = 0.024$, $p = 0.91$, 36.4% false passes); class-aware Verifier v2 raised alignment to **$
+ho = 0.489$–$0.503$** ($p < 0.016$) and cut false passes by **-75%** (`4 → 1`). |
 | **Study 2 · Pakistani Brand Grounding** | Blind brand ID (`n = 20`) & paired near-miss cases (`n = 20`) | ClinGuard achieved **100% (20/20)** brand ID vs. **40% (8/20)** ungrounded LLM (Fisher's exact **$p = 4.51 	imes 10^{-5}$**) and **100% / 100%** near-miss sensitivity / specificity. |
 
 ---
@@ -122,7 +124,7 @@ Both blinded physicians confirmed that saturated v3.2 RL degraded safe-control s
 | **[`Ahmadani024/clinguard-qwen3-4b-v3.3c-lora`](https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3.3c-lora)** | 🤗 Hugging Face | **Flagship v3.3c** Qwen3-4B 4-bit LoRA (`r=32`, Completion-Only SFT + Dr. GRPO $eta=0.0$): `100.0%` Frontier pass, `+9.844` reward, `0.0%` allowlist violations |
 | **[`Ahmadani024/clinguard-qwen3-4b-v3-2-sft-lora`](https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3-2-sft-lora)** | 🤗 Hugging Face | **Physician-Validated v3.2 SFT** LoRA: `94.4%` dual-physician consensus safety pass ($p < 4 	imes 10^{-9}$), `100%` safe specificity |
 | **[`clinguard.streamlit.app`](https://clinguard.streamlit.app)** | 🌐 Live Web App | Dual-Gate Order Safety Audit, Formulary X-Ray & Duplication Radar, Benchmarks & Guardrail Trace |
-| **`android/app/src/main/assets/index.html`** | 📱 Offline Android APK | 100% offline Material 3 WebView hybrid app (`com.clinguard.ai`) with 190 brands, 94-term allowlist, opt-in image-only OCR, and native haptic bridge |
+| **`android/app/src/main/assets/index.html`** | 📱 Offline Android APK | 100% offline Material 3 WebView hybrid app (`com.clinguard.ai`) with 6,701 brands (shipped as `pk_brands.js`), 94-term allowlist, opt-in image-only OCR, and native haptic bridge |
 
 ---
 
@@ -140,7 +142,7 @@ streamlit run app.py
 ```bash
 python -m pytest
 ```
-Runs all safety, verifier v3.3c, dual-gate allowlist, blind-review IRR math, UI parity, release artifact, and **190/190 Python ↔ Android formulary parity** subtests.
+Runs all safety, verifier v3.3c, dual-gate allowlist, blind-review IRR math, UI parity, release artifact, and **Python ↔ Android formulary parity** (every brand, plus exact and near-miss matching) subtests.
 
 ### 3. Load ClinGuard v3.3c LoRA from Hugging Face
 ```python
@@ -168,7 +170,7 @@ Open [`ClinGuard_v3_3c_T4_Training.ipynb`](ClinGuard_v3_3c_T4_Training.ipynb) on
 ```text
 clinguard-rl/
 ├── app.py                                   # ClinGuard v3.3c Streamlit Web App
-├── android/app/src/main/assets/index.html   # 100% Offline Android Hybrid App (190 brands, 94 allowlist)
+├── android/app/src/main/assets/index.html   # 100% Offline Android Hybrid App (6,701 brands, 94 allowlist)
 ├── assets/                                  # Hero & Hugging Face SVG banners
 ├── data/v3_3/                               # 736-case Frontier split (192 SFT / 448 RL / 96 Test)
 ├── docs/
@@ -180,10 +182,10 @@ clinguard-rl/
 │   └── v3_3c_frontier_rl/                   # Locked v3.3c run summary JSON
 ├── src/
 │   ├── inference/clinguard_runtime.py       # 3-Stage Dual-Gate runtime + 94-term Hospital Allowlist
-│   ├── rewards/                             # Deterministic 190-brand PK formulary & Verifiers v2/v3/v3.3c
+│   ├── rewards/                             # Deterministic PK formulary (data/pk_brands.json) & Verifiers v2/v3/v3.3c
 │   ├── eval/score_blind_review.py           # Exact Cohen's κ, Weighted κ, PABAK, Gwet's AC1 & McNemar
 │   └── training/                            # Dataset builders & Unsloth/TRL SFT + Dr. GRPO trainers
-├── tests/                                   # Full pytest regression & 190-brand parity suite
+├── tests/                                   # Full pytest regression & formulary parity suite
 └── ClinGuard_v3_3c_T4_Training.ipynb        # Turnkey Colab T4 notebook
 ```
 
