@@ -23,6 +23,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 VOCABULARY_FILE = REPO_ROOT / "data" / "formulary" / "inn_vocabulary.json"
 
 _SPLIT_RX = re.compile(r"[^a-z0-9µ%]+")
+_CONNECTORS = frozenset({"as", "eq", "eqv", "eqt", "equivalent", "equiv", "to"})
+_TRANSPARENT = frozenset({"the", "a", "an", "its", "of", "form", "base", "salt"})
 _NUMERIC_RX = re.compile(r".*\d.*")
 
 
@@ -80,10 +82,14 @@ def load_vocabulary(path: Path = VOCABULARY_FILE) -> Vocabulary:
         if unknown:
             raise ValueError(f"combination {spelling!r} names unknown molecules {unknown}")
         add(spelling, tuple(parts))
+    salts = frozenset(fold(s) for s in doc["salt_words"])
+    clash = sorted(set(variants) & salts)
+    if clash:
+        raise ValueError(f"a bare salt word may not be a molecule spelling: {clash}")
     return Vocabulary(
         variants=variants,
         classes=classes,
-        salts=frozenset(fold(s) for s in doc["salt_words"]),
+        salts=salts,
         fillers=frozenset(fold(s) for s in doc["filler_words"]),
         ignore_phrases=tuple(sorted((tuple(fold(p).split()) for p in doc.get("ignore_phrases", [])), key=len, reverse=True)),
         forms={fold(word): family for family, words in doc["dosage_forms"].items() for word in words},
@@ -131,21 +137,37 @@ def parse_composition(text: str, vocab: Vocabulary) -> ParsedComposition:
         i += 1
 
     # Second pass: strengths, fillers, and salts that hang off a molecule.
-    last_solid = ""            # kind of the last token that was not dropped
+    # A salt word is dropped only when it belongs to the molecule before it:
+    # directly after it ("losartan potassium"), or after its strength when a
+    # connector says so ("500 mg as trihydrate"). "Atorvastatin 10 mg, calcium
+    # 500 mg" is two ingredients, so that calcium stays unexplained.
+    anchored = False           # a molecule (with its salts) is the last solid thing seen
+    strength_seen = False      # a number came after that molecule
+    connector = False          # the last word was "as", "eq", "to" ...
     for idx, token in enumerate(tokens):
-        if kinds[idx] == "mol":
-            last_solid = "mol"
+        kind = kinds[idx]
+        if kind == "mol":
+            anchored, strength_seen, connector = True, False, False
             continue
-        if kinds[idx] == "drop":
+        if kind == "drop":
             continue
-        if _NUMERIC_RX.fullmatch(token) or token in vocab.fillers or token in vocab.forms or token == "%":
+        if _NUMERIC_RX.fullmatch(token) or token == "%":
             kinds[idx] = "drop"
+            strength_seen = strength_seen or anchored
+            connector = False
             continue
-        if token in vocab.salts and last_solid in ("mol", "salt"):
+        if token in vocab.salts and anchored and (not strength_seen or connector):
             kinds[idx] = "salt"
-            last_solid = "salt"
+            strength_seen = False          # a chain: "as hydrochloride monohydrate"
             continue
-        last_solid = ""
+        if token in vocab.fillers or token in vocab.forms:
+            kinds[idx] = "drop"
+            if token in _CONNECTORS:
+                connector = True
+            elif token not in _TRANSPARENT:
+                connector = False
+            continue
+        anchored = False
 
     unexplained = [t for t, k in zip(tokens, kinds) if not k]
     molecules = sorted(set(found))

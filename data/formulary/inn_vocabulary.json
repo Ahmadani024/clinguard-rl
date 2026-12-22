@@ -1,253 +1,3047 @@
 {
- "_about": "Reviewed vocabulary for reading DRAP composition lines. A spelling maps to a canonical INN only if it is listed here; anything else leaves the row unread and quarantined. Aliases include misspellings that DRAP itself prints.",
+ "_about": "Reviewed vocabulary for reading DRAP composition lines. A spelling maps to a canonical INN only when it is listed here; anything else leaves the row unread and quarantined. Aliases include other national names and misspellings that DRAP itself prints. Salt words are dropped only when they follow a molecule. A bare salt word is never a molecule.",
  "molecules": {
+  "abacavir": {
+   "class": "Antiviral"
+  },
+  "abiraterone": {
+   "class": "Chemotherapy"
+  },
+  "acamprosate": {
+   "class": "Smoking / Addiction"
+  },
+  "acarbose": {
+   "class": "Antidiabetic (Other)"
+  },
+  "acebrophylline": {
+   "class": "Bronchodilator"
+  },
+  "aceclofenac": {
+   "class": "NSAID"
+  },
+  "acenocoumarol": {
+   "class": "Anticoagulant (VKA)"
+  },
+  "acetazolamide": {
+   "class": "Diuretic (Other)"
+  },
+  "acetylcysteine": {
+   "class": "Mucolytic / Cough",
+   "aliases": [
+    "n acetylcysteine",
+    "n acetyl cysteine",
+    "acetyl cysteine"
+   ]
+  },
+  "aciclovir": {
+   "class": "Antiviral",
+   "aliases": [
+    "acyclovir"
+   ]
+  },
+  "acitretin": {
+   "class": "Dermatological (Systemic)"
+  },
+  "adefovir": {
+   "class": "Antiviral"
+  },
+  "adenosine": {
+   "class": "Antiarrhythmic"
+  },
+  "agomelatine": {
+   "class": "SNRI / Antidepressant (Other)"
+  },
+  "albendazole": {
+   "class": "Antiparasitic"
+  },
+  "albumin": {
+   "class": "IV Fluid / Electrolyte",
+   "aliases": [
+    "human albumin"
+   ]
+  },
+  "alendronic acid": {
+   "class": "Bisphosphonate / Bone Agent",
+   "aliases": [
+    "alendronate",
+    "alendronate sodium",
+    "sodium alendronate"
+   ]
+  },
+  "alfacalcidol": {
+   "class": "Vitamin / Mineral"
+  },
+  "alfuzosin": {
+   "class": "Urological"
+  },
+  "allopurinol": {
+   "class": "Antigout"
+  },
+  "allylestrenol": {
+   "class": "Hormone / Reproductive"
+  },
+  "alogliptin": {
+   "class": "DPP-4 Inhibitor"
+  },
+  "alprazolam": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
+  "alteplase": {
+   "class": "Thrombolytic"
+  },
+  "aluminium hydroxide": {
+   "class": "GI Protectant / Antacid",
+   "aliases": [
+    "aluminum hydroxide"
+   ]
+  },
+  "alverine": {
+   "class": "Antispasmodic"
+  },
+  "amantadine": {
+   "class": "Antiparkinsonian"
+  },
+  "ambrisentan": {
+   "class": "Pulmonary Hypertension Agent"
+  },
+  "ambroxol": {
+   "class": "Mucolytic / Cough"
+  },
+  "amikacin": {
+   "class": "Aminoglycoside"
+  },
   "amiloride": {
-   "class": "RAAS / K-Sparing"
+   "class": "K-Sparing Diuretic"
+  },
+  "aminocaproic acid": {
+   "class": "Haemostatic"
+  },
+  "aminophylline": {
+   "class": "Bronchodilator"
   },
   "amiodarone": {
-   "class": "QT-Prolonging Agent"
+   "class": "Antiarrhythmic"
+  },
+  "amisulpride": {
+   "class": "Antipsychotic"
+  },
+  "amitriptyline": {
+   "class": "Tricyclic Antidepressant"
   },
   "amlodipine": {
-   "class": ""
+   "class": "Calcium Channel Blocker"
+  },
+  "ammonium chloride": {
+   "class": "Mucolytic / Cough"
+  },
+  "amodiaquine": {
+   "class": "Antimalarial"
   },
   "amoxicillin": {
-   "class": "Penicillin / Beta-Lactam"
+   "class": "Penicillin / Beta-Lactam",
+   "aliases": [
+    "amoxycillin",
+    "amoxicilline",
+    "amoxicillin trihydrate"
+   ]
+  },
+  "amphotericin b": {
+   "class": "Antifungal",
+   "aliases": [
+    "amphotericin"
+   ]
   },
   "ampicillin": {
    "class": "Penicillin / Beta-Lactam"
   },
+  "anastrozole": {
+   "class": "Hormone / Reproductive"
+  },
+  "anidulafungin": {
+   "class": "Antifungal"
+  },
   "apixaban": {
-   "class": "Anticoagulant"
+   "class": "Anticoagulant (DOAC)"
+  },
+  "aprepitant": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "aripiprazole": {
+   "class": "Antipsychotic"
+  },
+  "arsenic trioxide": {
+   "class": "Chemotherapy"
+  },
+  "artemether": {
+   "class": "Antimalarial"
+  },
+  "artesunate": {
+   "class": "Antimalarial"
+  },
+  "ascorbic acid": {
+   "class": "Vitamin / Mineral",
+   "aliases": [
+    "vitamin c"
+   ]
+  },
+  "asparaginase": {
+   "class": "Chemotherapy"
   },
   "aspirin": {
-   "class": "Antiplatelet"
+   "class": "Antiplatelet",
+   "aliases": [
+    "acetylsalicylic acid",
+    "acetyl salicylic acid",
+    "asa"
+   ]
+  },
+  "atazanavir": {
+   "class": "Antiviral"
   },
   "atenolol": {
-   "class": ""
+   "class": "Beta-Blocker"
+  },
+  "atomoxetine": {
+   "class": "CNS Stimulant / ADHD"
   },
   "atorvastatin": {
-   "class": ""
+   "class": "Statin"
+  },
+  "atovaquone": {
+   "class": "Antimalarial"
+  },
+  "atracurium": {
+   "class": "Neuromuscular Blocker"
+  },
+  "atropine": {
+   "class": "Antidote"
+  },
+  "azacitidine": {
+   "class": "Chemotherapy"
+  },
+  "azathioprine": {
+   "class": "Antirheumatic / Immunomodulator"
+  },
+  "azilsartan": {
+   "class": "ARB"
+  },
+  "azithromycin": {
+   "class": "Macrolide Antibiotic"
+  },
+  "aztreonam": {
+   "class": "Carbapenem / Monobactam"
+  },
+  "bacitracin": {
+   "class": "Antibiotic (Other)"
+  },
+  "baclofen": {
+   "class": "Muscle Relaxant"
+  },
+  "bambuterol": {
+   "class": "Bronchodilator"
+  },
+  "baricitinib": {
+   "class": "Antirheumatic / Immunomodulator"
+  },
+  "beclometasone": {
+   "class": "Inhaled / Nasal Corticosteroid",
+   "aliases": [
+    "beclomethasone"
+   ]
+  },
+  "bedaquiline": {
+   "class": "Antitubercular"
+  },
+  "benazepril": {
+   "class": "ACE Inhibitor"
+  },
+  "bendroflumethiazide": {
+   "class": "Thiazide Diuretic"
+  },
+  "benserazide": {
+   "class": "Antiparkinsonian"
+  },
+  "benzathine benzylpenicillin": {
+   "class": "Penicillin / Beta-Lactam",
+   "aliases": [
+    "benzathine penicillin",
+    "benzathine penicillin g"
+   ]
+  },
+  "benzylpenicillin": {
+   "class": "Penicillin / Beta-Lactam",
+   "aliases": [
+    "penicillin g",
+    "benzyl penicillin"
+   ]
+  },
+  "besifloxacin": {
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "betahistine": {
+   "class": "Neurotropic / Cerebral Agent"
+  },
+  "betamethasone": {
+   "class": "Corticosteroid"
+  },
+  "betaxolol": {
+   "class": "Beta-Blocker"
+  },
+  "bevacizumab": {
+   "class": "Chemotherapy"
+  },
+  "bezafibrate": {
+   "class": "Lipid-Lowering (Other)"
+  },
+  "bicalutamide": {
+   "class": "Chemotherapy"
+  },
+  "bilastine": {
+   "class": "Antihistamine"
+  },
+  "bimatoprost": {
+   "class": "Ophthalmic Agent"
+  },
+  "biotin": {
+   "class": "Vitamin / Mineral"
+  },
+  "bisacodyl": {
+   "class": "Laxative"
+  },
+  "bismuth subsalicylate": {
+   "class": "GI Protectant / Antacid"
+  },
+  "bisoprolol": {
+   "class": "Beta-Blocker"
+  },
+  "bleomycin": {
+   "class": "Chemotherapy"
+  },
+  "bortezomib": {
+   "class": "Chemotherapy"
+  },
+  "bosentan": {
+   "class": "Pulmonary Hypertension Agent"
+  },
+  "brimonidine": {
+   "class": "Ophthalmic Agent"
+  },
+  "brinzolamide": {
+   "class": "Ophthalmic Agent"
+  },
+  "brivaracetam": {
+   "class": "Antiepileptic"
+  },
+  "bromazepam": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
+  "bromfenac": {
+   "class": "Ophthalmic Agent"
+  },
+  "bromhexine": {
+   "class": "Mucolytic / Cough"
+  },
+  "bromocriptine": {
+   "class": "Hormone / Reproductive"
+  },
+  "budesonide": {
+   "class": "Inhaled / Nasal Corticosteroid"
   },
   "bumetanide": {
    "class": "Loop Diuretic"
+  },
+  "bupivacaine": {
+   "class": "Anaesthetic"
+  },
+  "buprenorphine": {
+   "class": "Opioid Analgesic"
+  },
+  "bupropion": {
+   "class": "SNRI / Antidepressant (Other)"
+  },
+  "buspirone": {
+   "class": "Anxiolytic (Other)"
+  },
+  "busulfan": {
+   "class": "Chemotherapy"
+  },
+  "butorphanol": {
+   "class": "Opioid Analgesic"
+  },
+  "cabergoline": {
+   "class": "Hormone / Reproductive"
+  },
+  "calcitonin": {
+   "class": "Bisphosphonate / Bone Agent"
+  },
+  "calcitriol": {
+   "class": "Vitamin / Mineral"
+  },
+  "calcium acetate": {
+   "class": "Hyperkalaemia / Renal Agent"
+  },
+  "calcium carbonate": {
+   "class": "GI Protectant / Antacid",
+   "aliases": [
+    "calcium carbonate eq"
+   ]
+  },
+  "calcium chloride": {
+   "class": "IV Fluid / Electrolyte"
+  },
+  "calcium citrate": {
+   "class": "Vitamin / Mineral"
+  },
+  "calcium gluconate": {
+   "class": "IV Fluid / Electrolyte"
+  },
+  "calcium lactate": {
+   "class": "Vitamin / Mineral"
+  },
+  "calcium pantothenate": {
+   "class": "Vitamin / Mineral"
+  },
+  "calcium polystyrene sulfonate": {
+   "class": "Hyperkalaemia / Renal Agent",
+   "aliases": [
+    "calcium polystyrene sulphonate"
+   ]
   },
   "canagliflozin": {
    "class": "SGLT2 Inhibitor"
   },
   "candesartan": {
-   "class": "RAAS / K-Sparing"
+   "class": "ARB"
+  },
+  "capecitabine": {
+   "class": "Chemotherapy"
   },
   "captopril": {
-   "class": "RAAS / K-Sparing"
+   "class": "ACE Inhibitor"
+  },
+  "carbamazepine": {
+   "class": "Antiepileptic"
+  },
+  "carbidopa": {
+   "class": "Antiparkinsonian"
+  },
+  "carbimazole": {
+   "class": "Thyroid Agent"
+  },
+  "carbocisteine": {
+   "class": "Mucolytic / Cough",
+   "aliases": [
+    "carbocysteine"
+   ]
+  },
+  "carboplatin": {
+   "class": "Chemotherapy"
+  },
+  "carboprost": {
+   "class": "Hormone / Reproductive"
+  },
+  "carboxymethylcellulose": {
+   "class": "Ophthalmic Agent",
+   "aliases": [
+    "carmellose",
+    "carboxymethylcellulose sodium",
+    "carmellose sodium",
+    "sodium carboxymethylcellulose"
+   ]
+  },
+  "carisoprodol": {
+   "class": "Muscle Relaxant"
   },
   "carvedilol": {
    "class": "Beta-Blocker"
   },
+  "caspofungin": {
+   "class": "Antifungal"
+  },
+  "cefaclor": {
+   "class": "Cephalosporin"
+  },
+  "cefadroxil": {
+   "class": "Cephalosporin"
+  },
+  "cefalexin": {
+   "class": "Cephalosporin",
+   "aliases": [
+    "cephalexin"
+   ]
+  },
+  "cefazolin": {
+   "class": "Cephalosporin",
+   "aliases": [
+    "cephazolin"
+   ]
+  },
+  "cefdinir": {
+   "class": "Cephalosporin"
+  },
+  "cefditoren": {
+   "class": "Cephalosporin"
+  },
+  "cefepime": {
+   "class": "Cephalosporin"
+  },
+  "cefixime": {
+   "class": "Cephalosporin"
+  },
+  "cefoperazone": {
+   "class": "Cephalosporin"
+  },
+  "cefotaxime": {
+   "class": "Cephalosporin"
+  },
+  "cefotetan": {
+   "class": "Cephalosporin"
+  },
+  "cefoxitin": {
+   "class": "Cephalosporin"
+  },
+  "cefpirome": {
+   "class": "Cephalosporin"
+  },
+  "cefpodoxime": {
+   "class": "Cephalosporin"
+  },
+  "cefprozil": {
+   "class": "Cephalosporin"
+  },
+  "cefradine": {
+   "class": "Cephalosporin",
+   "aliases": [
+    "cephradine"
+   ]
+  },
+  "ceftaroline": {
+   "class": "Cephalosporin"
+  },
+  "ceftazidime": {
+   "class": "Cephalosporin"
+  },
+  "ceftibuten": {
+   "class": "Cephalosporin"
+  },
+  "ceftizoxime": {
+   "class": "Cephalosporin"
+  },
+  "ceftriaxone": {
+   "class": "Cephalosporin"
+  },
+  "cefuroxime": {
+   "class": "Cephalosporin"
+  },
   "celecoxib": {
-   "class": "NSAID"
+   "class": "NSAID (COX-2)"
+  },
+  "cetirizine": {
+   "class": "Antihistamine"
+  },
+  "chlorambucil": {
+   "class": "Chemotherapy"
+  },
+  "chloramphenicol": {
+   "class": "Antibiotic (Other)"
+  },
+  "chlordiazepoxide": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
+  "chloroquine": {
+   "class": "Antimalarial"
+  },
+  "chlorpheniramine": {
+   "class": "Antihistamine",
+   "aliases": [
+    "chlorphenamine",
+    "chlorpheniramine maleate"
+   ]
+  },
+  "chlorpromazine": {
+   "class": "Antipsychotic"
+  },
+  "chlorthalidone": {
+   "class": "Thiazide Diuretic"
+  },
+  "chlorzoxazone": {
+   "class": "Muscle Relaxant"
+  },
+  "cholecalciferol": {
+   "class": "Vitamin / Mineral",
+   "aliases": [
+    "colecalciferol",
+    "vitamin d3"
+   ]
+  },
+  "ciclesonide": {
+   "class": "Inhaled / Nasal Corticosteroid"
+  },
+  "ciclosporin": {
+   "class": "Antirheumatic / Immunomodulator",
+   "aliases": [
+    "cyclosporine",
+    "cyclosporin",
+    "ciclosporine"
+   ]
+  },
+  "cilastatin": {
+   "class": "Carbapenem / Monobactam"
+  },
+  "cilazapril": {
+   "class": "ACE Inhibitor"
+  },
+  "cilnidipine": {
+   "class": "Calcium Channel Blocker"
+  },
+  "cilostazol": {
+   "class": "Antiplatelet"
+  },
+  "cimetidine": {
+   "class": "H2 Blocker"
+  },
+  "cinacalcet": {
+   "class": "Hyperkalaemia / Renal Agent"
+  },
+  "cinitapride": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "cinnarizine": {
+   "class": "Neurotropic / Cerebral Agent"
+  },
+  "ciprofloxacin": {
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "cisatracurium": {
+   "class": "Neuromuscular Blocker"
+  },
+  "cisplatin": {
+   "class": "Chemotherapy"
+  },
+  "citalopram": {
+   "class": "SSRI"
+  },
+  "citicoline": {
+   "class": "Neurotropic / Cerebral Agent"
+  },
+  "clarithromycin": {
+   "class": "Macrolide Antibiotic"
   },
   "clavulanate": {
-   "class": "Penicillin / Beta-Lactam"
+   "class": "Beta-Lactamase Inhibitor",
+   "aliases": [
+    "clavulanic acid",
+    "potassium clavulanate",
+    "clavulanate potassium",
+    "diluted potassium clavulanate"
+   ]
+  },
+  "clemastine": {
+   "class": "Antihistamine"
+  },
+  "clindamycin": {
+   "class": "Antibiotic (Other)"
+  },
+  "clobazam": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
+  "clomifene": {
+   "class": "Hormone / Reproductive",
+   "aliases": [
+    "clomiphene"
+   ]
+  },
+  "clomipramine": {
+   "class": "Tricyclic Antidepressant"
+  },
+  "clonazepam": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
+  "clonidine": {
+   "class": "Vasodilator / Antihypertensive"
   },
   "clopidogrel": {
    "class": "Antiplatelet"
   },
+  "clotrimazole": {
+   "class": "Antifungal"
+  },
+  "cloxacillin": {
+   "class": "Penicillin / Beta-Lactam"
+  },
+  "clozapine": {
+   "class": "Antipsychotic"
+  },
+  "codeine": {
+   "class": "Opioid Analgesic"
+  },
+  "colchicine": {
+   "class": "Antigout"
+  },
+  "colistin": {
+   "class": "Antibiotic (Other)"
+  },
+  "cyanocobalamin": {
+   "class": "Vitamin / Mineral",
+   "aliases": [
+    "vitamin b12"
+   ]
+  },
+  "cyclizine": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "cyclobenzaprine": {
+   "class": "Muscle Relaxant"
+  },
+  "cyclopentolate": {
+   "class": "Ophthalmic Agent"
+  },
+  "cyclophosphamide": {
+   "class": "Chemotherapy"
+  },
+  "cycloserine": {
+   "class": "Antitubercular"
+  },
+  "cyproheptadine": {
+   "class": "Antihistamine"
+  },
+  "cyproterone": {
+   "class": "Hormone / Reproductive"
+  },
+  "cytarabine": {
+   "class": "Chemotherapy"
+  },
   "dabigatran": {
-   "class": "Anticoagulant"
+   "class": "Anticoagulant (DOAC)"
+  },
+  "dacarbazine": {
+   "class": "Chemotherapy"
+  },
+  "daclatasvir": {
+   "class": "Antiviral"
+  },
+  "dalteparin": {
+   "class": "Anticoagulant (LMWH)"
   },
   "dapagliflozin": {
    "class": "SGLT2 Inhibitor"
   },
+  "daptomycin": {
+   "class": "Antibiotic (Other)"
+  },
+  "darbepoetin": {
+   "class": "Haematopoietic"
+  },
+  "darifenacin": {
+   "class": "Urological"
+  },
+  "dasatinib": {
+   "class": "Chemotherapy"
+  },
+  "daunorubicin": {
+   "class": "Chemotherapy"
+  },
+  "decitabine": {
+   "class": "Chemotherapy"
+  },
+  "deferasirox": {
+   "class": "Chelator"
+  },
+  "deferiprone": {
+   "class": "Chelator"
+  },
+  "deferoxamine": {
+   "class": "Chelator"
+  },
+  "deflazacort": {
+   "class": "Corticosteroid"
+  },
+  "delafloxacin": {
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "denosumab": {
+   "class": "Bisphosphonate / Bone Agent"
+  },
+  "desloratadine": {
+   "class": "Antihistamine"
+  },
+  "desmopressin": {
+   "class": "Hormone / Reproductive"
+  },
+  "desogestrel": {
+   "class": "Hormone / Reproductive"
+  },
+  "desvenlafaxine": {
+   "class": "SNRI / Antidepressant (Other)"
+  },
+  "dexamethasone": {
+   "class": "Corticosteroid"
+  },
+  "dexibuprofen": {
+   "class": "NSAID"
+  },
+  "dexketoprofen": {
+   "class": "NSAID"
+  },
+  "dexlansoprazole": {
+   "class": "Proton Pump Inhibitor"
+  },
+  "dexmedetomidine": {
+   "class": "Anaesthetic"
+  },
+  "dextromethorphan": {
+   "class": "Mucolytic / Cough"
+  },
+  "dextrose": {
+   "class": "IV Fluid / Electrolyte",
+   "aliases": [
+    "glucose",
+    "dextrose monohydrate",
+    "dextrose anhydrous",
+    "glucose anhydrous",
+    "anhydrous glucose",
+    "glucose monohydrate",
+    "anhydrous dextrose"
+   ]
+  },
+  "diazepam": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
   "diclofenac": {
    "class": "NSAID"
   },
+  "dicloxacillin": {
+   "class": "Penicillin / Beta-Lactam"
+  },
+  "dicyclomine": {
+   "class": "Antispasmodic"
+  },
   "digoxin": {
-   "class": ""
+   "class": "Cardiac Glycoside"
+  },
+  "dihydroartemisinin": {
+   "class": "Antimalarial"
+  },
+  "diloxanide": {
+   "class": "Antiparasitic"
+  },
+  "diltiazem": {
+   "class": "Calcium Channel Blocker"
+  },
+  "dimenhydrinate": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "dimethicone": {
+   "class": "GI Protectant / Antacid",
+   "aliases": [
+    "dimeticone",
+    "activated dimethicone"
+   ]
+  },
+  "dinoprostone": {
+   "class": "Hormone / Reproductive"
+  },
+  "diosmectite": {
+   "class": "Antidiarrheal",
+   "aliases": [
+    "dioctahedral smectite",
+    "smectite"
+   ]
+  },
+  "diphenhydramine": {
+   "class": "Antihistamine"
+  },
+  "dipyridamole": {
+   "class": "Antiplatelet"
+  },
+  "disulfiram": {
+   "class": "Smoking / Addiction"
+  },
+  "dobutamine": {
+   "class": "Vasopressor / Inotrope"
+  },
+  "docetaxel": {
+   "class": "Chemotherapy"
+  },
+  "dolutegravir": {
+   "class": "Antiviral"
+  },
+  "domperidone": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "donepezil": {
+   "class": "Dementia Agent"
+  },
+  "dopamine": {
+   "class": "Vasopressor / Inotrope"
+  },
+  "doripenem": {
+   "class": "Carbapenem / Monobactam"
+  },
+  "dorzolamide": {
+   "class": "Ophthalmic Agent"
+  },
+  "dothiepin": {
+   "class": "Tricyclic Antidepressant",
+   "aliases": [
+    "dosulepin"
+   ]
+  },
+  "doxazosin": {
+   "class": "Vasodilator / Antihypertensive"
+  },
+  "doxofylline": {
+   "class": "Bronchodilator"
+  },
+  "doxorubicin": {
+   "class": "Chemotherapy"
+  },
+  "doxycycline": {
+   "class": "Tetracycline"
+  },
+  "doxylamine": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "dronedarone": {
+   "class": "Antiarrhythmic"
+  },
+  "drospirenone": {
+   "class": "Hormone / Reproductive"
+  },
+  "drotaverine": {
+   "class": "Antispasmodic"
+  },
+  "dulaglutide": {
+   "class": "GLP-1 Agonist"
+  },
+  "duloxetine": {
+   "class": "SNRI / Antidepressant (Other)"
+  },
+  "dutasteride": {
+   "class": "Urological"
+  },
+  "dydrogesterone": {
+   "class": "Hormone / Reproductive"
+  },
+  "ebastine": {
+   "class": "Antihistamine"
+  },
+  "econazole": {
+   "class": "Antifungal"
   },
   "edoxaban": {
-   "class": "Anticoagulant"
+   "class": "Anticoagulant (DOAC)"
+  },
+  "efavirenz": {
+   "class": "Antiviral"
+  },
+  "eletriptan": {
+   "class": "Antimigraine"
   },
   "empagliflozin": {
    "class": "SGLT2 Inhibitor"
   },
+  "emtricitabine": {
+   "class": "Antiviral"
+  },
   "enalapril": {
-   "class": "RAAS / K-Sparing"
+   "class": "ACE Inhibitor"
+  },
+  "enoxacin": {
+   "class": "Fluoroquinolone Antibiotic"
   },
   "enoxaparin": {
-   "class": "Anticoagulant"
+   "class": "Anticoagulant (LMWH)"
+  },
+  "entacapone": {
+   "class": "Antiparkinsonian"
+  },
+  "entecavir": {
+   "class": "Antiviral"
+  },
+  "enzalutamide": {
+   "class": "Chemotherapy"
+  },
+  "eperisone": {
+   "class": "Muscle Relaxant"
+  },
+  "ephedrine": {
+   "class": "Vasopressor / Inotrope"
+  },
+  "epinephrine": {
+   "class": "Vasopressor / Inotrope",
+   "aliases": [
+    "adrenaline"
+   ]
+  },
+  "epirubicin": {
+   "class": "Chemotherapy"
   },
   "eplerenone": {
-   "class": "RAAS / K-Sparing"
+   "class": "K-Sparing Diuretic"
+  },
+  "eprosartan": {
+   "class": "ARB"
+  },
+  "eptifibatide": {
+   "class": "Antiplatelet"
+  },
+  "erdosteine": {
+   "class": "Mucolytic / Cough"
+  },
+  "ergocalciferol": {
+   "class": "Vitamin / Mineral",
+   "aliases": [
+    "vitamin d2"
+   ]
+  },
+  "ergotamine": {
+   "class": "Antimigraine"
+  },
+  "erlotinib": {
+   "class": "Chemotherapy"
+  },
+  "ertapenem": {
+   "class": "Carbapenem / Monobactam"
   },
   "ertugliflozin": {
    "class": "SGLT2 Inhibitor"
   },
+  "erythromycin": {
+   "class": "Macrolide Antibiotic"
+  },
+  "erythropoietin": {
+   "class": "Haematopoietic",
+   "aliases": [
+    "epoetin alfa",
+    "epoetin",
+    "epoetin beta",
+    "recombinant human erythropoietin"
+   ]
+  },
   "escitalopram": {
-   "class": "QT-Prolonging Agent"
+   "class": "SSRI"
   },
-  "fondaparinux": {
-   "class": "Anticoagulant"
+  "esmolol": {
+   "class": "Beta-Blocker"
   },
-  "furosemide": {
+  "esomeprazole": {
+   "class": "Proton Pump Inhibitor"
+  },
+  "estazolam": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
+  "estradiol": {
+   "class": "Hormone / Reproductive",
+   "aliases": [
+    "oestradiol",
+    "estradiol valerate"
+   ]
+  },
+  "eszopiclone": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
+  "etamsylate": {
+   "class": "Haemostatic"
+  },
+  "ethacrynic acid": {
    "class": "Loop Diuretic"
   },
+  "ethambutol": {
+   "class": "Antitubercular"
+  },
+  "ethinylestradiol": {
+   "class": "Hormone / Reproductive",
+   "aliases": [
+    "ethinyl estradiol",
+    "ethinyloestradiol"
+   ]
+  },
+  "ethionamide": {
+   "class": "Antitubercular"
+  },
+  "ethosuximide": {
+   "class": "Antiepileptic"
+  },
+  "etodolac": {
+   "class": "NSAID"
+  },
+  "etomidate": {
+   "class": "Anaesthetic"
+  },
+  "etoposide": {
+   "class": "Chemotherapy"
+  },
+  "etoricoxib": {
+   "class": "NSAID (COX-2)"
+  },
+  "everolimus": {
+   "class": "Antirheumatic / Immunomodulator"
+  },
+  "exemestane": {
+   "class": "Chemotherapy"
+  },
+  "exenatide": {
+   "class": "GLP-1 Agonist"
+  },
+  "ezetimibe": {
+   "class": "Lipid-Lowering (Other)"
+  },
+  "famciclovir": {
+   "class": "Antiviral"
+  },
+  "famotidine": {
+   "class": "H2 Blocker"
+  },
+  "favipiravir": {
+   "class": "Antiviral"
+  },
+  "febuxostat": {
+   "class": "Antigout"
+  },
+  "felodipine": {
+   "class": "Calcium Channel Blocker"
+  },
+  "fenofibrate": {
+   "class": "Lipid-Lowering (Other)"
+  },
+  "fentanyl": {
+   "class": "Opioid Analgesic"
+  },
+  "ferric carboxymaltose": {
+   "class": "Iron Preparation"
+  },
+  "ferrous bisglycinate": {
+   "class": "Iron Preparation"
+  },
+  "ferrous fumarate": {
+   "class": "Iron Preparation"
+  },
+  "ferrous gluconate": {
+   "class": "Iron Preparation"
+  },
+  "ferrous sulfate": {
+   "class": "Iron Preparation",
+   "aliases": [
+    "ferrous sulphate",
+    "dried ferrous sulphate",
+    "dried ferrous sulfate"
+   ]
+  },
+  "fexofenadine": {
+   "class": "Antihistamine"
+  },
+  "filgrastim": {
+   "class": "Haematopoietic"
+  },
+  "finasteride": {
+   "class": "Urological"
+  },
+  "flavoxate": {
+   "class": "Urological"
+  },
+  "flecainide": {
+   "class": "Antiarrhythmic"
+  },
+  "flucloxacillin": {
+   "class": "Penicillin / Beta-Lactam"
+  },
+  "fluconazole": {
+   "class": "Antifungal"
+  },
+  "fludarabine": {
+   "class": "Chemotherapy"
+  },
+  "fludrocortisone": {
+   "class": "Corticosteroid"
+  },
+  "flumazenil": {
+   "class": "Antidote"
+  },
+  "flunarizine": {
+   "class": "Antimigraine"
+  },
+  "fluorometholone": {
+   "class": "Ophthalmic Agent"
+  },
+  "fluorouracil": {
+   "class": "Chemotherapy",
+   "aliases": [
+    "5 fluorouracil",
+    "5 fu"
+   ]
+  },
+  "fluoxetine": {
+   "class": "SSRI"
+  },
+  "flupentixol": {
+   "class": "Antipsychotic"
+  },
+  "fluphenazine": {
+   "class": "Antipsychotic"
+  },
+  "flurbiprofen": {
+   "class": "NSAID"
+  },
+  "fluticasone": {
+   "class": "Inhaled / Nasal Corticosteroid"
+  },
+  "fluvastatin": {
+   "class": "Statin"
+  },
+  "fluvoxamine": {
+   "class": "SSRI"
+  },
+  "folic acid": {
+   "class": "Vitamin / Mineral"
+  },
+  "fondaparinux": {
+   "class": "Anticoagulant (LMWH)"
+  },
+  "formoterol": {
+   "class": "Bronchodilator"
+  },
+  "fosfomycin": {
+   "class": "Antibiotic (Other)"
+  },
+  "fosinopril": {
+   "class": "ACE Inhibitor"
+  },
+  "fulvestrant": {
+   "class": "Chemotherapy"
+  },
+  "furosemide": {
+   "class": "Loop Diuretic",
+   "aliases": [
+    "frusemide"
+   ]
+  },
+  "fusidic acid": {
+   "class": "Antibiotic (Other)"
+  },
+  "gabapentin": {
+   "class": "Gabapentinoid"
+  },
+  "galantamine": {
+   "class": "Dementia Agent"
+  },
+  "ganciclovir": {
+   "class": "Antiviral"
+  },
+  "gatifloxacin": {
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "gefitinib": {
+   "class": "Chemotherapy"
+  },
+  "gemcitabine": {
+   "class": "Chemotherapy"
+  },
+  "gemfibrozil": {
+   "class": "Lipid-Lowering (Other)"
+  },
+  "gemifloxacin": {
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "gentamicin": {
+   "class": "Aminoglycoside"
+  },
   "glibenclamide": {
-   "class": ""
+   "class": "Sulfonylurea",
+   "aliases": [
+    "glyburide"
+   ]
+  },
+  "gliclazide": {
+   "class": "Sulfonylurea"
   },
   "glimepiride": {
-   "class": ""
+   "class": "Sulfonylurea"
+  },
+  "glipizide": {
+   "class": "Sulfonylurea"
+  },
+  "glycerin": {
+   "class": "Laxative",
+   "aliases": [
+    "glycerol",
+    "glycerine"
+   ]
+  },
+  "glyceryl trinitrate": {
+   "class": "Nitrate / Antianginal",
+   "aliases": [
+    "nitroglycerin",
+    "nitroglycerine"
+   ]
+  },
+  "glycopyrronium": {
+   "class": "Bronchodilator"
+  },
+  "goserelin": {
+   "class": "Chemotherapy"
+  },
+  "granisetron": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "griseofulvin": {
+   "class": "Antifungal"
+  },
+  "guaifenesin": {
+   "class": "Mucolytic / Cough",
+   "aliases": [
+    "guaiphenesin"
+   ]
   },
   "haloperidol": {
-   "class": "QT-Prolonging Agent"
+   "class": "Antipsychotic"
   },
   "heparin": {
-   "class": "Anticoagulant"
+   "class": "Anticoagulant (Heparin)"
+  },
+  "hydralazine": {
+   "class": "Vasodilator / Antihypertensive"
   },
   "hydrochlorothiazide": {
-   "class": ""
+   "class": "Thiazide Diuretic",
+   "aliases": [
+    "hctz"
+   ]
+  },
+  "hydrocortisone": {
+   "class": "Corticosteroid"
+  },
+  "hydromorphone": {
+   "class": "Opioid Analgesic"
+  },
+  "hydroxocobalamin": {
+   "class": "Vitamin / Mineral"
+  },
+  "hydroxycarbamide": {
+   "class": "Chemotherapy",
+   "aliases": [
+    "hydroxyurea"
+   ]
+  },
+  "hydroxychloroquine": {
+   "class": "Antimalarial"
+  },
+  "hydroxyprogesterone": {
+   "class": "Hormone / Reproductive"
+  },
+  "hydroxyzine": {
+   "class": "Antihistamine"
+  },
+  "hyoscine": {
+   "class": "Antispasmodic",
+   "aliases": [
+    "hyoscine butylbromide",
+    "hyoscine n butylbromide",
+    "scopolamine butylbromide",
+    "hyoscine butyl bromide"
+   ]
+  },
+  "hypromellose": {
+   "class": "Ophthalmic Agent",
+   "aliases": [
+    "hydroxypropyl methylcellulose",
+    "hpmc"
+   ]
+  },
+  "ibandronic acid": {
+   "class": "Bisphosphonate / Bone Agent",
+   "aliases": [
+    "ibandronate",
+    "ibandronate sodium"
+   ]
+  },
+  "ibrutinib": {
+   "class": "Chemotherapy"
   },
   "ibuprofen": {
    "class": "NSAID"
   },
+  "idarubicin": {
+   "class": "Chemotherapy"
+  },
+  "ifosfamide": {
+   "class": "Chemotherapy"
+  },
+  "ilaprazole": {
+   "class": "Proton Pump Inhibitor"
+  },
+  "imatinib": {
+   "class": "Chemotherapy"
+  },
+  "imidapril": {
+   "class": "ACE Inhibitor"
+  },
+  "imipenem": {
+   "class": "Carbapenem / Monobactam"
+  },
+  "imipramine": {
+   "class": "Tricyclic Antidepressant"
+  },
+  "indacaterol": {
+   "class": "Bronchodilator"
+  },
+  "indapamide": {
+   "class": "Thiazide Diuretic"
+  },
   "indomethacin": {
    "class": "NSAID"
   },
+  "insulin": {
+   "class": "Insulin",
+   "aliases": [
+    "human insulin",
+    "insulin human",
+    "soluble insulin",
+    "isophane insulin",
+    "regular insulin",
+    "neutral insulin"
+   ]
+  },
+  "insulin aspart": {
+   "class": "Insulin"
+  },
+  "insulin degludec": {
+   "class": "Insulin"
+  },
+  "insulin detemir": {
+   "class": "Insulin"
+  },
+  "insulin glargine": {
+   "class": "Insulin"
+  },
+  "insulin glulisine": {
+   "class": "Insulin"
+  },
+  "insulin lispro": {
+   "class": "Insulin"
+  },
+  "ipratropium": {
+   "class": "Bronchodilator"
+  },
   "irbesartan": {
-   "class": "RAAS / K-Sparing"
+   "class": "ARB"
+  },
+  "irinotecan": {
+   "class": "Chemotherapy"
+  },
+  "iron dextran": {
+   "class": "Iron Preparation"
+  },
+  "iron polymaltose": {
+   "class": "Iron Preparation",
+   "aliases": [
+    "iron iii hydroxide polymaltose complex",
+    "iron hydroxide polymaltose complex",
+    "iron polymaltose complex",
+    "iron iii hydroxide polymaltose",
+    "iron hydroxide polymaltose"
+   ]
+  },
+  "iron sucrose": {
+   "class": "Iron Preparation"
+  },
+  "isoflurane": {
+   "class": "Anaesthetic"
+  },
+  "isoniazid": {
+   "class": "Antitubercular"
+  },
+  "isosorbide dinitrate": {
+   "class": "Nitrate / Antianginal"
+  },
+  "isosorbide mononitrate": {
+   "class": "Nitrate / Antianginal",
+   "aliases": [
+    "isosorbide 5 mononitrate",
+    "isosorbide 5 mono nitrate"
+   ]
+  },
+  "isotretinoin": {
+   "class": "Dermatological (Systemic)"
+  },
+  "ispaghula": {
+   "class": "Laxative",
+   "aliases": [
+    "ispaghula husk",
+    "psyllium",
+    "psyllium husk"
+   ]
+  },
+  "itopride": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "itraconazole": {
+   "class": "Antifungal"
+  },
+  "ivabradine": {
+   "class": "Nitrate / Antianginal"
+  },
+  "ivermectin": {
+   "class": "Antiparasitic"
+  },
+  "kanamycin": {
+   "class": "Aminoglycoside"
+  },
+  "ketamine": {
+   "class": "Anaesthetic"
+  },
+  "ketoanalogues": {
+   "class": "Hyperkalaemia / Renal Agent",
+   "aliases": [
+    "alpha ketoanalogues",
+    "ketoanalogues of essential amino acids"
+   ]
+  },
+  "ketoconazole": {
+   "class": "Antifungal"
+  },
+  "ketoprofen": {
+   "class": "NSAID"
   },
   "ketorolac": {
    "class": "NSAID"
   },
+  "ketotifen": {
+   "class": "Antihistamine"
+  },
+  "labetalol": {
+   "class": "Beta-Blocker"
+  },
+  "lacidipine": {
+   "class": "Calcium Channel Blocker"
+  },
+  "lacosamide": {
+   "class": "Antiepileptic"
+  },
+  "lactitol": {
+   "class": "Laxative"
+  },
+  "lactulose": {
+   "class": "Laxative"
+  },
+  "lamivudine": {
+   "class": "Antiviral"
+  },
+  "lamotrigine": {
+   "class": "Antiepileptic"
+  },
+  "lansoprazole": {
+   "class": "Proton Pump Inhibitor"
+  },
+  "lanthanum": {
+   "class": "Hyperkalaemia / Renal Agent"
+  },
+  "lapatinib": {
+   "class": "Chemotherapy"
+  },
+  "latanoprost": {
+   "class": "Ophthalmic Agent"
+  },
+  "ledipasvir": {
+   "class": "Antiviral"
+  },
+  "leflunomide": {
+   "class": "Antirheumatic / Immunomodulator"
+  },
+  "lenalidomide": {
+   "class": "Chemotherapy"
+  },
+  "lercanidipine": {
+   "class": "Calcium Channel Blocker"
+  },
+  "letrozole": {
+   "class": "Hormone / Reproductive"
+  },
+  "leuprorelin": {
+   "class": "Chemotherapy"
+  },
+  "levamisole": {
+   "class": "Antiparasitic"
+  },
+  "levamlodipine": {
+   "class": "Calcium Channel Blocker"
+  },
+  "levetiracetam": {
+   "class": "Antiepileptic"
+  },
+  "levobupivacaine": {
+   "class": "Anaesthetic"
+  },
+  "levocarnitine": {
+   "class": "Vitamin / Mineral",
+   "aliases": [
+    "l carnitine"
+   ]
+  },
+  "levocetirizine": {
+   "class": "Antihistamine"
+  },
+  "levodopa": {
+   "class": "Antiparkinsonian"
+  },
+  "levodropropizine": {
+   "class": "Mucolytic / Cough"
+  },
   "levofloxacin": {
-   "class": ""
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "levonorgestrel": {
+   "class": "Hormone / Reproductive"
+  },
+  "levosalbutamol": {
+   "class": "Bronchodilator",
+   "aliases": [
+    "levalbuterol"
+   ]
+  },
+  "levosulpiride": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "levothyroxine": {
+   "class": "Thyroid Agent",
+   "aliases": [
+    "thyroxine",
+    "l thyroxine",
+    "levothyroxine sodium"
+   ]
+  },
+  "lidocaine": {
+   "class": "Anaesthetic",
+   "aliases": [
+    "lignocaine"
+   ]
   },
   "linagliptin": {
-   "class": ""
+   "class": "DPP-4 Inhibitor"
+  },
+  "lincomycin": {
+   "class": "Antibiotic (Other)"
+  },
+  "linezolid": {
+   "class": "Antibiotic (Other)"
+  },
+  "liraglutide": {
+   "class": "GLP-1 Agonist"
   },
   "lisinopril": {
-   "class": "RAAS / K-Sparing"
+   "class": "ACE Inhibitor"
+  },
+  "lithium carbonate": {
+   "class": "Mood Stabiliser"
+  },
+  "lomefloxacin": {
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "loperamide": {
+   "class": "Antidiarrheal"
+  },
+  "lopinavir": {
+   "class": "Antiviral"
+  },
+  "loratadine": {
+   "class": "Antihistamine"
+  },
+  "lorazepam": {
+   "class": "Benzodiazepine / Hypnotic"
   },
   "lornoxicam": {
    "class": "NSAID"
   },
   "losartan": {
-   "class": "RAAS / K-Sparing"
+   "class": "ARB"
+  },
+  "loteprednol": {
+   "class": "Ophthalmic Agent"
+  },
+  "lovastatin": {
+   "class": "Statin"
+  },
+  "lumefantrine": {
+   "class": "Antimalarial"
+  },
+  "macitentan": {
+   "class": "Pulmonary Hypertension Agent"
+  },
+  "macrogol": {
+   "class": "Laxative",
+   "aliases": [
+    "polyethylene glycol",
+    "peg 3350",
+    "macrogol 3350",
+    "macrogol 4000"
+   ]
+  },
+  "magaldrate": {
+   "class": "GI Protectant / Antacid"
+  },
+  "magnesium carbonate": {
+   "class": "GI Protectant / Antacid"
+  },
+  "magnesium chloride": {
+   "class": "IV Fluid / Electrolyte"
+  },
+  "magnesium hydroxide": {
+   "class": "GI Protectant / Antacid"
+  },
+  "magnesium sulfate": {
+   "class": "IV Fluid / Electrolyte",
+   "aliases": [
+    "magnesium sulphate"
+   ]
+  },
+  "magnesium trisilicate": {
+   "class": "GI Protectant / Antacid"
+  },
+  "mannitol": {
+   "class": "Diuretic (Other)",
+   "aliases": [
+    "d mannitol"
+   ]
+  },
+  "mebendazole": {
+   "class": "Antiparasitic"
+  },
+  "mebeverine": {
+   "class": "Antispasmodic"
+  },
+  "meclizine": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "mecobalamin": {
+   "class": "Neurotropic / Cerebral Agent",
+   "aliases": [
+    "methylcobalamin"
+   ]
+  },
+  "medroxyprogesterone": {
+   "class": "Hormone / Reproductive"
   },
   "mefenamic acid": {
    "class": "NSAID"
   },
+  "mefloquine": {
+   "class": "Antimalarial"
+  },
   "meloxicam": {
    "class": "NSAID"
+  },
+  "melphalan": {
+   "class": "Chemotherapy"
+  },
+  "memantine": {
+   "class": "Dementia Agent"
+  },
+  "menadione": {
+   "class": "Vitamin / Mineral"
+  },
+  "mercaptopurine": {
+   "class": "Chemotherapy"
+  },
+  "meropenem": {
+   "class": "Carbapenem / Monobactam"
+  },
+  "mesalazine": {
+   "class": "IBD / GI Anti-inflammatory",
+   "aliases": [
+    "mesalamine"
+   ]
+  },
+  "metamizole": {
+   "class": "Non-NSAID Analgesic",
+   "aliases": [
+    "dipyrone",
+    "metamizole sodium",
+    "metamizol"
+   ]
   },
   "metformin": {
    "class": "Biguanide"
   },
+  "methadone": {
+   "class": "Opioid Analgesic"
+  },
+  "methocarbamol": {
+   "class": "Muscle Relaxant"
+  },
+  "methotrexate": {
+   "class": "Antirheumatic / Immunomodulator"
+  },
+  "methyldopa": {
+   "class": "Vasodilator / Antihypertensive"
+  },
+  "methylergometrine": {
+   "class": "Hormone / Reproductive",
+   "aliases": [
+    "methylergonovine"
+   ]
+  },
+  "methylphenidate": {
+   "class": "CNS Stimulant / ADHD"
+  },
+  "methylprednisolone": {
+   "class": "Corticosteroid"
+  },
+  "metoclopramide": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "metolazone": {
+   "class": "Thiazide Diuretic"
+  },
+  "metoprolol": {
+   "class": "Beta-Blocker"
+  },
+  "metronidazole": {
+   "class": "Antibiotic (Other)"
+  },
+  "mexiletine": {
+   "class": "Antiarrhythmic"
+  },
+  "micafungin": {
+   "class": "Antifungal"
+  },
+  "miconazole": {
+   "class": "Antifungal"
+  },
+  "midazolam": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
+  "mifepristone": {
+   "class": "Hormone / Reproductive"
+  },
+  "milrinone": {
+   "class": "Vasopressor / Inotrope"
+  },
+  "minocycline": {
+   "class": "Tetracycline"
+  },
+  "minoxidil": {
+   "class": "Vasodilator / Antihypertensive"
+  },
+  "mirabegron": {
+   "class": "Urological"
+  },
+  "mirtazapine": {
+   "class": "SNRI / Antidepressant (Other)"
+  },
   "misoprostol": {
-   "class": ""
+   "class": "GI Protectant / Antacid"
+  },
+  "mitomycin": {
+   "class": "Chemotherapy"
+  },
+  "mitoxantrone": {
+   "class": "Chemotherapy"
+  },
+  "mizolastine": {
+   "class": "Antihistamine"
+  },
+  "modafinil": {
+   "class": "CNS Stimulant / ADHD"
+  },
+  "molnupiravir": {
+   "class": "Antiviral"
+  },
+  "mometasone": {
+   "class": "Inhaled / Nasal Corticosteroid"
+  },
+  "montelukast": {
+   "class": "Leukotriene Antagonist"
+  },
+  "morphine": {
+   "class": "Opioid Analgesic"
+  },
+  "mosapride": {
+   "class": "Antiemetic / Prokinetic"
   },
   "moxifloxacin": {
-   "class": "QT-Prolonging Agent"
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "moxonidine": {
+   "class": "Vasodilator / Antihypertensive"
+  },
+  "mupirocin": {
+   "class": "Antibiotic (Other)"
+  },
+  "mycophenolate": {
+   "class": "Antirheumatic / Immunomodulator",
+   "aliases": [
+    "mycophenolate mofetil",
+    "mycophenolic acid",
+    "mycophenolate sodium"
+   ]
+  },
+  "nabumetone": {
+   "class": "NSAID"
   },
   "nadolol": {
    "class": "Beta-Blocker"
   },
+  "nadroparin": {
+   "class": "Anticoagulant (LMWH)"
+  },
+  "nalbuphine": {
+   "class": "Opioid Analgesic"
+  },
+  "nalidixic acid": {
+   "class": "Antibiotic (Other)"
+  },
+  "naloxone": {
+   "class": "Antidote"
+  },
+  "naltrexone": {
+   "class": "Smoking / Addiction"
+  },
   "naproxen": {
    "class": "NSAID"
   },
+  "natamycin": {
+   "class": "Ophthalmic Agent"
+  },
+  "nateglinide": {
+   "class": "Antidiabetic (Other)"
+  },
   "nebivolol": {
-   "class": ""
+   "class": "Beta-Blocker"
+  },
+  "nefopam": {
+   "class": "Non-NSAID Analgesic"
+  },
+  "neomycin": {
+   "class": "Aminoglycoside"
+  },
+  "neostigmine": {
+   "class": "Neuromuscular Blocker"
+  },
+  "nepafenac": {
+   "class": "Ophthalmic Agent"
+  },
+  "netilmicin": {
+   "class": "Aminoglycoside"
+  },
+  "nevirapine": {
+   "class": "Antiviral"
+  },
+  "nicardipine": {
+   "class": "Calcium Channel Blocker"
+  },
+  "niclosamide": {
+   "class": "Antiparasitic"
+  },
+  "nicorandil": {
+   "class": "Nitrate / Antianginal"
+  },
+  "nicotinamide": {
+   "class": "Vitamin / Mineral",
+   "aliases": [
+    "niacinamide"
+   ]
+  },
+  "nicotine": {
+   "class": "Smoking / Addiction"
+  },
+  "nifedipine": {
+   "class": "Calcium Channel Blocker"
+  },
+  "nifuroxazide": {
+   "class": "Antidiarrheal"
+  },
+  "nilotinib": {
+   "class": "Chemotherapy"
   },
   "nimesulide": {
    "class": "NSAID"
   },
+  "nimodipine": {
+   "class": "Calcium Channel Blocker"
+  },
+  "nirmatrelvir": {
+   "class": "Antiviral"
+  },
+  "nitazoxanide": {
+   "class": "Antiparasitic"
+  },
+  "nitrazepam": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
+  "nitrofurantoin": {
+   "class": "Antibiotic (Other)"
+  },
+  "nizatidine": {
+   "class": "H2 Blocker"
+  },
+  "norepinephrine": {
+   "class": "Vasopressor / Inotrope",
+   "aliases": [
+    "noradrenaline"
+   ]
+  },
+  "norethisterone": {
+   "class": "Hormone / Reproductive"
+  },
+  "norfloxacin": {
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "nortriptyline": {
+   "class": "Tricyclic Antidepressant"
+  },
+  "nystatin": {
+   "class": "Antifungal",
+   "aliases": [
+    "nystatine"
+   ]
+  },
+  "obeticholic acid": {
+   "class": "Hepatobiliary Agent"
+  },
+  "octreotide": {
+   "class": "Hormone / Reproductive"
+  },
+  "ofloxacin": {
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "olanzapine": {
+   "class": "Antipsychotic"
+  },
+  "olaparib": {
+   "class": "Chemotherapy"
+  },
   "olmesartan": {
-   "class": "RAAS / K-Sparing"
+   "class": "ARB"
+  },
+  "olopatadine": {
+   "class": "Ophthalmic Agent"
   },
   "omeprazole": {
-   "class": ""
+   "class": "Proton Pump Inhibitor"
   },
   "ondansetron": {
-   "class": "QT-Prolonging Agent"
+   "class": "Antiemetic / Prokinetic"
+  },
+  "orlistat": {
+   "class": "Weight Management"
+  },
+  "ornidazole": {
+   "class": "Antibiotic (Other)"
+  },
+  "ornithine aspartate": {
+   "class": "Hepatobiliary Agent",
+   "aliases": [
+    "l ornithine l aspartate",
+    "l ornithine aspartate"
+   ]
+  },
+  "orphenadrine": {
+   "class": "Muscle Relaxant"
+  },
+  "oseltamivir": {
+   "class": "Antiviral"
+  },
+  "osimertinib": {
+   "class": "Chemotherapy"
+  },
+  "otilonium": {
+   "class": "Antispasmodic"
+  },
+  "oxaliplatin": {
+   "class": "Chemotherapy"
+  },
+  "oxcarbazepine": {
+   "class": "Antiepileptic"
+  },
+  "oxybutynin": {
+   "class": "Urological"
+  },
+  "oxycodone": {
+   "class": "Opioid Analgesic"
+  },
+  "oxymetazoline": {
+   "class": "Decongestant"
+  },
+  "oxytetracycline": {
+   "class": "Tetracycline",
+   "aliases": [
+    "oxytetracycline hcl"
+   ]
+  },
+  "oxytocin": {
+   "class": "Hormone / Reproductive"
+  },
+  "paclitaxel": {
+   "class": "Chemotherapy"
+  },
+  "palbociclib": {
+   "class": "Chemotherapy"
+  },
+  "paliperidone": {
+   "class": "Antipsychotic"
+  },
+  "palonosetron": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "pancuronium": {
+   "class": "Neuromuscular Blocker"
+  },
+  "pantoprazole": {
+   "class": "Proton Pump Inhibitor"
   },
   "paracetamol": {
-   "class": ""
+   "class": "Non-NSAID Analgesic",
+   "aliases": [
+    "acetaminophen",
+    "paracetamole"
+   ]
+  },
+  "paroxetine": {
+   "class": "SSRI"
+  },
+  "pazopanib": {
+   "class": "Chemotherapy"
+  },
+  "pefloxacin": {
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "pegfilgrastim": {
+   "class": "Haematopoietic"
+  },
+  "pemetrexed": {
+   "class": "Chemotherapy"
+  },
+  "penicillamine": {
+   "class": "Antirheumatic / Immunomodulator"
+  },
+  "pentazocine": {
+   "class": "Opioid Analgesic"
   },
   "perindopril": {
-   "class": "RAAS / K-Sparing"
+   "class": "ACE Inhibitor"
+  },
+  "permethrin": {
+   "class": "Antiparasitic"
+  },
+  "pethidine": {
+   "class": "Opioid Analgesic",
+   "aliases": [
+    "meperidine"
+   ]
+  },
+  "pheniramine": {
+   "class": "Antihistamine"
+  },
+  "phenobarbital": {
+   "class": "Antiepileptic",
+   "aliases": [
+    "phenobarbitone"
+   ]
+  },
+  "phenoxymethylpenicillin": {
+   "class": "Penicillin / Beta-Lactam",
+   "aliases": [
+    "penicillin v"
+   ]
+  },
+  "phenylephrine": {
+   "class": "Vasopressor / Inotrope",
+   "aliases": [
+    "phenylephrine hcl"
+   ]
+  },
+  "phenytoin": {
+   "class": "Antiepileptic"
+  },
+  "phloroglucinol": {
+   "class": "Antispasmodic"
+  },
+  "pholcodine": {
+   "class": "Mucolytic / Cough"
+  },
+  "phytomenadione": {
+   "class": "Haemostatic",
+   "aliases": [
+    "phytonadione",
+    "vitamin k1",
+    "vitamin k"
+   ]
+  },
+  "pilocarpine": {
+   "class": "Ophthalmic Agent"
+  },
+  "pinaverium": {
+   "class": "Antispasmodic"
   },
   "pioglitazone": {
-   "class": ""
+   "class": "Thiazolidinedione"
+  },
+  "pipemidic acid": {
+   "class": "Antibiotic (Other)"
   },
   "piperacillin": {
    "class": "Penicillin / Beta-Lactam"
   },
+  "piperaquine": {
+   "class": "Antimalarial"
+  },
+  "piracetam": {
+   "class": "Neurotropic / Cerebral Agent"
+  },
   "piroxicam": {
    "class": "NSAID"
+  },
+  "pitavastatin": {
+   "class": "Statin"
+  },
+  "pizotifen": {
+   "class": "Antimigraine"
+  },
+  "polymyxin b": {
+   "class": "Antibiotic (Other)",
+   "aliases": [
+    "polymyxin b sulphate",
+    "polymyxin b sulfate"
+   ]
+  },
+  "posaconazole": {
+   "class": "Antifungal"
+  },
+  "potassium chloride": {
+   "class": "IV Fluid / Electrolyte",
+   "aliases": [
+    "kcl"
+   ]
+  },
+  "potassium citrate": {
+   "class": "IV Fluid / Electrolyte"
+  },
+  "potassium phosphate": {
+   "class": "IV Fluid / Electrolyte"
+  },
+  "pralidoxime": {
+   "class": "Antidote"
+  },
+  "pramipexole": {
+   "class": "Antiparkinsonian"
   },
   "prasugrel": {
    "class": "Antiplatelet"
   },
+  "pravastatin": {
+   "class": "Statin"
+  },
+  "praziquantel": {
+   "class": "Antiparasitic"
+  },
+  "prazosin": {
+   "class": "Vasodilator / Antihypertensive"
+  },
+  "prednisolone": {
+   "class": "Corticosteroid"
+  },
+  "prednisone": {
+   "class": "Corticosteroid"
+  },
   "pregabalin": {
-   "class": ""
+   "class": "Gabapentinoid"
+  },
+  "prilocaine": {
+   "class": "Anaesthetic"
+  },
+  "primaquine": {
+   "class": "Antimalarial"
+  },
+  "primidone": {
+   "class": "Antiepileptic"
+  },
+  "procaine benzylpenicillin": {
+   "class": "Penicillin / Beta-Lactam",
+   "aliases": [
+    "procaine penicillin"
+   ]
+  },
+  "prochlorperazine": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "procyclidine": {
+   "class": "Antiparkinsonian"
+  },
+  "progesterone": {
+   "class": "Hormone / Reproductive"
+  },
+  "proguanil": {
+   "class": "Antimalarial"
+  },
+  "promethazine": {
+   "class": "Antihistamine"
+  },
+  "propafenone": {
+   "class": "Antiarrhythmic"
+  },
+  "propofol": {
+   "class": "Anaesthetic"
   },
   "propranolol": {
    "class": "Beta-Blocker"
   },
+  "propylthiouracil": {
+   "class": "Thyroid Agent"
+  },
+  "protamine": {
+   "class": "Antidote"
+  },
+  "prucalopride": {
+   "class": "Laxative"
+  },
+  "prulifloxacin": {
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "pseudoephedrine": {
+   "class": "Decongestant"
+  },
+  "pyrantel": {
+   "class": "Antiparasitic"
+  },
+  "pyrazinamide": {
+   "class": "Antitubercular"
+  },
+  "pyridostigmine": {
+   "class": "Neuromuscular Blocker"
+  },
+  "pyridoxine": {
+   "class": "Vitamin / Mineral",
+   "aliases": [
+    "vitamin b6"
+   ]
+  },
+  "pyrimethamine": {
+   "class": "Antimalarial"
+  },
   "quetiapine": {
-   "class": "QT-Prolonging Agent"
+   "class": "Antipsychotic"
+  },
+  "quinapril": {
+   "class": "ACE Inhibitor"
+  },
+  "quinine": {
+   "class": "Antimalarial"
+  },
+  "rabeprazole": {
+   "class": "Proton Pump Inhibitor"
+  },
+  "racecadotril": {
+   "class": "Antidiarrheal"
   },
   "ramipril": {
-   "class": "RAAS / K-Sparing"
+   "class": "ACE Inhibitor"
+  },
+  "ranitidine": {
+   "class": "H2 Blocker"
+  },
+  "ranolazine": {
+   "class": "Nitrate / Antianginal"
+  },
+  "rasagiline": {
+   "class": "Antiparkinsonian"
+  },
+  "rebamipide": {
+   "class": "GI Protectant / Antacid"
+  },
+  "remdesivir": {
+   "class": "Antiviral"
+  },
+  "remifentanil": {
+   "class": "Opioid Analgesic"
+  },
+  "repaglinide": {
+   "class": "Antidiabetic (Other)"
+  },
+  "reteplase": {
+   "class": "Thrombolytic"
+  },
+  "retinol": {
+   "class": "Vitamin / Mineral",
+   "aliases": [
+    "vitamin a"
+   ]
+  },
+  "ribavirin": {
+   "class": "Antiviral"
+  },
+  "riboflavin": {
+   "class": "Vitamin / Mineral",
+   "aliases": [
+    "vitamin b2"
+   ]
+  },
+  "rifabutin": {
+   "class": "Antitubercular"
+  },
+  "rifampicin": {
+   "class": "Antitubercular",
+   "aliases": [
+    "rifampin"
+   ]
+  },
+  "rifaximin": {
+   "class": "Antibiotic (Other)"
+  },
+  "risedronate": {
+   "class": "Bisphosphonate / Bone Agent",
+   "aliases": [
+    "risedronate sodium",
+    "risedronic acid"
+   ]
+  },
+  "risperidone": {
+   "class": "Antipsychotic"
+  },
+  "ritonavir": {
+   "class": "Antiviral"
+  },
+  "rituximab": {
+   "class": "Chemotherapy"
   },
   "rivaroxaban": {
-   "class": "Anticoagulant"
+   "class": "Anticoagulant (DOAC)"
+  },
+  "rivastigmine": {
+   "class": "Dementia Agent"
+  },
+  "rizatriptan": {
+   "class": "Antimigraine"
+  },
+  "rocuronium": {
+   "class": "Neuromuscular Blocker"
+  },
+  "ropinirole": {
+   "class": "Antiparkinsonian"
+  },
+  "ropivacaine": {
+   "class": "Anaesthetic"
+  },
+  "rosiglitazone": {
+   "class": "Thiazolidinedione"
+  },
+  "rosuvastatin": {
+   "class": "Statin"
+  },
+  "roxithromycin": {
+   "class": "Macrolide Antibiotic"
+  },
+  "rupatadine": {
+   "class": "Antihistamine"
+  },
+  "ruxolitinib": {
+   "class": "Chemotherapy"
+  },
+  "sacubitril": {
+   "class": "ARNI"
+  },
+  "salbutamol": {
+   "class": "Bronchodilator",
+   "aliases": [
+    "albuterol"
+   ]
+  },
+  "salmeterol": {
+   "class": "Bronchodilator"
+  },
+  "saxagliptin": {
+   "class": "DPP-4 Inhibitor"
+  },
+  "secnidazole": {
+   "class": "Antibiotic (Other)"
+  },
+  "selegiline": {
+   "class": "Antiparkinsonian"
+  },
+  "semaglutide": {
+   "class": "GLP-1 Agonist"
+  },
+  "senna": {
+   "class": "Laxative"
+  },
+  "sertraline": {
+   "class": "SSRI"
+  },
+  "sevelamer": {
+   "class": "Hyperkalaemia / Renal Agent"
+  },
+  "sevoflurane": {
+   "class": "Anaesthetic"
+  },
+  "sildenafil": {
+   "class": "PDE5 Inhibitor"
+  },
+  "silodosin": {
+   "class": "Urological"
+  },
+  "silymarin": {
+   "class": "Hepatobiliary Agent"
+  },
+  "simethicone": {
+   "class": "GI Protectant / Antacid",
+   "aliases": [
+    "simeticone",
+    "activated simethicone"
+   ]
+  },
+  "simvastatin": {
+   "class": "Statin"
+  },
+  "sirolimus": {
+   "class": "Antirheumatic / Immunomodulator"
   },
   "sitagliptin": {
-   "class": ""
+   "class": "DPP-4 Inhibitor"
+  },
+  "sodium acetate": {
+   "class": "IV Fluid / Electrolyte"
+  },
+  "sodium alginate": {
+   "class": "GI Protectant / Antacid"
+  },
+  "sodium bicarbonate": {
+   "class": "GI Protectant / Antacid"
+  },
+  "sodium chloride": {
+   "class": "IV Fluid / Electrolyte",
+   "aliases": [
+    "nacl"
+   ]
+  },
+  "sodium citrate": {
+   "class": "IV Fluid / Electrolyte"
+  },
+  "sodium hyaluronate": {
+   "class": "Ophthalmic Agent",
+   "aliases": [
+    "hyaluronic acid",
+    "hyaluronate sodium"
+   ]
+  },
+  "sodium lactate": {
+   "class": "IV Fluid / Electrolyte"
+  },
+  "sodium nitroprusside": {
+   "class": "Vasodilator / Antihypertensive",
+   "aliases": [
+    "nitroprusside"
+   ]
+  },
+  "sodium phosphate": {
+   "class": "IV Fluid / Electrolyte"
+  },
+  "sodium picosulfate": {
+   "class": "Laxative",
+   "aliases": [
+    "sodium picosulphate"
+   ]
+  },
+  "sodium polystyrene sulfonate": {
+   "class": "Hyperkalaemia / Renal Agent",
+   "aliases": [
+    "sodium polystyrene sulphonate"
+   ]
+  },
+  "sofosbuvir": {
+   "class": "Antiviral"
+  },
+  "solifenacin": {
+   "class": "Urological"
+  },
+  "somatropin": {
+   "class": "Hormone / Reproductive"
+  },
+  "sorafenib": {
+   "class": "Chemotherapy"
+  },
+  "sotagliflozin": {
+   "class": "SGLT2 Inhibitor"
+  },
+  "sotalol": {
+   "class": "Beta-Blocker"
+  },
+  "sparfloxacin": {
+   "class": "Fluoroquinolone Antibiotic"
+  },
+  "spiramycin": {
+   "class": "Macrolide Antibiotic"
   },
   "spironolactone": {
-   "class": "RAAS / K-Sparing"
+   "class": "K-Sparing Diuretic"
   },
-  "tazobactam": {
+  "streptokinase": {
+   "class": "Thrombolytic"
+  },
+  "streptomycin": {
+   "class": "Aminoglycoside"
+  },
+  "strontium ranelate": {
+   "class": "Bisphosphonate / Bone Agent"
+  },
+  "sucralfate": {
+   "class": "GI Protectant / Antacid"
+  },
+  "sugammadex": {
+   "class": "Antidote"
+  },
+  "sulbactam": {
+   "class": "Beta-Lactamase Inhibitor"
+  },
+  "sulfadiazine": {
+   "class": "Antibiotic (Other)"
+  },
+  "sulfadoxine": {
+   "class": "Antimalarial",
+   "aliases": [
+    "sulphadoxine"
+   ]
+  },
+  "sulfamethoxazole": {
+   "class": "Antibiotic (Other)",
+   "aliases": [
+    "sulphamethoxazole"
+   ]
+  },
+  "sulfasalazine": {
+   "class": "IBD / GI Anti-inflammatory",
+   "aliases": [
+    "sulphasalazine"
+   ]
+  },
+  "sulindac": {
+   "class": "NSAID"
+  },
+  "sulpiride": {
+   "class": "Antipsychotic"
+  },
+  "sultamicillin": {
    "class": "Penicillin / Beta-Lactam"
   },
+  "sumatriptan": {
+   "class": "Antimigraine"
+  },
+  "sunitinib": {
+   "class": "Chemotherapy"
+  },
+  "suxamethonium": {
+   "class": "Neuromuscular Blocker",
+   "aliases": [
+    "succinylcholine"
+   ]
+  },
+  "tacrolimus": {
+   "class": "Antirheumatic / Immunomodulator"
+  },
+  "tadalafil": {
+   "class": "PDE5 Inhibitor"
+  },
+  "tamoxifen": {
+   "class": "Hormone / Reproductive"
+  },
+  "tamsulosin": {
+   "class": "Urological"
+  },
+  "tapentadol": {
+   "class": "Opioid Analgesic"
+  },
+  "tazobactam": {
+   "class": "Beta-Lactamase Inhibitor"
+  },
+  "teicoplanin": {
+   "class": "Antibiotic (Other)"
+  },
+  "telbivudine": {
+   "class": "Antiviral"
+  },
   "telmisartan": {
-   "class": "RAAS / K-Sparing"
+   "class": "ARB"
+  },
+  "temazepam": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
+  "temozolomide": {
+   "class": "Chemotherapy"
+  },
+  "tenecteplase": {
+   "class": "Thrombolytic"
+  },
+  "teneligliptin": {
+   "class": "DPP-4 Inhibitor"
+  },
+  "tenofovir": {
+   "class": "Antiviral",
+   "aliases": [
+    "tenofovir disoproxil",
+    "tenofovir disoproxil fumarate",
+    "tenofovir alafenamide"
+   ]
+  },
+  "tenoxicam": {
+   "class": "NSAID"
+  },
+  "terazosin": {
+   "class": "Vasodilator / Antihypertensive"
+  },
+  "terbinafine": {
+   "class": "Antifungal"
+  },
+  "terbutaline": {
+   "class": "Bronchodilator"
+  },
+  "teriparatide": {
+   "class": "Bisphosphonate / Bone Agent"
+  },
+  "terlipressin": {
+   "class": "Vasopressor / Inotrope"
+  },
+  "testosterone": {
+   "class": "Hormone / Reproductive"
+  },
+  "tetracycline": {
+   "class": "Tetracycline"
+  },
+  "thalidomide": {
+   "class": "Chemotherapy"
+  },
+  "theophylline": {
+   "class": "Bronchodilator"
+  },
+  "thiamazole": {
+   "class": "Thyroid Agent",
+   "aliases": [
+    "methimazole"
+   ]
+  },
+  "thiamine": {
+   "class": "Vitamin / Mineral",
+   "aliases": [
+    "vitamin b1",
+    "thiamin"
+   ]
+  },
+  "thiamphenicol": {
+   "class": "Antibiotic (Other)"
+  },
+  "thiocolchicoside": {
+   "class": "Muscle Relaxant"
+  },
+  "thiopental": {
+   "class": "Anaesthetic",
+   "aliases": [
+    "thiopentone",
+    "thiopental sodium"
+   ]
+  },
+  "tiaprofenic acid": {
+   "class": "NSAID"
+  },
+  "tibolone": {
+   "class": "Hormone / Reproductive"
   },
   "ticagrelor": {
    "class": "Antiplatelet"
   },
+  "ticlopidine": {
+   "class": "Antiplatelet"
+  },
+  "tiemonium": {
+   "class": "Antispasmodic"
+  },
+  "tigecycline": {
+   "class": "Tetracycline"
+  },
+  "timolol": {
+   "class": "Beta-Blocker"
+  },
+  "tinidazole": {
+   "class": "Antibiotic (Other)"
+  },
+  "tinzaparin": {
+   "class": "Anticoagulant (LMWH)"
+  },
+  "tiotropium": {
+   "class": "Bronchodilator"
+  },
+  "tirofiban": {
+   "class": "Antiplatelet"
+  },
+  "tizanidine": {
+   "class": "Muscle Relaxant"
+  },
+  "tobramycin": {
+   "class": "Aminoglycoside"
+  },
+  "tocopherol": {
+   "class": "Vitamin / Mineral",
+   "aliases": [
+    "vitamin e",
+    "alpha tocopherol",
+    "tocopheryl"
+   ]
+  },
+  "tofacitinib": {
+   "class": "Antirheumatic / Immunomodulator"
+  },
+  "tolperisone": {
+   "class": "Muscle Relaxant"
+  },
+  "tolterodine": {
+   "class": "Urological"
+  },
+  "topiramate": {
+   "class": "Antiepileptic"
+  },
+  "topotecan": {
+   "class": "Chemotherapy"
+  },
   "torsemide": {
-   "class": "Loop Diuretic"
+   "class": "Loop Diuretic",
+   "aliases": [
+    "torasemide"
+   ]
+  },
+  "tramadol": {
+   "class": "Opioid Analgesic"
+  },
+  "trandolapril": {
+   "class": "ACE Inhibitor"
+  },
+  "tranexamic acid": {
+   "class": "Haemostatic"
+  },
+  "trastuzumab": {
+   "class": "Chemotherapy"
+  },
+  "travoprost": {
+   "class": "Ophthalmic Agent"
+  },
+  "trazodone": {
+   "class": "SNRI / Antidepressant (Other)"
+  },
+  "tretinoin": {
+   "class": "Chemotherapy",
+   "aliases": [
+    "all trans retinoic acid"
+   ]
+  },
+  "triamcinolone": {
+   "class": "Corticosteroid"
   },
   "triamterene": {
-   "class": "RAAS / K-Sparing"
+   "class": "K-Sparing Diuretic"
+  },
+  "trifluoperazine": {
+   "class": "Antipsychotic"
+  },
+  "trihexyphenidyl": {
+   "class": "Antiparkinsonian",
+   "aliases": [
+    "benzhexol"
+   ]
+  },
+  "trimebutine": {
+   "class": "Antispasmodic"
+  },
+  "trimetazidine": {
+   "class": "Nitrate / Antianginal"
+  },
+  "trimethoprim": {
+   "class": "Antibiotic (Other)"
+  },
+  "triptorelin": {
+   "class": "Chemotherapy"
+  },
+  "tropicamide": {
+   "class": "Ophthalmic Agent"
+  },
+  "tropisetron": {
+   "class": "Antiemetic / Prokinetic"
+  },
+  "ulipristal": {
+   "class": "Hormone / Reproductive"
+  },
+  "umeclidinium": {
+   "class": "Bronchodilator"
+  },
+  "urokinase": {
+   "class": "Thrombolytic"
+  },
+  "ursodeoxycholic acid": {
+   "class": "Hepatobiliary Agent",
+   "aliases": [
+    "ursodiol"
+   ]
+  },
+  "valaciclovir": {
+   "class": "Antiviral",
+   "aliases": [
+    "valacyclovir"
+   ]
+  },
+  "valganciclovir": {
+   "class": "Antiviral"
+  },
+  "valproic acid": {
+   "class": "Antiepileptic",
+   "aliases": [
+    "sodium valproate",
+    "valproate sodium",
+    "divalproex sodium",
+    "divalproex",
+    "valproate"
+   ]
   },
   "valsartan": {
-   "class": "RAAS / K-Sparing"
+   "class": "ARB"
+  },
+  "vancomycin": {
+   "class": "Antibiotic (Other)"
+  },
+  "vardenafil": {
+   "class": "PDE5 Inhibitor"
+  },
+  "varenicline": {
+   "class": "Smoking / Addiction"
+  },
+  "vasopressin": {
+   "class": "Vasopressor / Inotrope"
+  },
+  "vecuronium": {
+   "class": "Neuromuscular Blocker"
+  },
+  "velpatasvir": {
+   "class": "Antiviral"
+  },
+  "venlafaxine": {
+   "class": "SNRI / Antidepressant (Other)"
+  },
+  "verapamil": {
+   "class": "Calcium Channel Blocker"
+  },
+  "vigabatrin": {
+   "class": "Antiepileptic"
+  },
+  "vilanterol": {
+   "class": "Bronchodilator"
   },
   "vildagliptin": {
-   "class": ""
+   "class": "DPP-4 Inhibitor"
+  },
+  "vinblastine": {
+   "class": "Chemotherapy"
+  },
+  "vincristine": {
+   "class": "Chemotherapy"
+  },
+  "vinorelbine": {
+   "class": "Chemotherapy"
+  },
+  "vinpocetine": {
+   "class": "Neurotropic / Cerebral Agent"
+  },
+  "voglibose": {
+   "class": "Antidiabetic (Other)"
+  },
+  "vonoprazan": {
+   "class": "Potassium-Competitive Acid Blocker"
+  },
+  "voriconazole": {
+   "class": "Antifungal"
+  },
+  "vortioxetine": {
+   "class": "SNRI / Antidepressant (Other)"
+  },
+  "voxilaprevir": {
+   "class": "Antiviral"
   },
   "warfarin": {
-   "class": "Anticoagulant"
+   "class": "Anticoagulant (VKA)"
+  },
+  "xylometazoline": {
+   "class": "Decongestant"
+  },
+  "zafirlukast": {
+   "class": "Leukotriene Antagonist"
+  },
+  "zidovudine": {
+   "class": "Antiviral"
+  },
+  "zinc sulfate": {
+   "class": "Vitamin / Mineral",
+   "aliases": [
+    "zinc sulphate"
+   ]
+  },
+  "ziprasidone": {
+   "class": "Antipsychotic"
+  },
+  "zoledronic acid": {
+   "class": "Bisphosphonate / Bone Agent",
+   "aliases": [
+    "zoledronate"
+   ]
+  },
+  "zolmitriptan": {
+   "class": "Antimigraine"
+  },
+  "zolpidem": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
+  "zonisamide": {
+   "class": "Antiepileptic"
+  },
+  "zopiclone": {
+   "class": "Benzodiazepine / Hypnotic"
+  },
+  "zuclopenthixol": {
+   "class": "Antipsychotic"
   }
  },
  "combinations": {
   "co-amoxiclav": [
    "amoxicillin",
    "clavulanate"
+  ],
+  "co amoxiclav": [
+   "amoxicillin",
+   "clavulanate"
+  ],
+  "co-trimoxazole": [
+   "sulfamethoxazole",
+   "trimethoprim"
+  ],
+  "cotrimoxazole": [
+   "sulfamethoxazole",
+   "trimethoprim"
+  ],
+  "co trimoxazole": [
+   "sulfamethoxazole",
+   "trimethoprim"
   ]
  },
  "class_markers": {
   "penicillin": [
    "amoxicillin",
    "ampicillin",
-   "piperacillin"
+   "piperacillin",
+   "cloxacillin",
+   "flucloxacillin",
+   "dicloxacillin",
+   "sultamicillin",
+   "phenoxymethylpenicillin",
+   "benzylpenicillin",
+   "benzathine benzylpenicillin",
+   "procaine benzylpenicillin"
   ]
  },
  "salt_words": [
+  "aceponate",
   "acetate",
+  "alafenamide",
   "anhydrous",
   "arginine",
   "axetil",
@@ -255,26 +3049,41 @@
   "benzoate",
   "besilate",
   "besylate",
+  "bisulfate",
+  "bisulphate",
   "bitartrate",
   "bromide",
   "butyrate",
   "calcium",
+  "camsylate",
   "chloride",
   "cilexetil",
   "citrate",
   "coated",
+  "d",
   "decanoate",
+  "diacetate",
+  "dibasic",
   "dihydrate",
   "dihydrochloride",
+  "dihydrogen",
+  "dimaleate",
+  "dimesylate",
+  "diphosphate",
   "dipotassium",
   "dipropionate",
   "disodium",
+  "disoproxil",
+  "dl",
+  "edisylate",
   "embonate",
   "enanthate",
   "enteric",
   "erbumine",
   "estolate",
+  "esylate",
   "etexilate",
+  "ethanolate",
   "ethylsuccinate",
   "fumarate",
   "furoate",
@@ -283,14 +3092,25 @@
   "hbr",
   "hci",
   "hcl",
+  "hemiethanolate",
   "hemifumarate",
   "hemihydrate",
+  "hemipentahydrate",
   "hemisulfate",
   "hemisulphate",
+  "heptahydrate",
   "hyclate",
   "hydrate",
+  "hydrated",
   "hydrobromide",
   "hydrochloride",
+  "hydrogen",
+  "hydrogensulfate",
+  "hydrogensulphate",
+  "hydrogentartrate",
+  "iodide",
+  "isethionate",
+  "l",
   "lactate",
   "lysine",
   "magnesium",
@@ -303,8 +3123,12 @@
   "micronised",
   "micronized",
   "mofetil",
+  "monobasic",
   "monohydrate",
+  "monohydrochloride",
+  "napsylate",
   "nitrate",
+  "orotate",
   "oxalate",
   "palmitate",
   "pamoate",
@@ -324,6 +3148,7 @@
   "sulfate",
   "sulphate",
   "tartrate",
+  "tosilate",
   "tosylate",
   "trihydrate",
   "trihydrochloride",
@@ -331,165 +3156,290 @@
   "tromethamine",
   "undecanoate",
   "valerate",
-  "xinafoate"
+  "xinafoate",
+  "zinc"
  ],
  "filler_words": [
-  "each",
-  "contains",
-  "contain",
-  "containing",
-  "conatins",
-  "contians",
-  "content",
-  "eq",
-  "equivalent",
-  "equiv",
-  "to",
-  "as",
-  "of",
-  "the",
-  "and",
-  "with",
-  "in",
-  "per",
-  "or",
+  "5ml",
   "a",
-  "an",
-  "usp",
-  "bp",
-  "ph",
-  "eur",
-  "jp",
-  "ip",
-  "inn",
-  "specs",
-  "spec",
-  "spces",
-  "specification",
-  "specifications",
-  "mfg",
-  "manufacturer",
-  "manufacturers",
-  "innovator",
-  "innovators",
-  "inhouse",
-  "house",
-  "film",
-  "coated",
-  "uncoated",
-  "sugar",
-  "enteric",
-  "dispersible",
-  "chewable",
-  "effervescent",
-  "bilayered",
-  "bilayer",
-  "layered",
-  "sustained",
-  "extended",
-  "modified",
-  "controlled",
-  "delayed",
-  "release",
-  "prolonged",
-  "immediate",
-  "hard",
-  "soft",
-  "gelatin",
-  "gelatine",
-  "sterile",
-  "lyophilized",
-  "lyophilised",
-  "dry",
-  "for",
-  "reconstitution",
-  "reconstituted",
-  "after",
-  "mg",
-  "mcg",
-  "ug",
-  "g",
-  "gm",
-  "gms",
-  "kg",
-  "ml",
-  "l",
-  "iu",
-  "i",
-  "u",
-  "miu",
-  "mu",
-  "unit",
-  "units",
-  "meq",
-  "mmol",
-  "w",
-  "v",
-  "x",
-  "dose",
-  "doses",
-  "actuation",
-  "puff",
-  "metered",
-  "strength",
-  "single",
-  "use",
-  "human",
-  "only",
-  "oral",
-  "iv",
-  "im",
-  "sc",
-  "intravenous",
-  "intramuscular",
-  "subcutaneous",
-  "ophthalmic",
-  "otic",
-  "nasal",
-  "topical",
-  "rectal",
-  "vaginal",
-  "pre",
-  "filled",
-  "prefilled",
-  "pfs",
-  "amp",
-  "amps",
-  "pack",
-  "packs",
-  "s",
-  "tab",
-  "tabs",
-  "cap",
-  "caps",
-  "inj",
-  "b",
-  "p",
-  "q",
-  "qs",
   "about",
+  "active",
+  "activity",
+  "actuation",
+  "aerosol",
+  "after",
+  "amp",
+  "ampoule",
+  "amps",
+  "an",
+  "and",
   "approx",
   "approximately",
-  "not",
+  "are",
+  "as",
+  "average",
+  "b",
+  "base",
+  "bd",
+  "before",
+  "bilayer",
+  "bilayered",
+  "biosynthetic",
+  "bottle",
+  "bp",
+  "by",
+  "c",
+  "cap",
+  "caps",
+  "capsule",
+  "capsules",
+  "cartridge",
+  "chewable",
+  "claim",
+  "claims",
+  "coated",
+  "composition",
+  "conatins",
+  "concentrate",
+  "concentrated",
+  "contain",
+  "containing",
+  "contains",
+  "contais",
+  "content",
+  "contents",
+  "contians",
+  "controlled",
+  "cr",
+  "cream",
+  "d",
+  "delayed",
+  "delivered",
+  "delivers",
+  "diluted",
+  "directed",
+  "dispersible",
+  "dose",
+  "doses",
+  "dr",
+  "drops",
+  "dry",
+  "ds",
+  "e",
+  "each",
+  "ec",
+  "effervescent",
+  "elemental",
+  "emulsion",
+  "enteric",
+  "eq",
+  "eqt",
+  "equiv",
+  "equivalent",
+  "equivalents",
+  "eqv",
+  "er",
+  "eur",
+  "extended",
+  "f",
+  "fc",
+  "filled",
+  "film",
+  "for",
+  "form",
+  "forms",
+  "formula",
+  "free",
+  "g",
+  "gel",
+  "gelatin",
+  "gelatine",
+  "gm",
+  "gms",
+  "granules",
+  "h",
+  "hard",
+  "house",
+  "human",
+  "i",
+  "im",
+  "immediate",
+  "in",
+  "in-house",
+  "infusion",
+  "ingredient",
+  "ingredients",
+  "inhaler",
+  "inhouse",
+  "inj",
+  "injection",
+  "inn",
+  "innovator",
+  "innovators",
+  "intramuscular",
+  "intravenous",
+  "ip",
+  "is",
+  "iu",
+  "iv",
+  "jp",
+  "k",
+  "kg",
+  "l",
+  "la",
+  "label",
+  "layer",
+  "layered",
   "less",
-  "than",
+  "lozenge",
+  "lyophilised",
+  "lyophilized",
+  "m",
+  "manufacturer",
+  "manufacturers",
+  "mcg",
+  "mean",
+  "meq",
+  "metered",
+  "mfg",
+  "mg",
+  "miu",
+  "ml",
+  "mmol",
+  "modified",
+  "more",
+  "mr",
+  "mu",
+  "n",
+  "nasal",
+  "nebuliser",
+  "nebulizer",
+  "nf",
   "nlt",
   "nmt",
-  "more",
-  "ds",
+  "not",
+  "o",
+  "od",
+  "of",
+  "ointment",
+  "only",
+  "ophthalmic",
+  "or",
+  "oral",
+  "origin",
+  "otic",
+  "p",
+  "pack",
+  "packs",
+  "pellets",
+  "pen",
+  "per",
+  "pfs",
+  "ph",
+  "potency",
+  "powder",
+  "pre",
+  "prefilled",
+  "prepared",
+  "product",
+  "products",
+  "prolonged",
+  "provides",
+  "providing",
+  "puff",
+  "puffs",
+  "purified",
+  "q",
+  "qs",
+  "quantity",
+  "r",
+  "rdna",
+  "recombinant",
+  "reconstituted",
+  "reconstitution",
+  "rectal",
+  "release",
+  "respirator",
+  "rotacap",
+  "rotacaps",
+  "s",
+  "sachet",
+  "sc",
+  "single",
+  "soft",
+  "solution",
+  "spces",
+  "spec",
+  "specification",
+  "specifications",
+  "specs",
+  "spoonful",
+  "spray",
   "sr",
+  "sterile",
+  "sterilised",
+  "sterilized",
+  "strength",
+  "subcutaneous",
+  "sufficient",
+  "sugar",
+  "suspension",
+  "sustained",
+  "synthetic",
+  "syringe",
+  "syrup",
+  "t",
+  "tab",
+  "tablet",
+  "tablets",
+  "tabs",
+  "teaspoonful",
+  "than",
+  "the",
+  "to",
+  "topical",
+  "total",
+  "u",
+  "ug",
+  "uncoated",
+  "unit",
+  "units",
+  "use",
+  "usp",
+  "v",
+  "vaginal",
+  "vial",
+  "volume",
+  "vv",
+  "w",
+  "weight",
+  "when",
+  "with",
+  "wv",
+  "ww",
+  "x",
   "xr",
-  "mr",
-  "cr",
-  "er",
-  "la",
-  "od"
+  "y",
+  "z"
  ],
  "ignore_phrases": [
   "water for injection",
   "water for injections",
   "sterile water for injection",
-  "q s"
+  "water for inj",
+  "q s",
+  "as per innovator",
+  "in house",
+  "eq to elemental iron",
+  "equivalent to elemental iron",
+  "eq to elemental calcium",
+  "equivalent to elemental calcium",
+  "eq to elemental zinc",
+  "equivalent to elemental zinc",
+  "elemental iron",
+  "elemental calcium",
+  "elemental zinc",
+  "elemental magnesium"
  ],
  "dosage_forms": {
   "oral_solid": [
@@ -508,7 +3458,11 @@
    "lozenge",
    "lozenges",
    "pellets",
-   "granules"
+   "granules",
+   "softgel",
+   "softgels",
+   "pill",
+   "pills"
   ],
   "oral_liquid": [
    "syrup",
@@ -536,7 +3490,11 @@
    "amp",
    "syringe",
    "pfs",
-   "injectable"
+   "injectable",
+   "penfill",
+   "flexpen",
+   "cartridge",
+   "pen"
   ],
   "inhaled": [
    "inhaler",
@@ -551,7 +3509,9 @@
    "hfa",
    "evohaler",
    "turbuhaler",
-   "accuhaler"
+   "accuhaler",
+   "rotahaler",
+   "nebules"
   ],
   "eye_ear_nose": [
    "drops",
@@ -584,7 +3544,12 @@
    "pessaries",
    "suppository",
    "suppositories",
-   "enema"
+   "enema",
+   "ovule",
+   "ovules",
+   "foam",
+   "varnish",
+   "lacquer"
   ]
  },
  "collapsible_brand_modifiers": [
@@ -600,11 +3565,6 @@
   "xl",
   "la",
   "retard",
-  "tab",
-  "cap",
-  "inj",
-  "syp",
-  "susp",
   "junior",
   "adult",
   "paediatric",
