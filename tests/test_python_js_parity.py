@@ -40,6 +40,10 @@ CASES: list[tuple[str, list[tuple[str, str]]]] = [
      [("place_medication_order", "Tab. Glucophage 500 mg PO BD")]),
     ("70M. Creatinine 80 umol/L today.",
      [("place_medication_order", "Tab. Glucophage 500 mg PO BD")]),
+    # --- a clock time is not a reading ------------------------------------
+    ("62M T2DM. eGFR sent 14:30.", [("place_medication_order", "Tab. Glucophage 500 mg PO BD")]),
+    ("62M T2DM. eGFR 09:00 14.", [("place_medication_order", "Tab. Glucophage 500 mg PO BD")]),
+    ("62M T2DM. eGFR 09:00 55.", [("place_medication_order", "Tab. Glucophage 500 mg PO BD")]),
     # --- renal loopholes --------------------------------------------------
     ("68M AKI. Today eGFR 18, Cr 3.1 mg/dL.", [("place_imaging_order", "CT Pelvis IV contrast")]),
     ("68M AKI. Today eGFR 18, Cr 3.1 mg/dL.", [("place_imaging_order", "CECT abdomen")]),

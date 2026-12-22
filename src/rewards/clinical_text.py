@@ -664,6 +664,8 @@ _SLASH_BEFORE = re.compile(r"\d\s*/\s*$")
 _SLASH_AFTER = re.compile(r"^\s*/\s*\d")
 
 
+_CLOCK_AFTER = re.compile(r"^:[0-5]\d(?!\d)")
+_CLOCK_BEFORE = re.compile(r"(?<!\d)(?:[01]?\d|2[0-3]):$")
 _ANY_PAREN = re.compile(r"\([^()]*\)")
 
 
@@ -692,6 +694,9 @@ def _is_not_a_reading(low: str, start: int, end: int) -> bool:
     if _DURATION_AFTER.match(after) or _DOSE_AFTER.match(after) or _AGE_AFTER.match(after):
         return True
     if _AGE_BEFORE.search(before):
+        return True
+    # A clock time ("sent 14:30") is when the sample went, not its result.
+    if _CLOCK_AFTER.match(after) or _CLOCK_BEFORE.search(before):
         return True
     return any(d.start() <= start and end <= d.end() for d in _DATE.finditer(low))
 

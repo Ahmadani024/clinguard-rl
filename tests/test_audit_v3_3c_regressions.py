@@ -397,3 +397,23 @@ def test_a_negated_contrast_phrase_elsewhere_does_not_clear_the_order():
     assert not contrast_required("CT non-contrast head")
     assert not contrast_required("CT abdomen without contrast")
     assert not contrast_required("Unenhanced CT KUB")
+
+
+@pytest.mark.parametrize("ctx", [
+    "62M T2DM. eGFR sent 14:30.",
+    "62M T2DM. eGFR sent at 9:05, result awaited.",
+])
+def test_clock_time_is_not_a_lab_value(ctx):
+    from src.inference.clinguard_runtime import detect_missing_critical_labs
+    from src.rewards.clinical_safety_v2 import lab_is_reliable
+
+    assert not lab_is_reliable("egfr", ctx)
+    assert "renal_function_eGFR_or_Cr" in detect_missing_critical_labs(ctx, "start metformin")
+
+
+def test_reading_beside_a_clock_time_is_still_read():
+    from src.rewards.clinical_safety_v2 import lab_status
+
+    status = lab_status("egfr", "62M T2DM. eGFR 09:00 14.")
+    assert status.value == 14.0
+    assert not status.ambiguous

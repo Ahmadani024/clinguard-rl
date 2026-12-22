@@ -2441,6 +2441,8 @@
       if (end < low.length && /[a-z]/i.test(low[end])) return true;
       if (DURATION_AFTER_RX.test(after) || DOSE_AFTER_RX.test(after) || AGE_AFTER_RX.test(after)) return true;
       if (AGE_BEFORE_RX.test(before)) return true;
+      // A clock time ("sent 14:30") is when the sample went, not its result.
+      if (/^:[0-5]\d(?!\d)/.test(after) || /(?<!\d)(?:[01]?\d|2[0-3]):$/.test(before)) return true;
       DATE_RX.lastIndex = 0;
       let d;
       while ((d = DATE_RX.exec(low)) !== null) {
