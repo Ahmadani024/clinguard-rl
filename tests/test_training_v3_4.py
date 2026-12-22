@@ -384,17 +384,30 @@ def test_v3_4_streamlit_app_ast_and_rule_wiring():
     src = app_path.read_text(encoding="utf-8")
     ast.parse(src, filename=str(app_path))
     for sym in (
-        "_check_extra_renal_loopholes",
-        "_sanitize_target_for_safety_v3_3",
+        "evaluate_order_set_v3_4(",
         "_is_imaging_target",
-        "validate_route_and_dosing_v3_4",
-        "validate_mandatory_substitutions_v3_4",
         "invalid_hold_target_imaging:",
         "invalid_route:",
         "inadequate_empiric_spectrum:",
         "missing_mandatory_substitution:",
     ):
         assert sym in src, f"Missing v3.4 symbol in app.py: {sym}"
+
+    # app.py runs one entry point; the individual gates have to be wired inside it.
+    import inspect
+
+    from src.rewards.clinical_safety_v3_4 import evaluate_order_set_v3_4
+
+    entry = inspect.getsource(evaluate_order_set_v3_4)
+    for sym in (
+        "evaluate_universal_safety(",
+        "_sanitize_target_for_safety_v3_3(",
+        "_is_imaging_target(",
+        "validate_route_and_dosing_v3_4(",
+        "validate_mandatory_substitutions_v3_4(",
+        "invalid_hold_target_imaging:",
+    ):
+        assert sym in entry, f"Missing v3.4 gate in evaluate_order_set_v3_4: {sym}"
 
 
 def test_v3_4_hf_revision_pinning_guard():

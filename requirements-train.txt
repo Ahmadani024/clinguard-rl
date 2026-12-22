@@ -1,0 +1,17 @@
+# Training stack for the ClinGuard trainers. requirements.txt covers the Streamlit app only.
+#
+# The pins are the ones ClinGuard_v3_3c_T4_Training.ipynb installs. The notebook takes the
+# newest release of the packages that carry no version below, and uses the torch build that
+# Colab ships, so torch is not listed: install the build that matches your GPU first.
+transformers==5.18.0
+trl==1.15.0
+datasets>=4.7.0,<5.0.0
+huggingface_hub>=0.34.0
+torchao>=0.16.0
+sentencepiece
+protobuf
+accelerate
+peft
+bitsandbytes
+unsloth
+unsloth_zoo

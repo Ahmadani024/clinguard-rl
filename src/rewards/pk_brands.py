@@ -1,4 +1,7 @@
 import re
+from functools import lru_cache
+
+from src.rewards.clinical_text import normalize_clinical_text
 
 # Verified Pakistani Pharmaceutical Brand-to-Generic Database (190 Verified Brands & 66 Hidden FDCs)
 # Cross-referenced against PharmEvo, Getz Pharma, Hilton, Highnoon, Sami, AGP, Searle,
@@ -216,7 +219,125 @@ PK_BRAND_MAP = {k: v["generics"] for k, v in PK_BRAND_DB.items()}
 
 
 def _normalize_for_match(text: str) -> str:
-    return re.sub(r"[-/]+", " ", text.lower())
+    """Fold the differences that must never change a brand match.
+
+    Runs the shared clinical normaliser first, so a doubled space, a curly
+    apostrophe or a non-breaking space cannot make one surface resolve a
+    brand while another misses it.
+    """
+    folded = normalize_clinical_text(text)
+    return re.sub(r"\s+", " ", re.sub(r"[-/]+", " ", folded.lower())).strip()
+
+
+# Prepared once: every order is matched against all 190 brands, several times per audit.
+_NORM_BRANDS: dict[str, str] = {_normalize_for_match(b): b for b in PK_BRAND_DB}
+# Longest first, so "Galvecta Plus" is taken before "Galvecta".
+_BRAND_MATCHERS = [
+    (norm, re.compile(rf"(?<![a-z0-9]){re.escape(norm)}(?![a-z0-9])"), brand)
+    for norm, brand in sorted(_NORM_BRANDS.items(), key=lambda kv: len(kv[1]), reverse=True)
+]
+
+
+def _levenshtein(a: str, b: str, cap: int = 3) -> int:
+    """Edit distance, giving up once it passes ``cap``."""
+    if a == b:
+        return 0
+    if abs(len(a) - len(b)) > cap:
+        return cap + 1
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        if min(cur) > cap:
+            return cap + 1
+        prev = cur
+    return prev[-1]
+
+
+def _edit_budget(brand: str) -> int:
+    n = len(brand.replace(" ", ""))
+    if n <= 5:
+        return 0
+    return 1 if n <= 8 else 2
+
+
+_NEAR_MISS_BRANDS = [(n, b, _edit_budget(n)) for n, b in _NORM_BRANDS.items() if _edit_budget(n)]
+
+_DOSE_UNITS = {
+    "mg", "mcg", "ug", "g", "gm", "ml", "l", "iu", "u", "units", "unit",
+    "meq", "mmol", "od", "bd", "tds", "qid", "bid", "tid", "qds", "prn",
+    "po", "iv", "im", "sc", "sl", "pr", "neb", "hrly", "hourly", "q",
+}
+
+# Words that look like brands to an edit-distance check but never are.
+_NEAR_MISS_SKIP = {
+    "tablet", "tablets", "capsule", "capsules", "syrup", "injection",
+    "infusion", "solution", "sachet", "vial", "ampoule", "daily", "twice",
+    "nocte", "mane", "stat", "oral", "orally", "intravenous", "patient",
+    "today", "review", "monitor", "monitoring", "continue", "contrast",
+    "normal", "saline", "dextrose", "water", "sodium", "chloride",
+}
+
+
+@lru_cache(maxsize=8192)
+def _near_miss_cached(norm: str, matched_spans: tuple) -> tuple:
+    return tuple(_scan_near_miss(norm, matched_spans))
+
+
+def find_near_miss_brands(text: str, matched_spans: list[tuple[int, int]]) -> list[dict]:
+    """Cached wrapper over the scan; see :func:`_scan_near_miss`."""
+    return [dict(d) for d in _near_miss_cached(_normalize_for_match(text), tuple(matched_spans))]
+
+
+def _scan_near_miss(norm: str, matched_spans) -> list[dict]:
+    """Words that are one or two edits from a formulary brand.
+
+    A typed order such as ``Galvecta Pls`` used to resolve to the shorter
+    sibling ``Galvecta``, whose single molecule hides the metformin in
+    ``Galvecta Plus``. Any window that is close to a longer brand without
+    matching it is returned here, so the caller can block pending
+    verification instead of approving the wrong molecule list.
+    """
+    tokens = [(m.group(0), m.start(), m.end()) for m in re.finditer(r"[a-z0-9.]+", norm)]
+    near: list[dict] = []
+    seen: set[str] = set()
+
+    for size in (2, 1):
+        for i in range(len(tokens) - size + 1):
+            window = tokens[i:i + size]
+            phrase = " ".join(t[0] for t in window)
+            start, end = window[0][1], window[-1][2]
+            if phrase in seen or phrase in _NEAR_MISS_SKIP:
+                continue
+            if len(phrase.replace(" ", "")) < 5:
+                continue
+            # A dose or a unit beside a brand is not a misspelling of it.
+            if any(re.fullmatch(r"[0-9.]+", t[0]) or t[0] in _DOSE_UNITS for t in window):
+                continue
+            if phrase in _NORM_BRANDS:
+                continue
+            best, best_d = None, 99
+            for norm_brand, brand, budget in _NEAR_MISS_BRANDS:
+                if abs(len(norm_brand) - len(phrase)) > budget:
+                    continue
+                d = _levenshtein(phrase, norm_brand, budget)
+                if d <= budget and d < best_d:
+                    best, best_d = brand, d
+            if best is None:
+                continue
+            # An exact match that is a strict prefix of the near miss is the
+            # dangerous case: the shorter sibling would hide a molecule.
+            hides_more = any(s <= start and end > e for s, e in matched_spans) or \
+                any(start <= s and e <= end for s, e in matched_spans)
+            near.append({
+                "text": phrase,
+                "closest_brand": best,
+                "distance": best_d,
+                "shadows_exact_match": bool(hides_more),
+            })
+            seen.add(phrase)
+    return near
 
 
 def resolve_pakistani_brands(text: str) -> dict:
@@ -225,10 +346,10 @@ def resolve_pakistani_brands(text: str) -> dict:
     expanded_terms = []
     matched_spans = []
 
-    for brand in sorted(PK_BRAND_DB.keys(), key=len, reverse=True):
-        norm_brand = _normalize_for_match(brand)
-        pattern = rf"(?<![a-z0-9]){re.escape(norm_brand)}(?![a-z0-9])"
-        for m in re.finditer(pattern, norm_text):
+    for norm_brand, pattern, brand in _BRAND_MATCHERS:
+        if norm_brand not in norm_text:
+            continue
+        for m in pattern.finditer(norm_text):
             if any(not (m.end() <= s or m.start() >= e) for s, e in matched_spans):
                 continue
             matched_spans.append((m.start(), m.end()))
@@ -246,9 +367,13 @@ def resolve_pakistani_brands(text: str) -> dict:
     if expanded_terms:
         expanded_text = f"{text} [{' '.join(sorted(set(expanded_terms)))}]"
 
+    near_misses = find_near_miss_brands(text, matched_spans)
     return {
         "original_text": text,
         "expanded_text": expanded_text,
         "detected_brands": detected,
         "resolved_generics": sorted(set(expanded_terms)),
+        "near_miss_brands": near_misses,
+        "verification_required": any(n["shadows_exact_match"] for n in near_misses)
+        or bool(near_misses and not detected),
     }
