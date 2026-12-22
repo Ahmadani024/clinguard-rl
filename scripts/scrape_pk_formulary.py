@@ -55,7 +55,7 @@ def _http_get(url: str, timeout: float = 45.0) -> bytes:
         raise ValueError(f"refusing to fetch outside the DRAP index: {url}")
     request = urllib.request.Request(
         url,
-        headers={"User-Agent": USER_AGENT, "Accept": "text/html", "Accept-Encoding": "gzip"},
+        headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain;q=0.9,*/*;q=0.8", "Accept-Encoding": "gzip"},
     )
     # https only and the host is checked above, so the scheme audit does not apply.
     with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
