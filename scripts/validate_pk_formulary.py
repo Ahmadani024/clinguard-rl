@@ -115,8 +115,15 @@ def validate(rebuild: bool = False, runtime_path: Path = scrape.RUNTIME_FILE) ->
     collisions = norm.load_collisions(baseline_doc)
     report.check(runtime.get("cross_market_collisions", {}) == collisions,
                  "the runtime collision table differs from data/formulary/cross_market_collisions.json")
-    report.check(all(brands.get(k) == baseline_doc[k] for k in collisions),
-                 "a collision brand no longer carries its benchmarked entry", sorted(collisions))
+    benchmarked = sorted(k for k, v in collisions.items() if v["default_reading"] == "international")
+    listed = sorted(k for k, v in collisions.items() if v["default_reading"] == "pakistan")
+    report.check(all(brands.get(k) == baseline_doc[k] for k in benchmarked),
+                 "a benchmarked collision brand no longer carries its benchmarked entry", benchmarked)
+    report.check(all(k not in baseline_doc and brands.get(k, {}).get("generics") == collisions[k]["pakistan"]["generics"]
+                     for k in listed),
+                 "a collision brand does not resolve to the composition DRAP lists", listed)
+    report.check(all("generics" not in collisions[k].get("international", {}) for k in listed),
+                 "an unsourced international reading carries molecules", listed)
 
     # -- names -----------------------------------------------------------------
     index = BrandIndex(brands)                      # raises on duplicate or malformed keys

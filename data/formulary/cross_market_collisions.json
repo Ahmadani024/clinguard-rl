@@ -1,5 +1,5 @@
 {
- "_about": "Brand names that mean one drug in Pakistan's DRAP register and another drug internationally. Reviewed by hand; the build copies this table into the runtime formulary and checks it against the DRAP listing. The default reading is the fail-safe one. The caution text is shown whenever the name is entered.",
+ "_about": "Brand names that mean one drug in Pakistan's DRAP register and another drug internationally. Reviewed by hand; the build copies this table into the runtime formulary and checks it against the DRAP listing. The caution text is shown whenever the name is entered. default_reading says which drug the name resolves to. 'international' is allowed as the default only for a physician-benchmarked brand (Lovenox), whose benchmarked molecules then stand unless the order itself states the Pakistani form. Every other entry resolves to the composition DRAP lists, the only scraped source: its international meaning (named_in_caution) was entered by the reviewer from general knowledge, appears in the caution text only, and is never used to resolve the brand.",
  "collisions": {
   "lovenox": {
    "default_reading": "international",
@@ -14,6 +14,26 @@
     "drap_reg_numbers": ["069370", "069371"]
    },
    "caution": "Cross-market brand collision: Lovenox is Levofloxacin (Don Valley) in Pakistan DRAP and Enoxaparin internationally — confirm generic name."
+  },
+  "atrovent": {
+   "default_reading": "pakistan",
+   "international": {"named_in_caution": "Ipratropium", "note": "Ipratropium bromide inhaler and nebuliser solution. Not from a scraped source; caution text only."},
+   "pakistan": {
+    "generics": ["atropine"],
+    "drap_product": "ATROVENT 1ml INJECTION 1mg",
+    "drap_reg_numbers": ["009094"]
+   },
+   "caution": "Cross-market brand collision: Atrovent is Atropine (SIZA International) in Pakistan DRAP and Ipratropium internationally — confirm generic name."
+  },
+  "epivir": {
+   "default_reading": "pakistan",
+   "international": {"named_in_caution": "Lamivudine", "note": "Lamivudine tablets and oral solution. Not from a scraped source; caution text only."},
+   "pakistan": {
+    "generics": ["emtricitabine", "tenofovir"],
+    "drap_product": "Epivir Tablets",
+    "drap_reg_numbers": ["078450"]
+   },
+   "caution": "Cross-market brand collision: Epivir is Emtricitabine + Tenofovir (Genome) in Pakistan DRAP and Lamivudine internationally — confirm generic name."
   }
  }
 }

@@ -211,7 +211,7 @@ def verified_brand_rule_gaps(valid_actions: list[dict[str, Any]]) -> list[str]:
 
 
 def cross_market_collision_flags(valid_actions: list[dict[str, Any]]) -> list[str]:
-    """Caution for every medication line naming a brand that is another drug abroad (Lovenox).
+    """Caution for every medication line naming a brand that is another drug abroad (Lovenox, Atrovent, Epivir).
 
     ``cross_market_brand_collision:<target>``; the wording to show comes from
     ``find_cross_market_collisions``. Orders and holds alike: either way the reader must know

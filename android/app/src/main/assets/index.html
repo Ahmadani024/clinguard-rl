@@ -1518,7 +1518,7 @@
       const names = note.slice(note.lastIndexOf("::") + 2).split(",").map(m => titleCase(m.trim())).join(", ");
       return `Verified DRAP brand. ClinGuard has no safety rules for ${names}, so only the brand and its composition were checked.`;
     }
-    // Cross-market name collisions (Lovenox) on any medication line, ordered or held.
+    // Cross-market name collisions (Lovenox, Atrovent, Epivir) on any medication line, ordered or held.
     function collectBrandCautions(validActions) {
       const found = [];
       for (const act of validActions) {
@@ -1533,7 +1533,11 @@
     }
     // Adds the two formulary notes to the per-order cards; see annotate_order_cards in app.py.
     function annotateOrderCards(cards, brandCautions, infoNotes) {
-      const lasa = new Map(brandCautions.map(h => [h.target, h.caution]));
+      const lasa = new Map();
+      for (const h of brandCautions) {  // one line may name two such brands: show every caution
+        const seen = lasa.get(h.target) || "";
+        if (!seen.includes(h.caution)) lasa.set(h.target, `${seen} ${h.caution}`.trim());
+      }
       const gaps = new Map(infoNotes.map(n => [n.slice(RULE_GAP_TAG.length + 1, n.lastIndexOf("::")), ruleGapLine(n)]));
       for (const card of cards) {
         if (lasa.has(card.target)) {
@@ -1678,7 +1682,8 @@
     const COLLISION_PARENTERAL_RX = new RegExp(
       "(?:^|[^a-z0-9])(?:inj|injection|injectable|sc|s c|subcut|subcutaneous|subcutaneously|iv|i v|im|i m|" +
       "syringe|pfs|infusion|ampoule|amp|vial)(?![a-z0-9])");
-    function collisionReading(normText, start, end) {
+    function collisionReading(entry, normText, start, end) {
+      if (entry.default_reading === "pakistan") return "pakistan";
       if (COLLISION_PARENTERAL_RX.test(normText)) return "international";
       if (TABLET_BEFORE_RX.test(normText.slice(0, start)) || ORAL_AFTER_RX.test(normText.slice(end))) return "pakistan";
       return "international";
@@ -1690,7 +1695,7 @@
       for (const [start, end, brand] of exactBrandSpans(normText)) {
         const entry = PK_BRAND_COLLISIONS[brand];
         if (!entry) continue;
-        const reading = collisionReading(normText, start, end);
+        const reading = collisionReading(entry, normText, start, end);
         found.push({ brand: titleCase(brand), reading, generics: [...entry[reading].generics], caution: entry.caution });
       }
       return found;
@@ -1703,7 +1708,8 @@
         matchedSpans.push([start, end]);
         let meta = PK_BRAND_DB[brand];
         const collision = PK_BRAND_COLLISIONS[brand];
-        if (collision && collisionReading(normText, start, end) === "pakistan") {
+        // Only a benchmarked brand switches entry; the others already hold the DRAP listing.
+        if (collision && collision.default_reading === "international" && collisionReading(collision, normText, start, end) === "pakistan") {
           const pk = collision.pakistan;
           meta = { generics: pk.generics, manufacturer: pk.manufacturer, is_fdc: pk.is_fdc, category: pk.category };
         }

@@ -391,7 +391,7 @@ LOVENOX_READINGS = [
 def test_the_collision_table_is_reviewed_data_checked_against_drap():
     table = json.loads((REPO / "data" / "formulary" / "cross_market_collisions.json").read_text(encoding="utf-8"))["collisions"]
     assert pk_brands.PK_BRAND_COLLISIONS == table
-    assert set(table) == {"lovenox"}
+    assert set(table) == {"lovenox", "atrovent", "epivir"}
     entry = table["lovenox"]
     assert entry["caution"] == LOVENOX_CAUTION
     assert entry["default_reading"] == "international" and entry["international"]["generics"] == ["enoxaparin"]
@@ -400,6 +400,85 @@ def test_the_collision_table_is_reviewed_data_checked_against_drap():
     assert PK_BRAND_DB["lovenox"] == BASELINE["lovenox"] and BASELINE["lovenox"]["generics"] == ["enoxaparin"]
     assert PROVENANCE["baseline"]["lovenox"]["drap_generics"] == ["levofloxacin"]
     assert PROVENANCE["baseline"]["lovenox"]["drap_reg_numbers"] == entry["pakistan"]["drap_reg_numbers"]
+
+
+# Atrovent and Epivir: DRAP lists another drug than the name means abroad. They are not
+# benchmarked brands, so they resolve to the DRAP listing (the only sourced composition)
+# whatever route is written, and always carry the caution.
+ATROVENT_CAUTION = ("Cross-market brand collision: Atrovent is Atropine (SIZA International) in Pakistan DRAP "
+                    "and Ipratropium internationally \u2014 confirm generic name.")
+EPIVIR_CAUTION = ("Cross-market brand collision: Epivir is Emtricitabine + Tenofovir (Genome) in Pakistan DRAP "
+                  "and Lamivudine internationally \u2014 confirm generic name.")
+DRAP_DEFAULT_READINGS = [
+    ("Atrovent", ["atropine"], ATROVENT_CAUTION),
+    ("Inj. Atrovent 1 mg IV stat", ["atropine"], ATROVENT_CAUTION),
+    ("Atrovent nebulizer 500 mcg QID", ["atropine"], ATROVENT_CAUTION),
+    ("Atrovent inhaler 2 puffs TDS", ["atropine"], ATROVENT_CAUTION),
+    ("Neb. Atrovent 250 mcg with Ventolin 2.5 mg", ["atropine"], ATROVENT_CAUTION),
+    ("Hold Atrovent", ["atropine"], ATROVENT_CAUTION),
+    ("Epivir", ["emtricitabine", "tenofovir"], EPIVIR_CAUTION),
+    ("Tab. Epivir 1 tab PO OD", ["emtricitabine", "tenofovir"], EPIVIR_CAUTION),
+    ("Epivir 150 mg PO BD", ["emtricitabine", "tenofovir"], EPIVIR_CAUTION),
+    ("Epivir oral solution 10 ml BD", ["emtricitabine", "tenofovir"], EPIVIR_CAUTION),
+    ("Inj. Epivir IV", ["emtricitabine", "tenofovir"], EPIVIR_CAUTION),
+]
+
+
+def test_drap_listed_collision_brands_are_sourced_from_drap_and_name_the_other_drug_only_in_the_caution():
+    table = pk_brands.PK_BRAND_COLLISIONS
+    for brand, caution, molecules, reg in (
+        ("atrovent", ATROVENT_CAUTION, ["atropine"], ["009094"]),
+        ("epivir", EPIVIR_CAUTION, ["emtricitabine", "tenofovir"], ["078450"]),
+    ):
+        entry = table[brand]
+        assert entry["caution"] == caution and entry["default_reading"] == "pakistan"
+        assert brand not in BASELINE and brand in ADDED
+        assert PK_BRAND_DB[brand]["generics"] == molecules == entry["pakistan"]["generics"]
+        assert PROVENANCE["brands"][brand]["reg_numbers"] == reg == entry["pakistan"]["drap_reg_numbers"]
+        # the international meaning has no scraped source: a name for the caution, no molecules to resolve to
+        assert "generics" not in entry["international"]
+        assert entry["international"]["named_in_caution"].lower() in caution.lower()
+
+
+@pytest.mark.parametrize("text, molecules, caution", DRAP_DEFAULT_READINGS)
+def test_atrovent_and_epivir_resolve_to_the_drap_listing_whatever_route_is_written(text, molecules, caution):
+    resolved = resolve_pakistani_brands(text)
+    assert all(m in resolved["resolved_generics"] for m in molecules)
+    assert "ipratropium" not in resolved["resolved_generics"] and "lamivudine" not in resolved["resolved_generics"]
+    assert not resolved.get("verification_required")
+    hits = pk_brands.find_cross_market_collisions(text)
+    assert [(h["reading"], h["generics"], h["caution"]) for h in hits] == [("pakistan", molecules, caution)]
+
+
+def test_atrovent_and_epivir_clear_the_grounding_check_and_typos_of_them_do_not():
+    for text in ("Inj. Atrovent 1 mg IV stat", "Atrovent nebulizer 500 mcg QID", "Tab. Epivir 1 tab PO OD"):
+        assert rt.validate_grounded_medication_orders(_order(text), _CLEAR_CHART, "") == [], text
+        assert rt.cross_market_collision_flags(_order(text)) == [f"{rt.COLLISION_TAG}:{text}"]
+    for typo in ("Atrovnt 500 mcg neb", "Tab. Epivr 150 mg", "Atroventt inhaler", "Epivirr 150 mg"):
+        assert rt.validate_grounded_medication_orders(_order(typo), _CLEAR_CHART, ""), typo
+        assert pk_brands.find_cross_market_collisions(typo) == []
+    # the real international products under their own Pakistani names are untouched
+    assert pk_brands.find_cross_market_collisions("Ipratropium 500 mcg neb QID") == []
+    assert pk_brands.find_cross_market_collisions("Lamivudine 150 mg PO BD") == []
+
+
+def test_the_streamlit_audit_shows_the_atrovent_and_epivir_cautions():
+    pytest.importorskip("streamlit")
+    import app
+
+    for text, _molecules, caution in DRAP_DEFAULT_READINGS:
+        action = "hold_medication" if text.startswith("Hold ") else "place_medication_order"
+        result = app.run_unified_clinical_audit(_CLEAR_CHART, _order(text, action))
+        assert result["unified_status"] == "caution", text
+        assert [h["caution"] for h in result["brand_cautions"]] == [caution]
+        card = result["order_cards"][0]
+        assert card["badge"] == "CAUTION" and card["action_line"] == caution and card["lasa"] == caution
+        assert result["allowlist_flags"] == []
+    # two such brands on one line: both cautions reach the card
+    both = app.run_unified_clinical_audit(_CLEAR_CHART, _order("Atrovent 500 mcg neb and Tab. Lovenox 500 mg PO OD"))
+    card = both["order_cards"][0]
+    assert ATROVENT_CAUTION in card["action_line"] and LOVENOX_CAUTION in card["action_line"]
+    assert len(both["brand_cautions"]) == 2
 
 
 @pytest.mark.parametrize("text, molecule", LOVENOX_READINGS)
@@ -523,7 +602,8 @@ def test_python_and_android_resolve_the_same_text_the_same_way():
 def test_python_and_android_read_lovenox_the_same_way():
     from tests.test_python_js_parity import run_core, run_js
 
-    texts = [t for t, _m in LOVENOX_READINGS] + ["Inj. Clexane 40 mg SC OD", "Tab. Leflox 500 mg PO OD"]
+    texts = [t for t, _m in LOVENOX_READINGS] + [t for t, _m, _c in DRAP_DEFAULT_READINGS] + [
+        "Inj. Clexane 40 mg SC OD", "Tab. Leflox 500 mg PO OD", "Atrovnt 500 mcg neb", "Tab. Epivr 150 mg"]
     js = run_core(f"{json.dumps(texts)}.map(t => [resolvePakistaniBrands(t), findCrossMarketCollisions(t)])")
     for text, (resolved, hits) in zip(texts, js):
         ours = resolve_pakistani_brands(text)
@@ -541,6 +621,17 @@ def test_python_and_android_read_lovenox_the_same_way():
         assert card[1] == "CAUTION" and card[2] == LOVENOX_CAUTION
         assert sorted(rt.cross_market_collision_flags(case["actions"])) == sorted(
             f"{rt.COLLISION_TAG}:{c[0]}" for c in theirs["brandCautions"])
+    # the DRAP-listed collision brands: same status, caution and card text as the Streamlit audit
+    listed = [{"ctx": _CLEAR_CHART, "actions": _order(t, "hold_medication" if t.startswith("Hold ") else "place_medication_order")}
+              for t, _m, _c in DRAP_DEFAULT_READINGS]
+    listed.append({"ctx": _CLEAR_CHART, "actions": _order("Atrovent 500 mcg neb and Tab. Lovenox 500 mg PO OD")})
+    expected = [[c] for _t, _m, c in DRAP_DEFAULT_READINGS] + [[ATROVENT_CAUTION, LOVENOX_CAUTION]]
+    for case, cautions, theirs in zip(listed, expected, run_js(listed)):
+        assert theirs["status"] == "caution", case
+        assert [c[4] for c in theirs["brandCautions"]] == cautions
+        assert theirs["allowlist"] == []
+        assert theirs["cards"][0][1] == "CAUTION" and theirs["cards"][0][2] == " ".join(cautions)
+        assert not any(m in c[3] for c in theirs["brandCautions"] for m in ("ipratropium", "lamivudine"))
 
 
 @needs_node

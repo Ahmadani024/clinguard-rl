@@ -51,8 +51,14 @@ def _load_formulary(path: Path = _DATA_FILE) -> tuple[dict, frozenset, dict, dic
         if name not in brands:
             raise ValueError(f"cross-market collision {name!r} is not a formulary brand")
         other = entry.get("pakistan", {})
-        if not other.get("generics") or not str(entry.get("caution", "")).strip():
+        if (
+            not other.get("generics")
+            or not str(entry.get("caution", "")).strip()
+            or entry.get("default_reading") not in ("international", "pakistan")
+        ):
             raise ValueError(f"cross-market collision {name!r} is incomplete")
+        if entry["default_reading"] == "pakistan" and brands[name]["generics"] != list(other["generics"]):
+            raise ValueError(f"cross-market collision {name!r} does not match its formulary entry")
     return brands, baseline, dict(doc.get("meta", {})), collisions
 
 
@@ -380,7 +386,9 @@ def _exact_cached(text: str) -> tuple:
 
 
 # A brand name that is one drug in Pakistan's register and another abroad (PK_BRAND_COLLISIONS).
-# The benchmarked, fail-safe reading stands unless the order itself says the Pakistani form:
+# Most entries resolve to what DRAP lists, the only sourced composition, and only add a caution.
+# A physician-benchmarked brand (Lovenox) is the exception: its default is the benchmarked
+# reading, which stands unless the order itself says the Pakistani form:
 # a tablet word right before the name, or a tablet or oral word right after the name and its
 # strength (and then only the end, a number or a frequency, never another drug's name). A
 # route written for another drug in the same text never counts, and any parenteral word
@@ -398,8 +406,14 @@ _PARENTERAL_RX = re.compile(
 )
 
 
-def _collision_reading(norm: str, start: int, end: int) -> str:
-    """"pakistan" when the order states the oral form of a collision brand, else "international"."""
+def _collision_reading(entry: dict, norm: str, start: int, end: int) -> str:
+    """Which drug a collision brand resolves to in this text: "pakistan" or "international".
+
+    An entry whose default is the DRAP listing always reads "pakistan". A benchmarked entry
+    reads "pakistan" only when the order states the oral form, else "international".
+    """
+    if entry["default_reading"] == "pakistan":
+        return "pakistan"
     if _PARENTERAL_RX.search(norm):
         return "international"
     if _TABLET_BEFORE_RX.search(norm[:start]) or _ORAL_AFTER_RX.match(norm[end:]):
@@ -417,7 +431,7 @@ def find_cross_market_collisions(text: str) -> list[dict]:
             continue
         if norm is None:
             norm = _normalize_for_match(text)
-        reading = _collision_reading(norm, start, end)
+        reading = _collision_reading(entry, norm, start, end)
         found.append({
             "brand": brand.title(),
             "reading": reading,
@@ -440,7 +454,8 @@ def resolve_pakistani_brands(text: str) -> dict:
         if collision is not None:
             if norm is None:
                 norm = _normalize_for_match(text)
-            if _collision_reading(norm, start, end) == "pakistan":
+            # Only a benchmarked brand switches entry; the others already hold the DRAP listing.
+            if collision["default_reading"] == "international" and _collision_reading(collision, norm, start, end) == "pakistan":
                 meta = collision["pakistan"]
         detected.append({
             "brand": brand.title(),

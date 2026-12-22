@@ -821,7 +821,7 @@ def off_formulary_detail(target: str) -> str:
 
 
 def collect_brand_cautions(valid_actions: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Cross-market name collisions (Lovenox) on any medication line, ordered or held."""
+    """Cross-market name collisions (Lovenox, Atrovent, Epivir) on any medication line, ordered or held."""
     found: list[dict[str, Any]] = []
     for act in valid_actions:
         if act.get("action") not in ("place_medication_order", "hold_medication"):
@@ -982,7 +982,11 @@ def annotate_order_cards(
     the text in its details. A rule-gap note never changes a badge: it replaces the
     "safe to proceed" line of a clear card with what was and was not checked.
     """
-    lasa = {hit["target"]: hit["caution"] for hit in brand_cautions}
+    lasa: dict[str, str] = {}
+    for hit in brand_cautions:  # one line may name two such brands: show every caution
+        seen = lasa.get(hit["target"], "")
+        if hit["caution"] not in seen:
+            lasa[hit["target"]] = f"{seen} {hit['caution']}".strip()
     gaps = {note[len(RULE_GAP_TAG) + 1:].rsplit("::", 1)[0]: rule_gap_line(note) for note in info_notes}
     for card in cards:
         target = card["target"]

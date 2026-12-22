@@ -109,7 +109,8 @@ vocabulary does not cover yet. Skin-only products are outside this formulary by 
 
 Two more names in the index are not the product a reader may expect from the international name:
 "Atrovent 1ml Injection" (SIZA International) is listed as atropine, and "Epivir Tablets" (Genome)
-as emtricitabine + tenofovir. Neither is a benchmarked brand; they are entered as DRAP lists them.
+as emtricitabine + tenofovir. Neither is a benchmarked brand. Both now carry a caution (see
+"Atrovent and Epivir" below).
 
 ### Lovenox: one name, two drugs
 
@@ -129,6 +130,51 @@ Clexane in Pakistan. The maintainer's decision, as implemented:
   not count, and any parenteral word anywhere in the text keeps enoxaparin.
 - The table is reviewed data (`data/formulary/cross_market_collisions.json`), copied into the
   runtime file and the Android asset, and checked by the build against the DRAP listing.
+
+### Atrovent and Epivir: DRAP lists another drug than the name means abroad
+
+| Name | DRAP listing (registration) | International meaning |
+|---|---|---|
+| Atrovent | atropine 1 mg injection, SIZA International (009094) | ipratropium inhaler and nebuliser solution |
+| Epivir | emtricitabine + tenofovir tablets, Genome (078450) | lamivudine |
+
+The maintainer asked for the Lovenox treatment for both. As implemented:
+
+- **Reading.** Both resolve to what DRAP lists, whatever route is written. That is the only
+  composition with a scraped source, and in both cases it is also the reading whose hazards are
+  worse to miss (systemic atropine against inhaled ipratropium; tenofovir, which is hard on the
+  kidney, against lamivudine). There is no route switch as for Lovenox: the international
+  meaning has no scraped source, so the table stores it only as a name for the caution text
+  (`named_in_caution`) and the build refuses an entry that gives it molecules.
+- **Caution.** Whenever the name is entered, ordered or held, in Python, Streamlit and Android:
+  "Cross-market brand collision: Atrovent is Atropine (SIZA International) in Pakistan DRAP and
+  Ipratropium internationally — confirm generic name." and "Cross-market brand collision: Epivir
+  is Emtricitabine + Tenofovir (Genome) in Pakistan DRAP and Lamivudine internationally — confirm
+  generic name." The audit status becomes CAUTION. The wording follows the maintainer's Lovenox
+  text; the international names in it come from general pharmacology, not from a scraped
+  source, and need a physician's check.
+- **No hazard rules either way.** ClinGuard has no class or hazard rule for atropine,
+  emtricitabine, tenofovir, ipratropium or lamivudine, so the reading changes the composition
+  shown, not a verdict. The "no safety rules" line appears as for any such brand.
+- **Tests.** 11 parametrised readings (inhaler, nebuliser, injection, tablet, oral solution, a
+  held line), the grounding check, one-letter typos, two collision brands on one line, and the
+  same cases through the Android page's JS.
+
+### How these three were found, and what may remain
+
+Lovenox was found by a systematic check: the build compares each of the 190 benchmarked brands
+with the DRAP row of the same name. 73 are in the index; 72 agree and Lovenox does not.
+
+Atrovent and Epivir were not found by a check. They are not benchmarked brands, so nothing
+compares them with anything; they were recognised by eye while reading build output. The other
+6,511 added names have had no such comparison, so more names of this kind may be in the
+formulary unnoticed. Each still resolves to DRAP's printed composition, which is correct for
+the product registered in Pakistan; the risk is a reader who means the international product.
+
+A systematic check is possible and is not built: compare every added name with an international
+brand register (for example the FDA's product list or the UK medicines dictionary), list the
+names whose ingredients differ, and have a physician review that list before any entry is added
+to the collision table.
 
 ### Longer forms of benchmarked brands
 
@@ -262,5 +308,5 @@ and a trainer run.
 1. **Allowlist.** Which of the newly seen molecules the hospital allowlist and the rule engine
    should cover; until then their brands carry the "no safety rules" line.
 2. **More sources.** Brands outside DRAP's price index need a second source and its terms checked.
-3. **Other look-alike names.** Atrovent and Epivir (above) are not benchmarked brands; say if they
-   should get a caution like Lovenox.
+3. **Other look-alike names.** Atrovent and Epivir now carry a caution. No systematic check
+   covers the other added names; see "How these three were found, and what may remain".

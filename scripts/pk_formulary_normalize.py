@@ -502,23 +502,38 @@ def collect_corpus_lines(repo: Path = REPO_ROOT, include_src: bool = True) -> li
 def load_collisions(baseline: dict[str, dict], path: Path = COLLISIONS_FILE) -> dict[str, dict]:
     """Reviewed cross-market name collisions, checked against the benchmarked formulary.
 
-    Each entry names a benchmarked brand, keeps that brand's own molecules as the default
-    (fail-safe) reading, and carries the second reading and the caution text to show.
+    Two kinds of entry, both with the caution text to show:
+
+    * a benchmarked brand keeps its own molecules as the default reading
+      (``default_reading: international``) and carries the DRAP reading as the second one;
+    * any other brand resolves to what DRAP lists (``default_reading: pakistan``). Its
+      international meaning is a name for the caution text only (``named_in_caution``): it
+      has no scraped source, so it must not carry molecules a resolver could use.
     """
     if not path.exists():
         return {}
     table = json.loads(path.read_text(encoding="utf-8"))["collisions"]
     for brand, entry in table.items():
-        if brand not in baseline:
-            raise ValueError(f"collision entry {brand!r} is not a benchmarked brand")
-        default = entry[entry["default_reading"]]["generics"]
-        if molecules_of(default) != molecules_of(baseline[brand]["generics"]):
-            raise ValueError(f"collision entry {brand!r}: the default reading must be the benchmarked one")
         other = entry["pakistan"]
-        if not other.get("generics") or other.get("route") != "oral" or not isinstance(other.get("is_fdc"), bool):
+        if not other.get("generics") or not other.get("drap_reg_numbers"):
             raise ValueError(f"collision entry {brand!r}: the Pakistani reading is incomplete")
         if not str(entry.get("caution", "")).strip():
             raise ValueError(f"collision entry {brand!r} has no caution text")
+        if entry.get("default_reading") == "international":
+            if brand not in baseline:
+                raise ValueError(f"collision entry {brand!r}: only a benchmarked brand may default to its international reading")
+            if molecules_of(entry["international"]["generics"]) != molecules_of(baseline[brand]["generics"]):
+                raise ValueError(f"collision entry {brand!r}: the default reading must be the benchmarked one")
+            if other.get("route") != "oral" or not isinstance(other.get("is_fdc"), bool):
+                raise ValueError(f"collision entry {brand!r}: the Pakistani reading is incomplete")
+        elif entry.get("default_reading") == "pakistan":
+            if brand in baseline:
+                raise ValueError(f"collision entry {brand!r}: a benchmarked brand keeps its benchmarked reading")
+            abroad = entry.get("international", {})
+            if "generics" in abroad or not str(abroad.get("named_in_caution", "")).strip():
+                raise ValueError(f"collision entry {brand!r}: the international name is for the caution text only")
+        else:
+            raise ValueError(f"collision entry {brand!r} has no valid default_reading")
     return table
 
 
@@ -806,7 +821,19 @@ def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseli
 
     # Reviewed name collisions: the DRAP listing must agree with what the table says DRAP lists.
     collisions = load_collisions(baseline)
-    for brand, entry in collisions.items():
+    for brand, entry in list(collisions.items()):
+        if entry["default_reading"] == "pakistan":
+            listed = provenance.get(brand)
+            if brand not in brands or listed is None:
+                # Not in this snapshot (a partial or test snapshot): the runtime table cannot
+                # carry it. The validator fails a real build whose table differs from the file.
+                del collisions[brand]
+                continue
+            if brands[brand]["generics"] != list(entry["pakistan"]["generics"]):
+                raise ValueError(f"collision entry {brand!r} does not match the DRAP listing {brands[brand]['generics']}")
+            if not set(entry["pakistan"]["drap_reg_numbers"]) <= set(listed["reg_numbers"]):
+                raise ValueError(f"collision entry {brand!r} names a registration DRAP does not list for it")
+            continue
         check = baseline_checks.get(brand)
         if check and molecules_of(check["drap_generics"]) != molecules_of(entry["pakistan"]["generics"]):
             raise ValueError(f"collision entry {brand!r} does not match the DRAP listing {check['drap_generics']}")
