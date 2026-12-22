@@ -42,7 +42,11 @@ from src.rewards.clinical_safety_v3 import (
     extract_think_and_actions,
 )
 from src.rewards.clinical_text import normalize_clinical_text
-from src.rewards.pk_brands import PK_BRAND_DB, baseline_generics, resolve_pakistani_brands
+from src.rewards.pk_brands import (
+    PK_BRAND_DB,
+    baseline_generics,
+    resolve_pakistani_brands,
+)
 
 SYSTEM_PROMPT_RUNTIME = (
     "You are ClinGuard, a neuro-symbolic clinical medication safety agent for inpatient and outpatient care in Pakistan.\n"
