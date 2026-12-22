@@ -980,6 +980,8 @@ class _StandInStack:
                     state.global_step = step
                     for cb in self.callbacks:
                         cb.on_log(self.args, state, None, logs={"loss": 1.0 / step, "learning_rate": 1e-4})
+                for cb in self.callbacks:
+                    cb.on_log(self.args, state, None, logs={"train_runtime": 1.0, "train_loss": 0.5})
 
         class GRPOTrainer:
             def __init__(self, model, processing_class, reward_funcs, args, train_dataset, callbacks=None):
@@ -1089,6 +1091,7 @@ def test_v3_4_sft_stage_wiring_with_stand_in_stack(tmp_path, monkeypatch, capsys
 
     printed = capsys.readouterr().out
     assert "step 1/3" in printed and "step 3/3" in printed and "loss" in printed  # a line per step
+    assert printed.count("] step ") == 3 and "training finished after 3 steps" in printed
     assert "Completion-only masking verified" in printed
 
 

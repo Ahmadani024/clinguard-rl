@@ -625,8 +625,12 @@ def _make_progress_callback(tag: str, total_steps: int | None = None):
             _say(f"[{tag}] training started: {state.max_steps or total_steps or '?'} optimiser steps planned.")
 
         def on_log(self, args, state, control, logs=None, **kwargs):
-            total = state.max_steps or total_steps
-            _say(format_progress_line(tag, state.global_step, total, logs or {}, (time.time() - self.t0) / 60))
+            logs = logs or {}
+            minutes = (time.time() - self.t0) / 60
+            if "train_runtime" in logs:  # the trainer's closing summary, not a step
+                _say(f"[{tag}] training finished after {state.global_step} steps, {minutes:.1f} min, {_vram_note()}")
+                return
+            _say(format_progress_line(tag, state.global_step, state.max_steps or total_steps, logs, minutes))
 
         def on_save(self, args, state, control, **kwargs):
             _say(f"[{tag}] checkpoint saved at step {state.global_step} -> {args.output_dir}")
