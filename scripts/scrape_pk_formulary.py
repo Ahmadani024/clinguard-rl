@@ -50,19 +50,30 @@ def page_url(page: int) -> str:
     return f"{BASE_URL}?page={page}"
 
 
-def _http_get(url: str, timeout: float = 45.0) -> bytes:
+def _http_get(url: str, timeout: float = 45.0, attempts: int = 4) -> bytes:
+    """GET one page. Network hiccups (DNS, resets) are retried slowly; HTTP answers are not."""
     if not url.startswith("https://e.dra.gov.pk/"):
         raise ValueError(f"refusing to fetch outside the DRAP index: {url}")
     request = urllib.request.Request(
         url,
         headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain;q=0.9,*/*;q=0.8", "Accept-Encoding": "gzip"},
     )
-    # https only and the host is checked above, so the scheme audit does not apply.
-    with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
-        body = response.read()
-        if response.headers.get("Content-Encoding", "").lower() == "gzip":
-            body = gzip.decompress(body)
-        return body
+    for attempt in range(1, attempts + 1):
+        try:
+            # https only and the host is checked above, so the scheme audit does not apply.
+            with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
+                body = response.read()
+                if response.headers.get("Content-Encoding", "").lower() == "gzip":
+                    body = gzip.decompress(body)
+                return body
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            if attempt == attempts:
+                raise
+            print(f"  network error on attempt {attempt} ({exc}); waiting before retry", flush=True)
+            time.sleep(10 * attempt)
+    raise RuntimeError("unreachable")
 
 
 def robots_allows(url: str) -> bool:
