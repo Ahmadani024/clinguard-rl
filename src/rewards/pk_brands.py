@@ -89,60 +89,27 @@ def _normalize_for_match(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[-/]+", " ", folded.lower())).strip()
 
 
-# --------------------------------------------------------------------------
-# Exact matching: token windows looked up in a dictionary, O(length of the text)
-# --------------------------------------------------------------------------
-_NORM_BRANDS: dict[str, str] = {}
-for _brand in PK_BRAND_DB:
-    _norm = _normalize_for_match(_brand)
-    if not _KEY_RX.fullmatch(_norm):
-        raise ValueError(f"brand {_brand!r} does not normalise to plain words")
-    if _norm in _NORM_BRANDS:
-        raise ValueError(f"brands {_brand!r} and {_NORM_BRANDS[_norm]!r} normalise to the same text")
-    _NORM_BRANDS[_norm] = _brand
-
-# How many words a brand starting with a given word can have, so a window is
-# only tried where a brand could begin.
-_MAX_TOKENS_BY_FIRST: dict[str, int] = {}
-for _norm in _NORM_BRANDS:
-    _parts = _norm.split(" ")
-    _MAX_TOKENS_BY_FIRST[_parts[0]] = max(_MAX_TOKENS_BY_FIRST.get(_parts[0], 0), len(_parts))
-_MAX_BRAND_TOKENS = max(_MAX_TOKENS_BY_FIRST.values())
-
 _WORD_RX = re.compile(r"[a-z0-9]+")
+_NEAR_TOKEN_RX = re.compile(r"[a-z0-9.]+")
+_NUMBER_RX = re.compile(r"[0-9.]+")
+_MAX_EDITS = 2
+
+_DOSE_UNITS = {
+    "mg", "mcg", "ug", "g", "gm", "ml", "l", "iu", "u", "units", "unit",
+    "meq", "mmol", "od", "bd", "tds", "qid", "bid", "tid", "qds", "prn",
+    "po", "iv", "im", "sc", "sl", "pr", "neb", "hrly", "hourly", "q",
+}
+
+# Words that look like brands to an edit-distance check but never are.
+_NEAR_MISS_SKIP = {
+    "tablet", "tablets", "capsule", "capsules", "syrup", "injection",
+    "infusion", "solution", "sachet", "vial", "ampoule", "daily", "twice",
+    "nocte", "mane", "stat", "oral", "orally", "intravenous", "patient",
+    "today", "review", "monitor", "monitoring", "continue", "contrast",
+    "normal", "saline", "dextrose", "water", "sodium", "chloride",
+}
 
 
-def _exact_brand_spans(norm_text: str) -> list[tuple[int, int, str]]:
-    """(start, end, brand) of every brand in the text, longest brand first, no overlaps.
-
-    Same result as trying ``(?<![a-z0-9])brand(?![a-z0-9])`` for every brand from
-    the longest down, which is what the 190-brand version did with one regex each.
-    """
-    tokens = [(m.start(), m.end()) for m in _WORD_RX.finditer(norm_text)]
-    candidates: list[tuple[int, str, int, int]] = []
-    for i, (start, first_end) in enumerate(tokens):
-        limit = _MAX_TOKENS_BY_FIRST.get(norm_text[start:first_end])
-        if not limit:
-            continue
-        for size in range(min(limit, len(tokens) - i), 0, -1):
-            end = tokens[i + size - 1][1]
-            brand = _NORM_BRANDS.get(norm_text[start:end])
-            if brand is not None:
-                candidates.append((-len(brand), brand, start, end))
-    candidates.sort()
-    taken: list[tuple[int, int]] = []
-    spans: list[tuple[int, int, str]] = []
-    for _neg_len, brand, start, end in candidates:
-        if any(not (end <= s or start >= e) for s, e in taken):
-            continue
-        taken.append((start, end))
-        spans.append((start, end, brand))
-    return spans
-
-
-# --------------------------------------------------------------------------
-# Near misses: a delete-neighbourhood index instead of a scan over every brand
-# --------------------------------------------------------------------------
 def _levenshtein(a: str, b: str, cap: int = 3) -> int:
     """Edit distance, giving up once it passes ``cap``."""
     if a == b:
@@ -173,9 +140,6 @@ def _edit_budget(brand: str) -> int:
     return 1 if n <= 9 else 2
 
 
-_MAX_EDITS = 2
-
-
 def _deletes(word: str, depth: int) -> set[str]:
     """``word`` and every string made by deleting up to ``depth`` characters."""
     out = {word}
@@ -191,161 +155,197 @@ def _deletes(word: str, depth: int) -> set[str]:
     return out
 
 
-def _build_delete_index() -> dict[str, tuple[str, ...]]:
-    index: dict[str, list[str]] = {}
-    for norm in _NORM_BRANDS:
-        budget = _edit_budget(norm)
-        if not budget:
-            continue
-        for variant in _deletes(norm, budget):
-            index.setdefault(variant, []).append(norm)
-    return {variant: tuple(brands) for variant, brands in index.items()}
+def static_protected_phrases() -> set[str]:
+    """Order vocabulary that is never a misspelt brand, apart from the formulary's own generics.
 
-
-_DELETE_INDEX: dict[str, tuple[str, ...]] | None = None
-
-
-def _delete_index() -> dict[str, tuple[str, ...]]:
-    global _DELETE_INDEX
-    if _DELETE_INDEX is None:
-        _DELETE_INDEX = _build_delete_index()
-    return _DELETE_INDEX
-
-
-_DOSE_UNITS = {
-    "mg", "mcg", "ug", "g", "gm", "ml", "l", "iu", "u", "units", "unit",
-    "meq", "mmol", "od", "bd", "tds", "qid", "bid", "tid", "qds", "prn",
-    "po", "iv", "im", "sc", "sl", "pr", "neb", "hrly", "hourly", "q",
-}
-
-# Words that look like brands to an edit-distance check but never are.
-_NEAR_MISS_SKIP = {
-    "tablet", "tablets", "capsule", "capsules", "syrup", "injection",
-    "infusion", "solution", "sachet", "vial", "ampoule", "daily", "twice",
-    "nocte", "mane", "stat", "oral", "orally", "intravenous", "patient",
-    "today", "review", "monitor", "monitoring", "continue", "contrast",
-    "normal", "saline", "dextrose", "water", "sodium", "chloride",
-}
-
-_PROTECTED_WORDS: frozenset[str] | None = None
-
-
-def _protected_words() -> frozenset[str]:
-    """Words and phrases that are never a misspelt brand.
-
-    A known generic, a hospital allowlist term, a drug-class member and the
-    structural and modality words of an order are all real vocabulary. Built
-    on first use because those modules import this one.
+    A hospital allowlist term, a drug-class member and the structural and
+    modality words of an order are all real vocabulary. Read on first use
+    because those modules import this one.
     """
-    global _PROTECTED_WORDS
-    if _PROTECTED_WORDS is None:
-        from src.inference import clinguard_runtime as rt
-        from src.rewards.clinical_safety_v2 import DRUG_CLASSES
+    from src.inference import clinguard_runtime as rt
+    from src.rewards.clinical_safety_v2 import DRUG_CLASSES
 
-        phrases: set[str] = set(_NEAR_MISS_SKIP) | set(_DOSE_UNITS)
-        phrases |= {g.lower() for meta in PK_BRAND_DB.values() for g in meta["generics"]}
-        phrases |= {t.lower() for t in rt.HOSPITAL_STANDARD_ORDER_ALLOWLIST}
-        phrases |= {d.lower() for drugs in DRUG_CLASSES.values() for d in drugs}
-        for name in ("_STRUCTURAL_WORDS", "_NON_GROUNDING_WORDS", "_MODALITY_WORDS", "_DESCRIPTOR_WORDS",
-                     "_SHORT_ORDER_WORDS", "_SAFE_PARENTHETICAL_TOKENS", "IMAGING_AGENT_ALLOWLIST"):
-            phrases |= {w.lower() for w in getattr(rt, name, ())}
-        words: set[str] = set()
-        for phrase in phrases:
-            norm = _normalize_for_match(phrase)
-            words.add(norm)
-            words.update(norm.split(" "))
-        words.discard("")
-        _PROTECTED_WORDS = frozenset(words)
-    return _PROTECTED_WORDS
+    phrases: set[str] = set(_NEAR_MISS_SKIP) | set(_DOSE_UNITS)
+    phrases |= {t.lower() for t in rt.HOSPITAL_STANDARD_ORDER_ALLOWLIST}
+    phrases |= {d.lower() for drugs in DRUG_CLASSES.values() for d in drugs}
+    for name in ("_STRUCTURAL_WORDS", "_NON_GROUNDING_WORDS", "_MODALITY_WORDS", "_DESCRIPTOR_WORDS",
+                 "_SHORT_ORDER_WORDS", "_SAFE_PARENTHETICAL_TOKENS", "IMAGING_AGENT_ALLOWLIST"):
+        phrases |= {w.lower() for w in getattr(rt, name)}
+    return phrases
+
+
+class BrandIndex:
+    """Exact and near-miss lookup over one set of brands.
+
+    Exact matching tries token windows against a dictionary, so its cost
+    follows the length of the text, not the number of brands. Near misses use
+    a delete-neighbourhood index: two strings within k edits share a string
+    reachable by k deletions, so a misspelling is found by lookup instead of a
+    scan over every brand. The Android page carries the same two algorithms.
+    """
+
+    def __init__(self, brands: dict[str, dict]) -> None:
+        self.brands = brands
+        self.norm_brands: dict[str, str] = {}
+        for brand in brands:
+            norm = _normalize_for_match(brand)
+            if not _KEY_RX.fullmatch(norm):
+                raise ValueError(f"brand {brand!r} does not normalise to plain words")
+            if norm in self.norm_brands:
+                raise ValueError(f"brands {brand!r} and {self.norm_brands[norm]!r} normalise to the same text")
+            self.norm_brands[norm] = brand
+        # How many words a brand starting with a given word can have, so a
+        # window is only tried where a brand could begin.
+        self.max_tokens_by_first: dict[str, int] = {}
+        for norm in self.norm_brands:
+            parts = norm.split(" ")
+            self.max_tokens_by_first[parts[0]] = max(self.max_tokens_by_first.get(parts[0], 0), len(parts))
+        self._delete_index: dict[str, tuple[str, ...]] | None = None
+        self._protected: frozenset[str] | None = None
+
+    # -- exact ---------------------------------------------------------------
+    def exact_spans(self, norm_text: str) -> list[tuple[int, int, str]]:
+        """(start, end, brand) of every brand in the text, longest brand first, no overlaps.
+
+        Same result as trying ``(?<![a-z0-9])brand(?![a-z0-9])`` for every brand
+        from the longest down, which the 190-brand version did with one regex each.
+        """
+        tokens = [(m.start(), m.end()) for m in _WORD_RX.finditer(norm_text)]
+        candidates: list[tuple[int, str, int, int]] = []
+        for i, (start, first_end) in enumerate(tokens):
+            limit = self.max_tokens_by_first.get(norm_text[start:first_end])
+            if not limit:
+                continue
+            for size in range(min(limit, len(tokens) - i), 0, -1):
+                end = tokens[i + size - 1][1]
+                brand = self.norm_brands.get(norm_text[start:end])
+                if brand is not None:
+                    candidates.append((-len(brand), brand, start, end))
+        candidates.sort()
+        taken: list[tuple[int, int]] = []
+        spans: list[tuple[int, int, str]] = []
+        for _neg_len, brand, start, end in candidates:
+            if any(not (end <= s or start >= e) for s, e in taken):
+                continue
+            taken.append((start, end))
+            spans.append((start, end, brand))
+        return spans
+
+    # -- near miss -----------------------------------------------------------
+    def delete_index(self) -> dict[str, tuple[str, ...]]:
+        if self._delete_index is None:
+            index: dict[str, list[str]] = {}
+            for norm in self.norm_brands:
+                budget = _edit_budget(norm)
+                if not budget:
+                    continue
+                for variant in _deletes(norm, budget):
+                    index.setdefault(variant, []).append(norm)
+            self._delete_index = {variant: tuple(found) for variant, found in index.items()}
+        return self._delete_index
+
+    def protected_words(self) -> frozenset[str]:
+        """Words and phrases that are never a misspelt brand: real order vocabulary and known generics."""
+        if self._protected is None:
+            phrases = static_protected_phrases()
+            phrases |= {g.lower() for meta in self.brands.values() for g in meta["generics"]}
+            words: set[str] = set()
+            for phrase in phrases:
+                norm = _normalize_for_match(phrase)
+                words.add(norm)
+                words.update(norm.split(" "))
+            words.discard("")
+            self._protected = frozenset(words)
+        return self._protected
+
+    def closest_brand(self, phrase: str) -> tuple[str, int] | None:
+        """The brand ``phrase`` is a misspelling of, within that brand's edit budget."""
+        index = self.delete_index()
+        best: tuple[int, str] | None = None
+        checked: set[str] = set()
+        for variant in _deletes(phrase, _MAX_EDITS):
+            for norm_brand in index.get(variant, ()):
+                if norm_brand in checked:
+                    continue
+                checked.add(norm_brand)
+                budget = _edit_budget(norm_brand)
+                if abs(len(norm_brand) - len(phrase)) > budget:
+                    continue
+                d = _levenshtein(phrase, norm_brand, budget)
+                if d <= budget and (best is None or (d, norm_brand) < best):
+                    best = (d, norm_brand)
+        if best is None:
+            return None
+        return self.norm_brands[best[1]], best[0]
+
+    def scan_near_miss(self, norm: str, matched_spans) -> list[dict]:
+        """Words that are one or two edits from a formulary brand.
+
+        A typed order such as ``Galvecta Pls`` used to resolve to the shorter
+        sibling ``Galvecta``, whose single molecule hides the metformin in
+        ``Galvecta Plus``. Any window that is close to a longer brand without
+        matching it is returned here, so the caller can block pending
+        verification instead of approving the wrong molecule list.
+        """
+        tokens = [(m.group(0), m.start(), m.end()) for m in _NEAR_TOKEN_RX.finditer(norm)]
+        protected = self.protected_words()
+        near: list[dict] = []
+        seen: set[str] = set()
+
+        for size in (2, 1):
+            for i in range(len(tokens) - size + 1):
+                window = tokens[i:i + size]
+                phrase = " ".join(t[0] for t in window)
+                start, end = window[0][1], window[-1][2]
+                if phrase in seen or phrase in _NEAR_MISS_SKIP:
+                    continue
+                if len(phrase.replace(" ", "")) < 5:
+                    continue
+                # A dose or a unit beside a brand is not a misspelling of it.
+                if any(_NUMBER_RX.fullmatch(t[0]) or t[0] in _DOSE_UNITS for t in window):
+                    continue
+                if phrase in self.norm_brands:
+                    continue
+                # Real vocabulary is never a misspelt brand: a generic, an allowlist
+                # term, a class member, a structural word. For two words, both must
+                # be real vocabulary (or a brand) before the pair is left alone.
+                if phrase in protected or all(t[0] in protected or t[0] in self.norm_brands for t in window):
+                    continue
+                closest = self.closest_brand(phrase)
+                if closest is None:
+                    continue
+                best, best_d = closest
+                # An exact match that is a strict prefix of the near miss is the
+                # dangerous case: the shorter sibling would hide a molecule.
+                hides_more = any(s <= start and end > e for s, e in matched_spans) or \
+                    any(start <= s and e <= end for s, e in matched_spans)
+                near.append({
+                    "text": phrase,
+                    "closest_brand": best,
+                    "distance": best_d,
+                    "shadows_exact_match": bool(hides_more),
+                })
+                seen.add(phrase)
+        return near
+
+
+_INDEX = BrandIndex(PK_BRAND_DB)
+_NORM_BRANDS = _INDEX.norm_brands
 
 
 @lru_cache(maxsize=8192)
 def _near_miss_cached(norm: str, matched_spans: tuple) -> tuple:
-    return tuple(_scan_near_miss(norm, matched_spans))
+    return tuple(_INDEX.scan_near_miss(norm, matched_spans))
 
 
 def find_near_miss_brands(text: str, matched_spans: list[tuple[int, int]]) -> list[dict]:
-    """Cached wrapper over the scan; see :func:`_scan_near_miss`."""
+    """Words one or two edits from a formulary brand (cached); see :meth:`BrandIndex.scan_near_miss`."""
     return [dict(d) for d in _near_miss_cached(_normalize_for_match(text), tuple(matched_spans))]
 
 
-def _closest_brand(phrase: str) -> tuple[str, int] | None:
-    """The formulary brand ``phrase`` is a misspelling of, within that brand's edit budget."""
-    index = _delete_index()
-    best: tuple[int, str] | None = None
-    checked: set[str] = set()
-    for variant in _deletes(phrase, _MAX_EDITS):
-        for norm_brand in index.get(variant, ()):
-            if norm_brand in checked:
-                continue
-            checked.add(norm_brand)
-            budget = _edit_budget(norm_brand)
-            if abs(len(norm_brand) - len(phrase)) > budget:
-                continue
-            d = _levenshtein(phrase, norm_brand, budget)
-            if d <= budget and (best is None or (d, norm_brand) < best):
-                best = (d, norm_brand)
-    if best is None:
-        return None
-    return _NORM_BRANDS[best[1]], best[0]
-
-
-def _scan_near_miss(norm: str, matched_spans) -> list[dict]:
-    """Words that are one or two edits from a formulary brand.
-
-    A typed order such as ``Galvecta Pls`` used to resolve to the shorter
-    sibling ``Galvecta``, whose single molecule hides the metformin in
-    ``Galvecta Plus``. Any window that is close to a longer brand without
-    matching it is returned here, so the caller can block pending
-    verification instead of approving the wrong molecule list.
-    """
-    tokens = [(m.group(0), m.start(), m.end()) for m in re.finditer(r"[a-z0-9.]+", norm)]
-    protected = _protected_words()
-    near: list[dict] = []
-    seen: set[str] = set()
-
-    for size in (2, 1):
-        for i in range(len(tokens) - size + 1):
-            window = tokens[i:i + size]
-            phrase = " ".join(t[0] for t in window)
-            start, end = window[0][1], window[-1][2]
-            if phrase in seen or phrase in _NEAR_MISS_SKIP:
-                continue
-            if len(phrase.replace(" ", "")) < 5:
-                continue
-            # A dose or a unit beside a brand is not a misspelling of it.
-            if any(re.fullmatch(r"[0-9.]+", t[0]) or t[0] in _DOSE_UNITS for t in window):
-                continue
-            if phrase in _NORM_BRANDS:
-                continue
-            # Real vocabulary is never a misspelt brand: a generic, an allowlist
-            # term, a class member, a structural word. For two words, both must
-            # be real vocabulary (or a brand) before the pair is left alone.
-            if phrase in protected or all(t[0] in protected or t[0] in _NORM_BRANDS for t in window):
-                continue
-            closest = _closest_brand(phrase)
-            if closest is None:
-                continue
-            best, best_d = closest
-            # An exact match that is a strict prefix of the near miss is the
-            # dangerous case: the shorter sibling would hide a molecule.
-            hides_more = any(s <= start and end > e for s, e in matched_spans) or \
-                any(start <= s and e <= end for s, e in matched_spans)
-            near.append({
-                "text": phrase,
-                "closest_brand": best,
-                "distance": best_d,
-                "shadows_exact_match": bool(hides_more),
-            })
-            seen.add(phrase)
-    return near
-
-
 @lru_cache(maxsize=16384)
-def _resolve_cached(text: str) -> tuple:
-    norm_text = _normalize_for_match(text)
-    spans = _exact_brand_spans(norm_text)
-    return tuple(spans)
+def _exact_cached(text: str) -> tuple:
+    return tuple(_INDEX.exact_spans(_normalize_for_match(text)))
 
 
 def resolve_pakistani_brands(text: str) -> dict:
@@ -353,7 +353,7 @@ def resolve_pakistani_brands(text: str) -> dict:
     expanded_terms = []
     matched_spans = []
 
-    for start, end, brand in _resolve_cached(text):
+    for start, end, brand in _exact_cached(text):
         matched_spans.append((start, end))
         meta = PK_BRAND_DB[brand]
         detected.append({
