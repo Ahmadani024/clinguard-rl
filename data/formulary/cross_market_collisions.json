@@ -1,0 +1,19 @@
+{
+ "_about": "Brand names that mean one drug in Pakistan's DRAP register and another drug internationally. Reviewed by hand; the build copies this table into the runtime formulary and checks it against the DRAP listing. The default reading is the fail-safe one. The caution text is shown whenever the name is entered.",
+ "collisions": {
+  "lovenox": {
+   "default_reading": "international",
+   "international": {"generics": ["enoxaparin"], "note": "Enoxaparin injection (sold as Clexane in Pakistan)"},
+   "pakistan": {
+    "generics": ["levofloxacin"],
+    "manufacturer": "Don Valley",
+    "category": "Fluoroquinolone Antibiotic",
+    "is_fdc": false,
+    "route": "oral",
+    "drap_product": "Lovenox Tablet",
+    "drap_reg_numbers": ["069370", "069371"]
+   },
+   "caution": "Cross-market brand collision: Lovenox is Levofloxacin (Don Valley) in Pakistan DRAP and Enoxaparin internationally — confirm generic name."
+  }
+ }
+}

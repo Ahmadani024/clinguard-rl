@@ -6,7 +6,7 @@ Security and safety fixes are applied to the latest `0.2.x` release on `main`.
 
 ## Privacy & Data Minimization
 
-- **Local-first execution:** Deterministic medication safety auditing (`clinical_safety_v2`) and the Pakistani formulary (`pk_brands`, 6,701 brands) execute entirely locally with no external network requests.
+- **Local-first execution:** Deterministic medication safety auditing (`clinical_safety_v2`) and the Pakistani formulary (`pk_brands`, 6,703 brands) execute entirely locally with no external network requests.
 - **Opt-in remote OCR:** Handwriting OCR via the Google Gemini API is disabled by default. When explicitly enabled by the user, only the uploaded order photo is transmitted for transcription—patient context, labs, and deterministic safety verdicts remain local.
 - **No PHI in issues, PRs, or screenshots:** Never submit real patient names, MRNs, phone numbers, CNICs, or identifiable clinical records in GitHub issues, pull requests, logs, or uploaded OCR photos. Use synthetic vignettes only.
 - **Mobile storage & backups:** On Android, OCR API keys are held in session memory only, local audit logging is off by default (storing only minimal non-PHI counters if enabled), temporary camera scan files are removed from cache after reading or cancellation, and cloud/device backups are disabled via `android:allowBackup="false"` and `data_extraction_rules.xml`.

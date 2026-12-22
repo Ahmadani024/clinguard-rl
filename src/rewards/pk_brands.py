@@ -24,7 +24,7 @@ _DATA_FILE = Path(__file__).resolve().parent / "data" / "pk_brands.json"
 _KEY_RX = re.compile(r"[a-z0-9]+(?: [a-z0-9]+)*")
 
 
-def _load_formulary(path: Path = _DATA_FILE) -> tuple[dict, frozenset, dict]:
+def _load_formulary(path: Path = _DATA_FILE) -> tuple[dict, frozenset, dict, dict]:
     """Read the formulary file. A malformed file stops the import: fail closed."""
     with path.open(encoding="utf-8") as handle:
         doc = json.load(handle)
@@ -46,10 +46,17 @@ def _load_formulary(path: Path = _DATA_FILE) -> tuple[dict, frozenset, dict]:
     missing = baseline - set(brands)
     if missing:
         raise ValueError(f"baseline brands missing from the formulary: {sorted(missing)[:5]}")
-    return brands, baseline, dict(doc.get("meta", {}))
+    collisions = dict(doc.get("cross_market_collisions", {}))
+    for name, entry in collisions.items():
+        if name not in brands:
+            raise ValueError(f"cross-market collision {name!r} is not a formulary brand")
+        other = entry.get("pakistan", {})
+        if not other.get("generics") or not str(entry.get("caution", "")).strip():
+            raise ValueError(f"cross-market collision {name!r} is incomplete")
+    return brands, baseline, dict(doc.get("meta", {})), collisions
 
 
-PK_BRAND_DB, PK_BASELINE_BRANDS, PK_FORMULARY_META = _load_formulary()
+PK_BRAND_DB, PK_BASELINE_BRANDS, PK_FORMULARY_META, PK_BRAND_COLLISIONS = _load_formulary()
 
 PK_BRAND_MAP = {k: v["generics"] for k, v in PK_BRAND_DB.items()}
 
@@ -326,6 +333,10 @@ class BrandIndex:
                     continue
                 if phrase in self.norm_brands:
                     continue
+                # Words inside an exact brand match were typed as that brand: "Acovir Dry" is
+                # not a misspelt "Acevir". Only a window that reaches past a match can hide one.
+                if any(s <= start and end <= e for s, e in matched_spans):
+                    continue
                 # Real vocabulary is never a misspelt brand: a generic, an allowlist
                 # term, a class member, a structural word. For two words, both must
                 # be real vocabulary (or a brand) before the pair is left alone.
@@ -368,14 +379,69 @@ def _exact_cached(text: str) -> tuple:
     return tuple(_INDEX.exact_spans(_normalize_for_match(text)))
 
 
+# A brand name that is one drug in Pakistan's register and another abroad (PK_BRAND_COLLISIONS).
+# The benchmarked, fail-safe reading stands unless the order itself says the Pakistani form:
+# a tablet word right before the name, or a tablet or oral word right after the name and its
+# strength (and then only the end, a number or a frequency, never another drug's name). A
+# route written for another drug in the same text never counts, and any parenteral word
+# anywhere in the text keeps the default.
+_TABLET_BEFORE_RX = re.compile(r"(?:^|[^a-z0-9])(?:tab|tabs|tablet|tablets)[ .]*$")
+_ORAL_AFTER_RX = re.compile(
+    r"^[ .]*(?:(?:\d[\d.,]*[ ]*(?:mg|mcg|gm|g)?|mg|mcg|gm|g)[ .]*)*"
+    r"(?:tab|tabs|tablet|tablets|po|oral|orally|per os|by mouth)(?![a-z0-9])[ .,;]*"
+    # ... and what follows is the end, a number or a frequency, never the next drug's name.
+    r"(?=$|\d|(?:od|bd|bid|tds|tid|qid|qds|daily|once|twice|stat|hs|prn|nocte|mane|for|x|q\d+h?)(?![a-z0-9]))"
+)
+_PARENTERAL_RX = re.compile(
+    r"(?:^|[^a-z0-9])(?:inj|injection|injectable|sc|s c|subcut|subcutaneous|subcutaneously|iv|i v|im|i m|"
+    r"syringe|pfs|infusion|ampoule|amp|vial)(?![a-z0-9])"
+)
+
+
+def _collision_reading(norm: str, start: int, end: int) -> str:
+    """"pakistan" when the order states the oral form of a collision brand, else "international"."""
+    if _PARENTERAL_RX.search(norm):
+        return "international"
+    if _TABLET_BEFORE_RX.search(norm[:start]) or _ORAL_AFTER_RX.match(norm[end:]):
+        return "pakistan"
+    return "international"
+
+
+def find_cross_market_collisions(text: str) -> list[dict]:
+    """Collision brands named in the text, with the reading taken and the caution to show."""
+    found: list[dict] = []
+    norm = None
+    for start, end, brand in _exact_cached(text):
+        entry = PK_BRAND_COLLISIONS.get(brand)
+        if entry is None:
+            continue
+        if norm is None:
+            norm = _normalize_for_match(text)
+        reading = _collision_reading(norm, start, end)
+        found.append({
+            "brand": brand.title(),
+            "reading": reading,
+            "generics": list(entry[reading]["generics"]),
+            "caution": entry["caution"],
+        })
+    return found
+
+
 def resolve_pakistani_brands(text: str) -> dict:
     detected = []
     expanded_terms = []
     matched_spans = []
+    norm = None
 
     for start, end, brand in _exact_cached(text):
         matched_spans.append((start, end))
         meta = PK_BRAND_DB[brand]
+        collision = PK_BRAND_COLLISIONS.get(brand)
+        if collision is not None:
+            if norm is None:
+                norm = _normalize_for_match(text)
+            if _collision_reading(norm, start, end) == "pakistan":
+                meta = collision["pakistan"]
         detected.append({
             "brand": brand.title(),
             "generics": meta["generics"],

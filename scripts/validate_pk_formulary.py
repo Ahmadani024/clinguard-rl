@@ -65,8 +65,8 @@ def validate(rebuild: bool = False, runtime_path: Path = scrape.RUNTIME_FILE) ->
     baseline_doc = json.loads(scrape.BASELINE_FILE.read_text(encoding="utf-8"))["brands"]
     vocab = norm.load_vocabulary()
     stopwords = norm.load_stopwords()
-    provenance = json.loads(scrape.PROVENANCE_FILE.read_text(encoding="utf-8")) if scrape.PROVENANCE_FILE.exists() else None
-    quarantine = json.loads(scrape.QUARANTINE_FILE.read_text(encoding="utf-8")) if scrape.QUARANTINE_FILE.exists() else None
+    provenance = scrape.read_json_gz(scrape.PROVENANCE_FILE) if scrape.PROVENANCE_FILE.exists() else None
+    quarantine = scrape.read_json_gz(scrape.QUARANTINE_FILE) if scrape.QUARANTINE_FILE.exists() else None
     added = {k: v for k, v in brands.items() if k not in baseline_doc}
 
     # -- shape -----------------------------------------------------------------
@@ -110,6 +110,13 @@ def validate(rebuild: bool = False, runtime_path: Path = scrape.RUNTIME_FILE) ->
     from src.rewards.clinical_safety_v2 import DRUG_CLASSES
     class_marker_gap = sorted(m for m in vocab.penicillins if m not in DRUG_CLASSES["penicillin_beta_lactam"])
     report.check(not class_marker_gap, "penicillins in the vocabulary but not in DRUG_CLASSES", class_marker_gap)
+
+    # -- cross-market name collisions --------------------------------------------
+    collisions = norm.load_collisions(baseline_doc)
+    report.check(runtime.get("cross_market_collisions", {}) == collisions,
+                 "the runtime collision table differs from data/formulary/cross_market_collisions.json")
+    report.check(all(brands.get(k) == baseline_doc[k] for k in collisions),
+                 "a collision brand no longer carries its benchmarked entry", sorted(collisions))
 
     # -- names -----------------------------------------------------------------
     index = BrandIndex(brands)                      # raises on duplicate or malformed keys

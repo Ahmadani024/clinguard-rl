@@ -156,6 +156,9 @@ const out = cases.map(c => {
            negated: [...(res.negated_hazards || [])].sort(),
            missing: [...res.missing_critical_labs].sort(),
            allowlist: [...res.allowlist_flags].sort(),
+           info: [...(res.info_notes || [])].sort(),
+           brandCautions: (res.brand_cautions || []).map(h => [h.target, h.brand, h.reading, h.generics.join("+"), h.caution]),
+           cards: (res.order_cards || []).map(c => [c.target, c.badge, c.action_line]),
            allergyConflict: !!res.allergy_conflict,
            status: res.audit_status };
 });

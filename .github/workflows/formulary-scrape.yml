@@ -1,9 +1,11 @@
 name: PK Formulary Scrape (DRAP)
 
 # Fetches the public DRAP PharmaPrice Index, politely and one request at a time.
-# Started by hand only (Actions > this workflow > Run workflow, on a feature
-# branch). It has no schedule, never runs on main, publishes nothing and opens
-# no pull request. A full run commits one file to the branch it was started on:
+# Started by hand only (Actions > this workflow > Run workflow). It has no schedule,
+# no push or pull-request trigger, never runs on main, commits nothing and opens no
+# pull request. A full run uploads one file as a run artifact: the parsed index,
+# which scripts/scrape_pk_formulary.py build reads from data/formulary/.
+on:
 # data/formulary/drap_price_index_snapshot.jsonl.gz.
 on:
   workflow_dispatch:
@@ -20,7 +22,7 @@ on:
         default: ""
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: formulary-scrape
@@ -63,24 +65,21 @@ jobs:
           case "$RANGE" in ''|*[!0-9,-]*) RANGE="all" ;; esac
           STATUS=0
           python scripts/scrape_pk_formulary.py fetch --pages "$RANGE" --delay 1 || STATUS=$?
-          # Whatever was fetched is parsed and kept, so a stopped crawl can be resumed by page range.
-          python scripts/scrape_pk_formulary.py parse --merge
+          # Whatever was fetched is parsed and uploaded, so a stopped crawl still leaves what it read.
+          python scripts/scrape_pk_formulary.py parse
           echo "fetch_status=$STATUS" >> "$GITHUB_ENV"
 
-      - name: Commit results to this branch
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -e data/formulary/drap_price_index_snapshot.jsonl.gz ]; then
-            git add data/formulary/drap_price_index_snapshot.jsonl.gz
-          fi
-          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
-          git commit -m "data(formulary): DRAP price index ${{ steps.mode.outputs.mode }} run"
-          git pull --rebase --quiet
-          git push
+      - name: Upload the parsed snapshot (an artifact of this run; nothing is committed)
+        if: steps.mode.outputs.mode == 'full'
+        uses: actions/upload-artifact@v4
+        with:
+          name: drap-price-index-snapshot
+          path: data/formulary/drap_price_index_snapshot.jsonl.gz
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Report a stopped crawl
         if: env.fetch_status != '' && env.fetch_status != '0'
         run: |
-          echo "The crawl stopped early (exit ${{ env.fetch_status }}); the partial snapshot was committed."
+          echo "The crawl stopped early (exit ${{ env.fetch_status }}); the partial snapshot was uploaded."
           exit 1

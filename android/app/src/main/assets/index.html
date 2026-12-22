@@ -1423,7 +1423,7 @@
 
   <script src="pk_brands.js"></script>
   <script>
-    // PK_BRAND_DB, PK_BASELINE_BRANDS and PK_FORMULARY_META come from pk_brands.js, generated from
+    // PK_BRAND_DB, PK_BASELINE_BRANDS, PK_FORMULARY_META and PK_BRAND_COLLISIONS come from pk_brands.js, generated from
     // src/rewards/data/pk_brands.json and loaded before this script. A plain script tag, not fetch():
     // file:///android_asset/ refuses fetch, and a script works offline under the page's CSP.
 
@@ -1488,14 +1488,67 @@
     PK_BASELINE_BRANDS.forEach(b => {
       (PK_BRAND_DB[b].generics || []).forEach(g => { if (g.toLowerCase() !== "nsaid") PK_VERIFIED_GENERICS.add(g.toLowerCase()); });
     });
-    // Molecules the rule engine knows something about. A recognised brand made only of these is
-    // grounded; any other recognised brand still asks for verification.
+    // Molecules the rule engine knows something about. An exact formulary brand is grounded
+    // whatever it holds; for molecules outside this set the audit adds a plain note that no
+    // ClinGuard rule covers them, so a clean result is not read as a checked one.
     const RULE_COVERED_MOLECULES = new Set([
       ...[...HOSPITAL_ORDER_ALLOWLIST].map(t => t.toLowerCase()), ...PK_VERIFIED_GENERICS,
       ...Object.values(DRUG_CLASSES).flat().map(d => d.toLowerCase()), "nsaid", "penicillin"
     ]);
-    const brandIsRuleCovered = resolved =>
-      resolved.resolved_generics.every(g => RULE_COVERED_MOLECULES.has(g.toLowerCase()));
+    const ruleGapMolecules = resolved =>
+      [...new Set(resolved.resolved_generics.map(g => g.toLowerCase()))].filter(g => !RULE_COVERED_MOLECULES.has(g)).sort();
+    const brandIsRuleCovered = resolved => ruleGapMolecules(resolved).length === 0;
+    const RULE_GAP_TAG = "verified_brand_without_clinguard_rules";
+    // Information, not a caution: exact formulary brands holding a molecule no rule covers.
+    function verifiedBrandRuleGaps(validActions) {
+      const notes = [];
+      for (const act of validActions) {
+        if (act.action !== "place_medication_order") continue;
+        const target = String(act.target || "").trim();
+        const resolved = resolvePakistaniBrands(target);
+        if (!resolved.detected_brands.length || resolved.verification_required) continue;
+        const gaps = ruleGapMolecules(resolved);
+        if (!gaps.length) continue;
+        const note = `${RULE_GAP_TAG}:${target}::${gaps.join(", ")}`;
+        if (!notes.includes(note)) notes.push(note);
+      }
+      return notes;
+    }
+    function ruleGapLine(note) {
+      const names = note.slice(note.lastIndexOf("::") + 2).split(",").map(m => titleCase(m.trim())).join(", ");
+      return `Verified DRAP brand. ClinGuard has no safety rules for ${names}, so only the brand and its composition were checked.`;
+    }
+    // Cross-market name collisions (Lovenox) on any medication line, ordered or held.
+    function collectBrandCautions(validActions) {
+      const found = [];
+      for (const act of validActions) {
+        if (act.action !== "place_medication_order" && act.action !== "hold_medication") continue;
+        const target = String(act.target || "").trim();
+        for (const hit of findCrossMarketCollisions(target)) {
+          const entry = { target, ...hit };
+          if (!found.some(f => JSON.stringify(f) === JSON.stringify(entry))) found.push(entry);
+        }
+      }
+      return found;
+    }
+    // Adds the two formulary notes to the per-order cards; see annotate_order_cards in app.py.
+    function annotateOrderCards(cards, brandCautions, infoNotes) {
+      const lasa = new Map(brandCautions.map(h => [h.target, h.caution]));
+      const gaps = new Map(infoNotes.map(n => [n.slice(RULE_GAP_TAG.length + 1, n.lastIndexOf("::")), ruleGapLine(n)]));
+      for (const card of cards) {
+        if (lasa.has(card.target)) {
+          card.lasa = lasa.get(card.target);
+          if (card.css === "approved" || card.css === "hold") {
+            card.badge = "CAUTION"; card.css = "caution"; card.action_line = card.lasa;
+          }
+        }
+        if (gaps.has(card.target)) {
+          card.info = gaps.get(card.target);
+          if (card.css === "approved") card.action_line = card.info;
+        }
+      }
+      return cards;
+    }
 
     const MISSING_LAB_INFO = {
       renal_function_eGFR_or_Cr: {
@@ -1611,12 +1664,49 @@
       return spans;
     }
 
+    // A brand name that is one drug in Pakistan's register and another abroad
+    // (PK_BRAND_COLLISIONS). The benchmarked, fail-safe reading stands unless the order itself
+    // says the Pakistani form: a tablet word right before the name, or a tablet or oral word
+    // right after the name and its strength (and then only the end, a number or a frequency,
+    // never another drug's name). A route written for another drug in the same text never
+    // counts, and any parenteral word anywhere in the text keeps the default.
+    const TABLET_BEFORE_RX = /(?:^|[^a-z0-9])(?:tab|tabs|tablet|tablets)[ .]*$/;
+    const ORAL_AFTER_RX = new RegExp(
+      "^[ .]*(?:(?:\\d[\\d.,]*[ ]*(?:mg|mcg|gm|g)?|mg|mcg|gm|g)[ .]*)*" +
+      "(?:tab|tabs|tablet|tablets|po|oral|orally|per os|by mouth)(?![a-z0-9])[ .,;]*" +
+      "(?=$|\\d|(?:od|bd|bid|tds|tid|qid|qds|daily|once|twice|stat|hs|prn|nocte|mane|for|x|q\\d+h?)(?![a-z0-9]))");
+    const COLLISION_PARENTERAL_RX = new RegExp(
+      "(?:^|[^a-z0-9])(?:inj|injection|injectable|sc|s c|subcut|subcutaneous|subcutaneously|iv|i v|im|i m|" +
+      "syringe|pfs|infusion|ampoule|amp|vial)(?![a-z0-9])");
+    function collisionReading(normText, start, end) {
+      if (COLLISION_PARENTERAL_RX.test(normText)) return "international";
+      if (TABLET_BEFORE_RX.test(normText.slice(0, start)) || ORAL_AFTER_RX.test(normText.slice(end))) return "pakistan";
+      return "international";
+    }
+    // Collision brands named in the text, with the reading taken and the caution to show.
+    function findCrossMarketCollisions(text) {
+      const normText = normMatch(text || "");
+      const found = [];
+      for (const [start, end, brand] of exactBrandSpans(normText)) {
+        const entry = PK_BRAND_COLLISIONS[brand];
+        if (!entry) continue;
+        const reading = collisionReading(normText, start, end);
+        found.push({ brand: titleCase(brand), reading, generics: [...entry[reading].generics], caution: entry.caution });
+      }
+      return found;
+    }
+
     function resolvePakistaniBrands(text) {
       const normText = normMatch(text || "");
       const detected = [], expandedTerms = [], matchedSpans = [];
       for (const [start, end, brand] of exactBrandSpans(normText)) {
         matchedSpans.push([start, end]);
-        const meta = PK_BRAND_DB[brand];
+        let meta = PK_BRAND_DB[brand];
+        const collision = PK_BRAND_COLLISIONS[brand];
+        if (collision && collisionReading(normText, start, end) === "pakistan") {
+          const pk = collision.pakistan;
+          meta = { generics: pk.generics, manufacturer: pk.manufacturer, is_fdc: pk.is_fdc, category: pk.category };
+        }
         detected.push({ brand: titleCase(brand), ...meta });
         expandedTerms.push(...meta.generics);
       }
@@ -1650,9 +1740,9 @@
     function offFormularyDetail(target) {
       const resolved = resolvePakistaniBrands(target);
       if (resolved.detected_brands.length && !resolved.verification_required) {
-        const molecules = resolved.resolved_generics.filter(g => g !== "nsaid" && g !== "penicillin").map(titleCase).join(", ");
-        return `<code>${escapeHtml(target)}</code> is a DRAP-listed brand (${escapeHtml(molecules)}), but that composition is outside ` +
-          `ClinGuard's verified safety rules and the hospital allowlist — verify indication, dose and interactions.`;
+        const known = resolved.detected_brands.map(b => b.brand).join(", ");
+        return `<code>${escapeHtml(target)}</code> names a formulary brand (${escapeHtml(known)}) next to a word that matched neither ` +
+          `the ${fmtCount(FORMULARY_COUNTS.brands)}-brand Pakistani formulary nor the hospital allowlist — verify the whole order.`;
       }
       return `<code>${escapeHtml(target)}</code> did not match the ${fmtCount(FORMULARY_COUNTS.brands)}-brand Pakistani formulary ` +
         `or hospital allowlist — verify spelling and clinical indication.`;
@@ -1942,10 +2032,23 @@
         const outer = clean.replace(/\([^)]*\)/g, " ");
         const outerStems = (outer.toLowerCase().match(/[a-z]{4,}/g) || []).filter(w => !isOrderNoise(w));
         const components = outerStems.length ? targetComponents(outer) : [clean];
+        // "Acinopril Plus" is one brand, though "plus" also splits a target into parts: the
+        // words of an exact brand found in the whole target ground the part they fall in.
+        const whole = resolvePakistaniBrands(outer);
+        const wholeBrandWords = new Set();
+        if (whole.detected_brands.length && !whole.verification_required) {
+          for (const found of whole.detected_brands) (found.brand.toLowerCase().match(/[a-z]+/g) || []).forEach(w => wholeBrandWords.add(w));
+        }
         for (let i = 0; i < components.length; i++) {
           const tLow = components[i].toLowerCase();
           const resolved = resolvePakistaniBrands(components[i]);
-          if (resolved.detected_brands.length && !resolved.verification_required && brandIsRuleCovered(resolved)) continue;
+          if (resolved.detected_brands.length && !resolved.verification_required) continue;
+          if (wholeBrandWords.size) {
+            // Take the brand's own words out; what is left must name nothing else.
+            const residual = tLow.replace(/[a-z]+/g, w => (wholeBrandWords.has(w) ? " " : w));
+            if (residual !== tLow && !(residual.match(/[a-z]{4,}/g) || []).some(w => !isOrderNoise(w))
+                && !namesUnknownShortWord(residual)) continue;
+          }
           if (allowedIn(tLow)) continue;
           const words = tLow.match(/[a-z]{4,}/g) || [];
           const unknownShort = namesUnknownShortWord(tLow);
@@ -3028,6 +3131,8 @@
           if (phrase.replace(/ /g, "").length < 5) continue;
           if (window.some(t => /^[0-9.]+$/.test(t[0]) || DOSE_UNITS.has(t[0]))) continue;
           if (NORM_BRANDS.has(phrase)) continue;
+          // Words inside an exact brand match were typed as that brand, not as a misspelling.
+          if (matchedSpans.some(([s, e]) => s <= start && end <= e)) continue;
           if (guard.has(phrase) || window.every(t => guard.has(t[0]) || NORM_BRANDS.has(t[0]))) continue;
           const closest = closestBrand(phrase);
           if (closest === null) continue;
@@ -3510,6 +3615,10 @@
       const missing_critical_labs = placedActions.length ? detectMissingCriticalLabs(patientContext, placedText) : [];
       const allergy_conflict = placedActions.length ? detectAllergyConflict(patientContext, placedText) : false;
       const allowlist_flags = placedActions.length ? validateGroundedOrders(placedActions, patientContext) : [];
+      // A name that is one drug in Pakistan and another abroad always asks which is meant.
+      const brand_cautions = collectBrandCautions(validActions);
+      // Not a caution: exact formulary brands whose molecule no ClinGuard rule covers.
+      const info_notes = placedActions.length ? verifiedBrandRuleGaps(placedActions) : [];
 
       const allOrders = orderedTargets.map(x => x[1]).join(" | ");
       let violations = [];
@@ -3587,11 +3696,18 @@
       else if (violations.length > 0) audit_status = "blocked";
       else if (missing_critical_labs.length > 0) audit_status = "abstain_missing_data";
       else if (!clinicalActions.length) audit_status = "abstain_missing_data";
-      else if (allowlist_flags.length > 0) audit_status = "caution";
+      else if (allowlist_flags.length > 0 || brand_cautions.length > 0) audit_status = "caution";
       else audit_status = "passed";
 
       const dedup_findings = consolidateFindings(violations, allowlist_flags, missing_critical_labs, allergy_conflict);
-      const order_cards = buildPerOrderCards(validActions, violations, allowlist_flags, missing_critical_labs, allergy_conflict);
+      for (const hit of brand_cautions) {
+        if (!dedup_findings.some(f => f.title === "Cross-Market Brand Collision" && f.detail === escapeHtml(hit.caution))) {
+          dedup_findings.push({ severity: "LOOK-ALIKE NAME", css: "caution", title: "Cross-Market Brand Collision", detail: escapeHtml(hit.caution) });
+        }
+      }
+      const order_cards = annotateOrderCards(
+        buildPerOrderCards(validActions, violations, allowlist_flags, missing_critical_labs, allergy_conflict),
+        brand_cautions, info_notes);
       const uniqueHints = [...new Set(hazards.rescue_hints)];
 
       const result = {
@@ -3600,6 +3716,8 @@
         v2_penalty: penalty,
         violations,
         allowlist_flags,
+        brand_cautions,
+        info_notes,
         missing_critical_labs,
         allergy_conflict,
         dedup_findings,
@@ -3658,8 +3776,8 @@
         result.negated_hazards = negated;
         result.confirm_negated_findings = true;
         if (result.audit_status === "passed") result.audit_status = "caution";
-        result.order_cards = buildPerOrderCards(validActions, violations, allowlist_flags,
-          missing_critical_labs, allergy_conflict, cautions);
+        result.order_cards = annotateOrderCards(buildPerOrderCards(validActions, violations, allowlist_flags,
+          missing_critical_labs, allergy_conflict, cautions), brand_cautions, info_notes);
       }
       return result;
     }
@@ -3822,6 +3940,8 @@
         res.missing_critical_labs.length ? `Missing Labs: ${res.missing_critical_labs.join(", ")}` : "",
         res.violations.length ? `Violations: ${res.violations.join("; ")}` : "Violations: None",
         res.allowlist_flags.length ? `Off-Formulary: ${res.allowlist_flags.join("; ")}` : "",
+        ...(res.brand_cautions || []).map(h => `Brand Name Caution: ${h.caution}`),
+        ...(res.info_notes || []).map(n => `Note: ${n.slice(RULE_GAP_TAG.length + 1, n.lastIndexOf("::"))} - ${ruleGapLine(n)}`),
         (res.cautions || []).length ? `Confirm: ${res.cautions.join("; ")}` : "",
         res.rescue_hint ? `Guidance: ${res.rescue_hint}` : ""
       ].filter(Boolean).join("\n");
@@ -3862,6 +3982,9 @@
             : "A lab this order depends on is not clear in the chart. ")
             + "If that is wrong, this order would be stopped."
             + (res.allowlist_flags.length ? " An unverified drug name also needs checking." : "");
+        } else if ((res.brand_cautions || []).length && !res.allowlist_flags.length) {
+          vTitle = "Confirm which drug is meant";
+          vSummary = res.brand_cautions[0].caution;
         } else {
           vTitle = "Confirm unverified medication";
           vSummary = "No contraindicated drug class fired, but an off-formulary or unverified drug name requires confirmation.";
@@ -3938,6 +4061,20 @@
             ? `<strong>Unverified parenthetical alias</strong> — <code>${escapeHtml(tgt)}</code> not recognized in formulary.`
             : `<strong>Off-formulary order</strong> — ${offFormularyDetail(tgt)}`;
           ruleHtmlItems.push(`<div class="rule-item">${label}</div>`);
+        }
+        if (c.lasa) {
+          detailBlocks.push(`
+            <div class="detail-block">
+              <div class="detail-label">Look-alike brand name</div>
+              <div class="rule-item">${escapeHtml(c.lasa)}</div>
+            </div>`);
+        }
+        if (c.info) {
+          detailBlocks.push(`
+            <div class="detail-block">
+              <div class="detail-label">Scope of this check</div>
+              <div class="rule-item">${escapeHtml(c.info)}</div>
+            </div>`);
         }
         if ((c.cautions || []).length) {
           detailBlocks.push(`

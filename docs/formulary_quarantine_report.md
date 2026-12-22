@@ -8,7 +8,7 @@ A product name is left out of the runtime formulary whenever its composition cou
 read completely, its listings disagree, its name could be mistaken for an ordinary word, or
 keeping it would let another listed product resolve to the wrong molecules. Nothing here
 was guessed: every decision below follows from the scraped text and the reviewed vocabulary.
-The full machine-readable list is `data/formulary/pk_brands_quarantine.json`.
+The full machine-readable list is `data/formulary/pk_brands_quarantine.json.gz` (compact JSON, gzip).
 
 ## Summary
 
@@ -16,17 +16,17 @@ The full machine-readable list is `data/formulary/pk_brands_quarantine.json`.
 |---|---:|
 | composition could not be read completely | 1,058 |
 | ordinary English or clinical word | 451 |
-| one or two edits from an ordinary word or shipped text | 440 |
+| one or two edits from an ordinary word or shipped text | 437 |
 | topical-only product (skin preparations are outside this formulary) | 323 |
 | generic-named product (the name contains a molecule name) | 164 |
 | shorter than 4 letters | 93 |
 | first word is an ordinary English or clinical word | 68 |
 | conflicting compositions for one name | 53 |
-| a longer or related product name would resolve to it wrongly | 44 |
+| a longer or related product name would resolve to it wrongly | 45 |
 | clinical or order vocabulary | 7 |
 | dose, unit or dosage-form word | 5 |
 | matches text in the locked datasets, tests or presets | 3 |
-| **Total set aside** | **2,709** |
+| **Total set aside** | **2,707** |
 
 ## Composition could not be read completely (1,058)
 
@@ -122,9 +122,9 @@ First 40 of 451, alphabetically.
 | b fen | 2 | ibuprofen |
 | b fix | 1 | lamivudine |
 
-## One or two edits from an ordinary word or shipped text (440)
+## One or two edits from an ordinary word or shipped text (437)
 
-First 40 of 440, alphabetically.
+First 40 of 437, alphabetically.
 
 | Name | Listings | Detail |
 |---|---:|---|
@@ -148,7 +148,6 @@ First 40 of 440, alphabetically.
 | antmal | 1 | animal |
 | apreon | 3 | apron |
 | apreon combo pack | 1 | apron (first word) |
-| arefed | 4 | are fed |
 | arelic | 1 | relic |
 | aremed | 1 | armed |
 | arsomether l | 1 | aretmether (first word) |
@@ -168,6 +167,7 @@ First 40 of 440, alphabetically.
 | barlev | 5 | barley |
 | barlev oral | 1 | barley (first word) |
 | barlev xr | 1 | barley (first word) |
+| beconazole | 1 | econazole |
 
 ## Topical-only product (skin preparations are outside this formulary) (323)
 
@@ -415,9 +415,9 @@ First 40 of 68, alphabetically.
 | ufan | 3 | artemether / artemether+lumefantrine |
 | virol | 5 | lamivudine / ribavirin |
 
-## A longer or related product name would resolve to it wrongly (44)
+## A longer or related product name would resolve to it wrongly (45)
 
-First 40 of 44, alphabetically.
+First 40 of 45, alphabetically.
 
 | Name | Listings | Detail |
 |---|---:|---|
@@ -458,9 +458,9 @@ First 40 of 44, alphabetically.
 | radiflox | 2 | 'radiflox dry' (unreadable) would resolve to this brand |
 | rasco pharmatran | 1 | 'rasco pharmatran paediatric' (unreadable) would resolve to this brand |
 | servaz | 3 | 'servaz dry' (unreadable) would resolve to this brand |
+| solone | 1 | 'hy solone' (conflict) would resolve to this brand |
 | sulforin | 1 | 'sulforin ds' (unreadable) would resolve to this brand |
 | tyladol | 2 | 'tyladol cf' (unreadable) would resolve to this brand |
-| vebuvir | 1 | 'vebuvir l' (unreadable) would resolve to this brand |
 
 ## Clinical or order vocabulary (7)
 

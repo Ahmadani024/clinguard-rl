@@ -330,8 +330,9 @@ def load_snapshot(snapshot: Path) -> tuple[dict, list[dict]]:
 # --------------------------------------------------------------------------
 BASELINE_FILE = REPO_ROOT / "data" / "formulary" / "pk_brands_baseline_190.json"
 RUNTIME_FILE = REPO_ROOT / "src" / "rewards" / "data" / "pk_brands.json"
-PROVENANCE_FILE = REPO_ROOT / "data" / "formulary" / "pk_brands_provenance.json"
-QUARANTINE_FILE = REPO_ROOT / "data" / "formulary" / "pk_brands_quarantine.json"
+# The two audit files are kept compact and gzip-compressed: one small file each, no line bloat.
+PROVENANCE_FILE = REPO_ROOT / "data" / "formulary" / "pk_brands_provenance.json.gz"
+QUARANTINE_FILE = REPO_ROOT / "data" / "formulary" / "pk_brands_quarantine.json.gz"
 QUARANTINE_REPORT = REPO_ROOT / "docs" / "formulary_quarantine_report.md"
 
 
@@ -342,6 +343,19 @@ def _write_json(path: Path, doc, compact: bool = False) -> None:
     else:
         text = json.dumps(doc, ensure_ascii=False, indent=1)
     path.write_text(text + "\n", encoding="utf-8", newline="\n")
+
+
+def write_json_gz(path: Path, doc) -> None:
+    """Compact JSON, gzip-compressed with a fixed header so the same data gives the same bytes."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":"), sort_keys=False).encode("utf-8")
+    with path.open("wb") as handle, gzip.GzipFile(filename="", mode="wb", fileobj=handle, mtime=0, compresslevel=9) as zipped:
+        zipped.write(raw)
+
+
+def read_json_gz(path: Path):
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        return json.load(handle)
 
 
 def quarantine_report(result, header: dict) -> str:
@@ -358,7 +372,7 @@ def quarantine_report(result, header: dict) -> str:
         "read completely, its listings disagree, its name could be mistaken for an ordinary word, or",
         "keeping it would let another listed product resolve to the wrong molecules. Nothing here",
         "was guessed: every decision below follows from the scraped text and the reviewed vocabulary.",
-        "The full machine-readable list is `data/formulary/pk_brands_quarantine.json`.",
+        "The full machine-readable list is `data/formulary/pk_brands_quarantine.json.gz` (compact JSON, gzip).",
         "",
         "## Summary",
         "",
@@ -411,8 +425,8 @@ def build(snapshot: Path, residue: int = 0) -> dict:
         top = sorted(counts.items(), key=lambda kv: -kv[1])[:residue]
         print("unexplained composition words:", ", ".join(f"{w}:{n}" for w, n in top))
     _write_json(RUNTIME_FILE, result.runtime, compact=True)
-    _write_json(PROVENANCE_FILE, result.provenance)
-    _write_json(QUARANTINE_FILE, {"meta": {"source": header.get("source"), "scraped_at": header.get("scraped_at"),
+    write_json_gz(PROVENANCE_FILE, result.provenance)
+    write_json_gz(QUARANTINE_FILE, {"meta": {"source": header.get("source"), "scraped_at": header.get("scraped_at"),
                                            "reasons": result.stats["quarantine_reasons"]},
                                   "items": result.quarantine})
     QUARANTINE_REPORT.parent.mkdir(parents=True, exist_ok=True)

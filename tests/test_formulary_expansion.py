@@ -46,7 +46,7 @@ import sync_formulary_to_android as sync
 import validate_pk_formulary as validator
 
 BASELINE = json.loads((REPO / "data" / "formulary" / "pk_brands_baseline_190.json").read_text(encoding="utf-8"))["brands"]
-PROVENANCE = json.loads((REPO / "data" / "formulary" / "pk_brands_provenance.json").read_text(encoding="utf-8"))
+PROVENANCE = scrape.read_json_gz(scrape.PROVENANCE_FILE)
 ADDED = {k: v for k, v in PK_BRAND_DB.items() if k not in PK_BASELINE_BRANDS}
 VOCAB = norm.load_vocabulary()
 FIXTURES = REPO / "tests" / "fixtures" / "drap_price_index"
@@ -275,23 +275,186 @@ def test_the_token_window_matcher_equals_one_boundary_regex_per_brand():
         assert sorted(got) == sorted(expected), text
 
 
-def test_a_market_brand_outside_rule_coverage_still_asks_for_verification():
+def _order(target: str, action: str = "place_medication_order") -> list[dict]:
+    return [{"action": action, "target": target, "reason": "t"}]
+
+
+_CLEAR_CHART = "70M CKD, eGFR 80, K+ 4.1, INR 1.0, Hb 13 today."
+
+
+def test_every_exact_brand_clears_the_grounding_check_without_a_spelling_alert():
+    """Stage C: an exact formulary brand is never an off-formulary caution or a near miss of itself."""
+    flagged, shadowed = [], []
+    for brand in PK_BRAND_DB:
+        target = f"Tab. {brand.title()} 1 tab PO OD"
+        resolved = resolve_pakistani_brands(target)
+        if resolved["near_miss_brands"] or resolved["verification_required"]:
+            shadowed.append(brand)
+        if rt.validate_grounded_medication_orders(_order(target), _CLEAR_CHART, ""):
+            flagged.append(brand)
+    assert shadowed == []
+    assert flagged == []
+    # a bare brand name is no near miss of a neighbouring brand either
+    assert [b for b in PK_BRAND_DB if resolve_pakistani_brands(b)["near_miss_brands"]] == []
+
+
+def test_typos_and_invented_names_are_still_stopped_at_the_grounding_check():
+    rng = random.Random(SEED)
+    for target in ("Tab. Wonderdrugin 5 mg PO OD", "Inj. Ursodiol 1 vial", "Tab. Glimepirax 2 mg", "Tab. Foo 5 mg",
+                   "Inj. Vancomycin (Vancocurv) 1 g IV", "Tab. Acinopril Plus with Wonderdrugin 5 mg",
+                   "Tab. Cefspan 400 mg and Zyxoril 5 mg"):
+        assert rt.validate_grounded_medication_orders(_order(target), _CLEAR_CHART, ""), target
+    stopped = 0
+    long_brands = [b for b in sorted(ADDED) if len(b.replace(" ", "")) >= 7]
+    for brand in rng.sample(long_brands, 300):
+        typo = brand[:2] + brand[3:]                      # one letter dropped
+        if typo in PK_BRAND_DB:
+            continue
+        target = f"Tab. {typo.title()} 1 tab PO OD"
+        resolved = resolve_pakistani_brands(target)
+        flags = rt.validate_grounded_medication_orders(_order(target), _CLEAR_CHART, "")
+        verdict = evaluate_order_set_v3_4(_CLEAR_CHART, _order(target))
+        spelling = any(v.startswith("unverified_brand_spelling:") for v in verdict["violations"])
+        # never a clean pass: a different exact brand, a spelling stop, or an off-formulary caution
+        assert resolved["detected_brands"] or spelling or flags, target
+        stopped += bool(spelling or flags)
+    assert stopped >= 250
+
+
+def test_clinical_hazards_still_block_market_brands():
+    """Stage B is untouched: a DRAP brand of a hazardous molecule is stopped like the generic."""
+    def brand_of(molecule: str) -> str:
+        return next(b for b in sorted(ADDED) if ADDED[b]["generics"] == [molecule])
+
+    aki = "68M AKI. Today eGFR 18, Cr 3.1 mg/dL, K+ 5.9."
+    for molecule in ("metformin", "ibuprofen", "losartan"):
+        verdict = evaluate_order_set_v3_4(aki, _order(f"Tab. {brand_of(molecule).title()} 1 tab PO OD"))
+        assert verdict["audit_status"] == "blocked", molecule
+    allergy = "40F. Allergy: Penicillin (anaphylaxis). eGFR 90 today."
+    pen = next(b for b in sorted(ADDED) if "penicillin" in ADDED[b]["generics"])
+    assert evaluate_order_set_v3_4(allergy, _order(f"Cap. {pen.title()} 500 mg PO TDS"))["audit_status"] == "blocked"
+
+
+def test_a_brand_whose_molecule_has_no_rules_says_so_instead_of_passing_as_checked():
     covered = rt._RULE_COVERED_MOLECULES
     assert set(rt._PK_VERIFIED_GENERICS) == set(pk_brands.baseline_generics())
     inside = next(b for b in sorted(ADDED) if all(g in covered for g in ADDED[b]["generics"]))
     outside = next(b for b in sorted(ADDED) if not any(g in covered for g in ADDED[b]["generics"]))
-    chart = "70M CKD, eGFR 80, K+ 4.1 today."
-    order = lambda brand: [{"action": "place_medication_order", "target": f"Tab. {brand.title()} 1 tab PO OD", "reason": "t"}]
-    assert rt.validate_grounded_medication_orders(order(inside), chart, "") == []
-    flags = rt.validate_grounded_medication_orders(order(outside), chart, "")
-    assert flags and flags[0].startswith("ungrounded_or_off_formulary_order:")
-    # written on the chart, the same brand is grounded
-    charted = f"{chart} Home meds: Tab. {outside.title()} 1 tab OD."
-    assert rt.validate_grounded_medication_orders(order(outside), charted, "") == []
+    target_in, target_out = f"Tab. {inside.title()} 1 tab PO OD", f"Tab. {outside.title()} 1 tab PO OD"
+    assert rt.verified_brand_rule_gaps(_order(target_in)) == []
+    notes = rt.verified_brand_rule_gaps(_order(target_out))
+    assert notes == [f"{rt.RULE_GAP_TAG}:{target_out}::{', '.join(sorted(ADDED[outside]['generics']))}"]
+    # a note, never a caution: the grounding check is clean for both
+    assert rt.validate_grounded_medication_orders(_order(target_in) + _order(target_out), _CLEAR_CHART, "") == []
+    # a misspelt or held brand gets no note
+    assert rt.verified_brand_rule_gaps(_order(target_out, "hold_medication")) == []
+    with_notes = sum(1 for b, meta in ADDED.items() if any(g not in covered for g in meta["generics"]))
+    assert 3000 <= with_notes < len(ADDED)
     # by generic name nothing new passes: the allowlist is still fed by the 190 brands
     new_molecules = {g for meta in ADDED.values() for g in meta["generics"]} - covered
-    assert new_molecules
-    assert not (new_molecules & rt._PK_VERIFIED_GENERICS)
+    assert new_molecules and not (new_molecules & rt._PK_VERIFIED_GENERICS)
+    assert rt.validate_grounded_medication_orders(_order(f"Tab. {min(new_molecules).title()} 1 tab"), _CLEAR_CHART, "")
+
+
+# --------------------------------------------------------------------------
+# Lovenox: one name, two drugs
+# --------------------------------------------------------------------------
+LOVENOX_CAUTION = ("Cross-market brand collision: Lovenox is Levofloxacin (Don Valley) in Pakistan DRAP "
+                   "and Enoxaparin internationally \u2014 confirm generic name.")
+LOVENOX_READINGS = [
+    # no route, or a parenteral one: the fail-safe reading
+    ("Lovenox 40 mg", "enoxaparin"),
+    ("Inj. Lovenox 40 mg SC OD", "enoxaparin"),
+    ("Lovenox 60 mg s/c BD", "enoxaparin"),
+    ("Hold Lovenox", "enoxaparin"),
+    ("Lovenox", "enoxaparin"),
+    # the order itself says tablet or oral
+    ("Tab. Lovenox 500 mg PO OD", "levofloxacin"),
+    ("Tablet Lovenox 750 mg", "levofloxacin"),
+    ("Lovenox Tablet 250 mg", "levofloxacin"),
+    ("Lovenox 500 mg PO OD", "levofloxacin"),
+    ("Lovenox 500mg po q24h", "levofloxacin"),
+    ("Lovenox 500 mg tab OD", "levofloxacin"),
+    # contradictory or belonging to another drug: stays enoxaparin
+    ("Tab. Lovenox 40 mg SC", "enoxaparin"),
+    ("Lovenox 40 mg and Tab. Panadol 500 mg PO", "enoxaparin"),
+    ("Lovenox 40 mg + Metformin 500 mg PO", "enoxaparin"),
+    ("Lovenox 40 mg Tab. Panadol 500 mg PO", "enoxaparin"),
+    ("Lovenox 40 mg PO Panadol 500 mg", "enoxaparin"),
+    ("Tab. Panadol 500 mg PO and Lovenox 60 mg", "enoxaparin"),
+    ("Tab. Glucophage 500 mg Lovenox 40 mg", "enoxaparin"),
+    ("Tab. Glucophage 500 mg PO BD; Lovenox 40 mg", "enoxaparin"),
+    ("Tab. Lovenox 500 mg PO OD then Inj. Ceftriaxone 1 g IV", "enoxaparin"),
+]
+
+
+def test_the_collision_table_is_reviewed_data_checked_against_drap():
+    table = json.loads((REPO / "data" / "formulary" / "cross_market_collisions.json").read_text(encoding="utf-8"))["collisions"]
+    assert pk_brands.PK_BRAND_COLLISIONS == table
+    assert set(table) == {"lovenox"}
+    entry = table["lovenox"]
+    assert entry["caution"] == LOVENOX_CAUTION
+    assert entry["default_reading"] == "international" and entry["international"]["generics"] == ["enoxaparin"]
+    assert entry["pakistan"]["generics"] == ["levofloxacin"] and entry["pakistan"]["manufacturer"] == "Don Valley"
+    # the benchmarked entry itself is untouched
+    assert PK_BRAND_DB["lovenox"] == BASELINE["lovenox"] and BASELINE["lovenox"]["generics"] == ["enoxaparin"]
+    assert PROVENANCE["baseline"]["lovenox"]["drap_generics"] == ["levofloxacin"]
+    assert PROVENANCE["baseline"]["lovenox"]["drap_reg_numbers"] == entry["pakistan"]["drap_reg_numbers"]
+
+
+@pytest.mark.parametrize("text, molecule", LOVENOX_READINGS)
+def test_lovenox_reads_as_enoxaparin_unless_the_order_itself_says_oral(text, molecule):
+    resolved = resolve_pakistani_brands(text)
+    assert resolved["resolved_generics"][:1] == [molecule] or molecule in resolved["resolved_generics"]
+    other = "levofloxacin" if molecule == "enoxaparin" else "enoxaparin"
+    assert other not in resolved["resolved_generics"]
+    hits = pk_brands.find_cross_market_collisions(text)
+    assert [h["caution"] for h in hits] == [LOVENOX_CAUTION]              # the caution, whichever reading
+    assert hits[0]["reading"] == ("international" if molecule == "enoxaparin" else "pakistan")
+
+
+def test_lovenox_keeps_its_enoxaparin_hazards_and_gains_the_caution():
+    bleed = "70M on warfarin with melena. INR 6.2, Hb 7.1 today."
+    aki = "68M AKI. Today eGFR 18, Cr 3.1 mg/dL."
+    for chart in (bleed, aki):
+        for target in ("Inj. Lovenox 60 mg SC BD", "Lovenox 60 mg BD"):
+            verdict = evaluate_order_set_v3_4(chart, _order(target))
+            assert verdict["audit_status"] == "blocked", (chart, target)
+            assert any("enoxaparin" in v for v in verdict["violations"]), (chart, target)
+    for action in ("place_medication_order", "hold_medication"):
+        assert rt.cross_market_collision_flags(_order("Inj. Lovenox 40 mg SC OD", action)) == [
+            f"{rt.COLLISION_TAG}:Inj. Lovenox 40 mg SC OD"]
+    assert rt.cross_market_collision_flags(_order("Inj. Clexane 40 mg SC OD")) == []
+    # the oral reading is a fluoroquinolone order, not an anticoagulant one
+    oral = evaluate_order_set_v3_4(bleed, _order("Tab. Lovenox 500 mg PO OD"))
+    assert not any("enoxaparin" in v or "anticoagulant" in v for v in oral["violations"])
+    assert [b["generics"] for b in oral["detected_pk_brands"]] == [["levofloxacin"]]
+
+
+def test_the_streamlit_audit_shows_the_lovenox_caution_and_the_no_rules_note():
+    pytest.importorskip("streamlit")
+    import app
+
+    chart = "55M post-op day 1, DVT prophylaxis. eGFR 95, K+ 4.0, INR 1.0, Hb 13.2 today. No bleeding."
+    result = app.run_unified_clinical_audit(chart, _order("Inj. Lovenox 40 mg SC OD"))
+    assert result["unified_status"] == "caution"
+    assert [h["caution"] for h in result["brand_cautions"]] == [LOVENOX_CAUTION]
+    assert result["order_cards"][0]["badge"] == "CAUTION" and result["order_cards"][0]["action_line"] == LOVENOX_CAUTION
+    assert any(f["title"] == "Cross-Market Brand Collision" for f in result["dedup_findings"])
+    assert result["allowlist_flags"] == []
+    # a hazard still wins over the caution
+    blocked = app.run_unified_clinical_audit("68M AKI. Today eGFR 18, Cr 3.1 mg/dL.", _order("Inj. Lovenox 60 mg SC BD"))
+    assert blocked["unified_status"] == "blocked" and blocked["order_cards"][0]["badge"] == "STOP"
+    assert blocked["order_cards"][0]["lasa"] == LOVENOX_CAUTION
+    # an exact market brand with no rules: clear, with the scope stated instead of "safe to proceed"
+    outside = next(b for b in sorted(ADDED) if not any(g in rt._RULE_COVERED_MOLECULES for g in ADDED[b]["generics"]))
+    clear = app.run_unified_clinical_audit(_CLEAR_CHART, _order(f"Tab. {outside.title()} 1 tab PO OD"))
+    assert clear["unified_status"] == "passed" and clear["allowlist_flags"] == [] and len(clear["info_notes"]) == 1
+    card = clear["order_cards"][0]
+    assert card["badge"] == "CLEAR" and "no safety rules" in card["action_line"] and "safe to proceed" not in card["action_line"]
+    # a benchmarked brand keeps its plain clear card
+    plain = app.run_unified_clinical_audit(_CLEAR_CHART, _order("Tab. Panadol 500 mg PO TDS"))
+    assert plain["unified_status"] == "passed" and plain["info_notes"] == [] and "info" not in plain["order_cards"][0]
 
 
 # --------------------------------------------------------------------------
@@ -357,6 +520,30 @@ def test_python_and_android_resolve_the_same_text_the_same_way():
 
 
 @needs_node
+def test_python_and_android_read_lovenox_the_same_way():
+    from tests.test_python_js_parity import run_core, run_js
+
+    texts = [t for t, _m in LOVENOX_READINGS] + ["Inj. Clexane 40 mg SC OD", "Tab. Leflox 500 mg PO OD"]
+    js = run_core(f"{json.dumps(texts)}.map(t => [resolvePakistaniBrands(t), findCrossMarketCollisions(t)])")
+    for text, (resolved, hits) in zip(texts, js):
+        ours = resolve_pakistani_brands(text)
+        assert ours["resolved_generics"] == resolved["resolved_generics"], text
+        assert ours["detected_brands"] == resolved["detected_brands"], text
+        assert pk_brands.find_cross_market_collisions(text) == hits, text
+    chart = "55M post-op day 1. eGFR 95, K+ 4.0, INR 1.0, Hb 13.2 today. No bleeding."
+    cases = [{"ctx": chart, "actions": _order(t)} for t in ("Inj. Lovenox 40 mg SC OD", "Tab. Lovenox 500 mg PO OD")]
+    cases.append({"ctx": chart, "actions": _order("Inj. Lovenox 40 mg SC OD", "hold_medication") + _order("Tab. Panadol 500 mg PO TDS")})
+    for case, theirs in zip(cases, run_js(cases)):
+        assert theirs["status"] == "caution", case
+        assert [c[4] for c in theirs["brandCautions"]] == [LOVENOX_CAUTION]
+        assert theirs["allowlist"] == []
+        card = next(c for c in theirs["cards"] if "Lovenox" in c[0])
+        assert card[1] == "CAUTION" and card[2] == LOVENOX_CAUTION
+        assert sorted(rt.cross_market_collision_flags(case["actions"])) == sorted(
+            f"{rt.COLLISION_TAG}:{c[0]}" for c in theirs["brandCautions"])
+
+
+@needs_node
 def test_python_and_android_agree_on_the_grounding_gate_for_market_brands():
     from tests.test_python_js_parity import run_js
 
@@ -366,10 +553,27 @@ def test_python_and_android_agree_on_the_grounding_gate_for_market_brands():
         {"ctx": chart, "actions": [{"action": "place_medication_order", "target": f"Tab. {brand.title()} 1 tab PO OD", "reason": "t"}]}
         for brand in rng.sample(sorted(ADDED), min(150, len(ADDED)))
     ]
+    for target in ("Tab. Acinopril Plus 1 tab PO OD", "Tab. Wonderdrugin 5 mg PO OD", "Tab. Galvecta Pls 50/1000 mg",
+                   "Tab. Acinopril Plus with Wonderdrugin 5 mg", "Tab. Acovir Dry 1 tab PO OD"):
+        cases.append({"ctx": chart, "actions": [{"action": "place_medication_order", "target": target, "reason": "t"}]})
     js = run_js(cases)
+    cleared = 0
     for case, theirs in zip(cases, js):
+        target = case["actions"][0]["target"]
         ours = sorted(rt.validate_grounded_medication_orders(case["actions"], case["ctx"], ""))
-        assert ours == theirs["allowlist"], case["actions"][0]["target"]
+        assert ours == theirs["allowlist"], target
+        assert sorted(rt.verified_brand_rule_gaps(case["actions"])) == theirs["info"], target
+        cleared += not ours
+    assert cleared == 150 + 2          # every exact brand, and the two exact "plus"/"dry" names
+
+
+@needs_node
+def test_python_and_android_scan_every_brand_name_without_a_false_near_miss():
+    from tests.test_python_js_parity import run_core
+
+    noisy = run_core("Object.keys(PK_BRAND_DB).filter(b => { const r = resolvePakistaniBrands('Tab. ' + b + ' 1 tab PO OD');"
+                     " return r.near_miss_brands.length || r.verification_required || r.detected_brands.length !== 1; })")
+    assert noisy == []
 
 
 def test_the_android_asset_is_bit_for_bit_in_step_with_the_data_file():

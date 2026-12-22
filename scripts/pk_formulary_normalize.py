@@ -21,6 +21,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 VOCABULARY_FILE = REPO_ROOT / "data" / "formulary" / "inn_vocabulary.json"
+COLLISIONS_FILE = REPO_ROOT / "data" / "formulary" / "cross_market_collisions.json"
 
 _SPLIT_RX = re.compile(r"[^a-z0-9µ%]+")
 _CONNECTORS = frozenset({"as", "eq", "eqv", "eqt", "equivalent", "equiv", "to"})
@@ -480,14 +481,45 @@ def collect_corpus_lines(repo: Path = REPO_ROOT, include_src: bool = True) -> li
         if path.name == "test_formulary_expansion.py":
             continue                      # its strings are written against the expanded formulary itself
         tree = ast.parse(path.read_text(encoding="utf-8"))
+        # Docstrings describe the code; they are not text a user reads or types, and a
+        # reworded comment must not be able to add or remove a brand.
+        docstrings = set()
         for node in ast.walk(tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+                first = node.body[0]
+                if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                    docstrings.add(id(first.value))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
                 add(node.value)
     page = (repo / "android" / "app" / "src" / "main" / "assets" / "index.html").read_text(encoding="utf-8")
     start = page.find("const PRESETS")
     if start >= 0:
         add(page[start:page.find("\n    ];", start)])
     return sorted(lines)
+
+
+def load_collisions(baseline: dict[str, dict], path: Path = COLLISIONS_FILE) -> dict[str, dict]:
+    """Reviewed cross-market name collisions, checked against the benchmarked formulary.
+
+    Each entry names a benchmarked brand, keeps that brand's own molecules as the default
+    (fail-safe) reading, and carries the second reading and the caution text to show.
+    """
+    if not path.exists():
+        return {}
+    table = json.loads(path.read_text(encoding="utf-8"))["collisions"]
+    for brand, entry in table.items():
+        if brand not in baseline:
+            raise ValueError(f"collision entry {brand!r} is not a benchmarked brand")
+        default = entry[entry["default_reading"]]["generics"]
+        if molecules_of(default) != molecules_of(baseline[brand]["generics"]):
+            raise ValueError(f"collision entry {brand!r}: the default reading must be the benchmarked one")
+        other = entry["pakistan"]
+        if not other.get("generics") or other.get("route") != "oral" or not isinstance(other.get("is_fdc"), bool):
+            raise ValueError(f"collision entry {brand!r}: the Pakistani reading is incomplete")
+        if not str(entry.get("caution", "")).strip():
+            raise ValueError(f"collision entry {brand!r} has no caution text")
+    return table
 
 
 @dataclass
@@ -772,6 +804,15 @@ def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseli
             **({"collapsed_from": entry["derived_from"]} if entry.get("derived_from") else {}),
         }
 
+    # Reviewed name collisions: the DRAP listing must agree with what the table says DRAP lists.
+    collisions = load_collisions(baseline)
+    for brand, entry in collisions.items():
+        check = baseline_checks.get(brand)
+        if check and molecules_of(check["drap_generics"]) != molecules_of(entry["pakistan"]["generics"]):
+            raise ValueError(f"collision entry {brand!r} does not match the DRAP listing {check['drap_generics']}")
+        if check:
+            check["drap_check"] = "cross_market_collision"
+
     counts = {
         "brands": len(brands),
         "fdc": sum(1 for v in brands.values() if v["is_fdc"]),
@@ -791,6 +832,7 @@ def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseli
             **counts,
         },
         "baseline_brands": sorted(baseline),
+        "cross_market_collisions": collisions,
         "brands": {k: brands[k] for k in sorted(brands)},
     }
     reasons: dict[str, int] = {}

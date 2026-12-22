@@ -24,7 +24,7 @@ _HEADER = (
 )
 _FOOTER = (
     'if (typeof module !== "undefined" && module.exports) {\n'
-    "  module.exports = { PK_BRAND_DB, PK_BASELINE_BRANDS, PK_FORMULARY_META };\n"
+    "  module.exports = { PK_BRAND_DB, PK_BASELINE_BRANDS, PK_FORMULARY_META, PK_BRAND_COLLISIONS };\n"
     "}\n"
 )
 
@@ -42,6 +42,7 @@ def render(source: Path = SOURCE) -> str:
         + f"const PK_BRAND_DB = {_compact(brands)};\n"
         + f"const PK_BASELINE_BRANDS = {_compact(doc.get('baseline_brands', []))};\n"
         + f"const PK_FORMULARY_META = {_compact(doc.get('meta', {}))};\n"
+        + f"const PK_BRAND_COLLISIONS = {_compact(doc.get('cross_market_collisions', {}))};\n"
         + _FOOTER
     )
 

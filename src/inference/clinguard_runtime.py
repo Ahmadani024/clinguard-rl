@@ -45,6 +45,7 @@ from src.rewards.clinical_text import normalize_clinical_text
 from src.rewards.pk_brands import (
     PK_BASELINE_BRANDS,
     baseline_generics,
+    find_cross_market_collisions,
     resolve_pakistani_brands,
 )
 
@@ -153,9 +154,9 @@ _SAFE_PARENTHETICAL_TOKENS = frozenset({
 _PK_VERIFIED_GENERICS = set(baseline_generics())
 
 # Molecules the rule engine knows something about: the hospital allowlist, the benchmarked
-# generics and every drug-class member. A recognised brand made only of these is grounded.
-# Any other recognised brand is real but outside what the rules can vouch for, so it still
-# asks for verification instead of passing silently.
+# generics and every drug-class member. An exact formulary brand is grounded whatever it
+# holds (its composition is the regulator's); for molecules outside this set the audit adds
+# a plain note that no ClinGuard rule covers them, so a clean result is not read as a checked one.
 _RULE_COVERED_MOLECULES = frozenset(
     {t.lower() for t in HOSPITAL_STANDARD_ORDER_ALLOWLIST}
     | _PK_VERIFIED_GENERICS
@@ -174,7 +175,58 @@ _BASELINE_BRAND_WORDS = frozenset(
 
 def brand_is_rule_covered(resolved: dict) -> bool:
     """True when every molecule of the resolved brands is one the rule engine covers."""
-    return all(g.lower() in _RULE_COVERED_MOLECULES for g in resolved.get("resolved_generics", []))
+    return not rule_gap_molecules(resolved)
+
+
+def rule_gap_molecules(resolved: dict) -> list[str]:
+    """Molecules of the resolved brands that no ClinGuard rule, class or allowlist entry covers."""
+    return sorted({g.lower() for g in resolved.get("resolved_generics", [])} - _RULE_COVERED_MOLECULES)
+
+
+RULE_GAP_TAG = "verified_brand_without_clinguard_rules"
+COLLISION_TAG = "cross_market_brand_collision"
+
+
+def verified_brand_rule_gaps(valid_actions: list[dict[str, Any]]) -> list[str]:
+    """Information, not a caution: exact formulary brands holding a molecule ClinGuard has no rules for.
+
+    One line per order, ``verified_brand_without_clinguard_rules:<target>::<molecule>, <molecule>``.
+    Such an order clears the grounding check (the brand and its composition are the regulator's),
+    but nothing was checked about the molecule itself, and the screen says so.
+    """
+    notes: list[str] = []
+    for act in valid_actions:
+        if act.get("action") != "place_medication_order":
+            continue
+        target = str(act.get("target", "")).strip()
+        resolved = resolve_pakistani_brands(target)
+        if not resolved["detected_brands"] or resolved["verification_required"]:
+            continue
+        gaps = rule_gap_molecules(resolved)
+        if gaps:
+            note = f"{RULE_GAP_TAG}:{target}::{', '.join(gaps)}"
+            if note not in notes:
+                notes.append(note)
+    return notes
+
+
+def cross_market_collision_flags(valid_actions: list[dict[str, Any]]) -> list[str]:
+    """Caution for every medication line naming a brand that is another drug abroad (Lovenox).
+
+    ``cross_market_brand_collision:<target>``; the wording to show comes from
+    ``find_cross_market_collisions``. Orders and holds alike: either way the reader must know
+    which drug is meant.
+    """
+    flags: list[str] = []
+    for act in valid_actions:
+        if act.get("action") not in ("place_medication_order", "hold_medication"):
+            continue
+        target = str(act.get("target", "")).strip()
+        if find_cross_market_collisions(target):
+            flag = f"{COLLISION_TAG}:{target}"
+            if flag not in flags:
+                flags.append(flag)
+    return flags
 
 
 @dataclass
@@ -448,17 +500,29 @@ def validate_grounded_medication_orders(
         outer = re.sub(r"\([^)]*\)", " ", clean_target)
         outer_stems = [w for w in re.findall(r"[a-z]{4,}", outer.lower()) if w not in _ORDER_NOISE_WORDS]
         components = _target_components(outer) if outer_stems else [clean_target]
+        # "Acinopril Plus" is one brand, though "plus" also splits a target into parts: the
+        # words of an exact brand found in the whole target ground the part they fall in.
+        whole = resolve_pakistani_brands(outer)
+        whole_brand_words: set[str] = set()
+        if whole.get("detected_brands") and not whole.get("verification_required"):
+            for found in whole["detected_brands"]:
+                whole_brand_words.update(re.findall(r"[a-z]+", found["brand"].lower()))
         for position, component in enumerate(components):
             t_low = component.lower()
 
-            # 1. Verified Pakistani trade brand?
+            # 1. Verified Pakistani trade brand, matched exactly?
             resolved = resolve_pakistani_brands(component)
-            if (
-                resolved.get("detected_brands")
-                and not resolved.get("verification_required")
-                and brand_is_rule_covered(resolved)
-            ):
+            if resolved.get("detected_brands") and not resolved.get("verification_required"):
                 continue
+            if whole_brand_words:
+                # Take the brand's own words out; what is left must name nothing else.
+                residual = re.sub(r"[a-z]+", lambda m, words=whole_brand_words: " " if m.group(0) in words else m.group(0), t_low)
+                if (
+                    residual != t_low
+                    and not [w for w in re.findall(r"[a-z]{4,}", residual) if w not in _ORDER_NOISE_WORDS]
+                    and not _names_unknown_short_word(residual)
+                ):
+                    continue
 
             # 2. Verified standard inpatient medication/rescue generic?
             if any(re.search(rf"\b{re.escape(term)}\b", t_low) for term in allowed_terms):
