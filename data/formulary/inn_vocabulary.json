@@ -1,0 +1,618 @@
+{
+ "_about": "Reviewed vocabulary for reading DRAP composition lines. A spelling maps to a canonical INN only if it is listed here; anything else leaves the row unread and quarantined. Aliases include misspellings that DRAP itself prints.",
+ "molecules": {
+  "amiloride": {
+   "class": "RAAS / K-Sparing"
+  },
+  "amiodarone": {
+   "class": "QT-Prolonging Agent"
+  },
+  "amlodipine": {
+   "class": ""
+  },
+  "amoxicillin": {
+   "class": "Penicillin / Beta-Lactam"
+  },
+  "ampicillin": {
+   "class": "Penicillin / Beta-Lactam"
+  },
+  "apixaban": {
+   "class": "Anticoagulant"
+  },
+  "aspirin": {
+   "class": "Antiplatelet"
+  },
+  "atenolol": {
+   "class": ""
+  },
+  "atorvastatin": {
+   "class": ""
+  },
+  "bumetanide": {
+   "class": "Loop Diuretic"
+  },
+  "canagliflozin": {
+   "class": "SGLT2 Inhibitor"
+  },
+  "candesartan": {
+   "class": "RAAS / K-Sparing"
+  },
+  "captopril": {
+   "class": "RAAS / K-Sparing"
+  },
+  "carvedilol": {
+   "class": "Beta-Blocker"
+  },
+  "celecoxib": {
+   "class": "NSAID"
+  },
+  "clavulanate": {
+   "class": "Penicillin / Beta-Lactam"
+  },
+  "clopidogrel": {
+   "class": "Antiplatelet"
+  },
+  "dabigatran": {
+   "class": "Anticoagulant"
+  },
+  "dapagliflozin": {
+   "class": "SGLT2 Inhibitor"
+  },
+  "diclofenac": {
+   "class": "NSAID"
+  },
+  "digoxin": {
+   "class": ""
+  },
+  "edoxaban": {
+   "class": "Anticoagulant"
+  },
+  "empagliflozin": {
+   "class": "SGLT2 Inhibitor"
+  },
+  "enalapril": {
+   "class": "RAAS / K-Sparing"
+  },
+  "enoxaparin": {
+   "class": "Anticoagulant"
+  },
+  "eplerenone": {
+   "class": "RAAS / K-Sparing"
+  },
+  "ertugliflozin": {
+   "class": "SGLT2 Inhibitor"
+  },
+  "escitalopram": {
+   "class": "QT-Prolonging Agent"
+  },
+  "fondaparinux": {
+   "class": "Anticoagulant"
+  },
+  "furosemide": {
+   "class": "Loop Diuretic"
+  },
+  "glibenclamide": {
+   "class": ""
+  },
+  "glimepiride": {
+   "class": ""
+  },
+  "haloperidol": {
+   "class": "QT-Prolonging Agent"
+  },
+  "heparin": {
+   "class": "Anticoagulant"
+  },
+  "hydrochlorothiazide": {
+   "class": ""
+  },
+  "ibuprofen": {
+   "class": "NSAID"
+  },
+  "indomethacin": {
+   "class": "NSAID"
+  },
+  "irbesartan": {
+   "class": "RAAS / K-Sparing"
+  },
+  "ketorolac": {
+   "class": "NSAID"
+  },
+  "levofloxacin": {
+   "class": ""
+  },
+  "linagliptin": {
+   "class": ""
+  },
+  "lisinopril": {
+   "class": "RAAS / K-Sparing"
+  },
+  "lornoxicam": {
+   "class": "NSAID"
+  },
+  "losartan": {
+   "class": "RAAS / K-Sparing"
+  },
+  "mefenamic acid": {
+   "class": "NSAID"
+  },
+  "meloxicam": {
+   "class": "NSAID"
+  },
+  "metformin": {
+   "class": "Biguanide"
+  },
+  "misoprostol": {
+   "class": ""
+  },
+  "moxifloxacin": {
+   "class": "QT-Prolonging Agent"
+  },
+  "nadolol": {
+   "class": "Beta-Blocker"
+  },
+  "naproxen": {
+   "class": "NSAID"
+  },
+  "nebivolol": {
+   "class": ""
+  },
+  "nimesulide": {
+   "class": "NSAID"
+  },
+  "olmesartan": {
+   "class": "RAAS / K-Sparing"
+  },
+  "omeprazole": {
+   "class": ""
+  },
+  "ondansetron": {
+   "class": "QT-Prolonging Agent"
+  },
+  "paracetamol": {
+   "class": ""
+  },
+  "perindopril": {
+   "class": "RAAS / K-Sparing"
+  },
+  "pioglitazone": {
+   "class": ""
+  },
+  "piperacillin": {
+   "class": "Penicillin / Beta-Lactam"
+  },
+  "piroxicam": {
+   "class": "NSAID"
+  },
+  "prasugrel": {
+   "class": "Antiplatelet"
+  },
+  "pregabalin": {
+   "class": ""
+  },
+  "propranolol": {
+   "class": "Beta-Blocker"
+  },
+  "quetiapine": {
+   "class": "QT-Prolonging Agent"
+  },
+  "ramipril": {
+   "class": "RAAS / K-Sparing"
+  },
+  "rivaroxaban": {
+   "class": "Anticoagulant"
+  },
+  "sitagliptin": {
+   "class": ""
+  },
+  "spironolactone": {
+   "class": "RAAS / K-Sparing"
+  },
+  "tazobactam": {
+   "class": "Penicillin / Beta-Lactam"
+  },
+  "telmisartan": {
+   "class": "RAAS / K-Sparing"
+  },
+  "ticagrelor": {
+   "class": "Antiplatelet"
+  },
+  "torsemide": {
+   "class": "Loop Diuretic"
+  },
+  "triamterene": {
+   "class": "RAAS / K-Sparing"
+  },
+  "valsartan": {
+   "class": "RAAS / K-Sparing"
+  },
+  "vildagliptin": {
+   "class": ""
+  },
+  "warfarin": {
+   "class": "Anticoagulant"
+  }
+ },
+ "combinations": {
+  "co-amoxiclav": [
+   "amoxicillin",
+   "clavulanate"
+  ]
+ },
+ "class_markers": {
+  "penicillin": [
+   "amoxicillin",
+   "ampicillin",
+   "piperacillin"
+  ]
+ },
+ "salt_words": [
+  "acetate",
+  "anhydrous",
+  "arginine",
+  "axetil",
+  "base",
+  "benzoate",
+  "besilate",
+  "besylate",
+  "bitartrate",
+  "bromide",
+  "butyrate",
+  "calcium",
+  "chloride",
+  "cilexetil",
+  "citrate",
+  "coated",
+  "decanoate",
+  "dihydrate",
+  "dihydrochloride",
+  "dipotassium",
+  "dipropionate",
+  "disodium",
+  "embonate",
+  "enanthate",
+  "enteric",
+  "erbumine",
+  "estolate",
+  "etexilate",
+  "ethylsuccinate",
+  "fumarate",
+  "furoate",
+  "gluconate",
+  "granules",
+  "hbr",
+  "hci",
+  "hcl",
+  "hemifumarate",
+  "hemihydrate",
+  "hemisulfate",
+  "hemisulphate",
+  "hyclate",
+  "hydrate",
+  "hydrobromide",
+  "hydrochloride",
+  "lactate",
+  "lysine",
+  "magnesium",
+  "malate",
+  "maleate",
+  "medoxomil",
+  "meglumine",
+  "mesilate",
+  "mesylate",
+  "micronised",
+  "micronized",
+  "mofetil",
+  "monohydrate",
+  "nitrate",
+  "oxalate",
+  "palmitate",
+  "pamoate",
+  "pellets",
+  "pentahydrate",
+  "phosphate",
+  "pivoxil",
+  "potassium",
+  "propionate",
+  "proxetil",
+  "saccharate",
+  "salt",
+  "sesquihydrate",
+  "sodium",
+  "stearate",
+  "succinate",
+  "sulfate",
+  "sulphate",
+  "tartrate",
+  "tosylate",
+  "trihydrate",
+  "trihydrochloride",
+  "trometamol",
+  "tromethamine",
+  "undecanoate",
+  "valerate",
+  "xinafoate"
+ ],
+ "filler_words": [
+  "each",
+  "contains",
+  "contain",
+  "containing",
+  "conatins",
+  "contians",
+  "content",
+  "eq",
+  "equivalent",
+  "equiv",
+  "to",
+  "as",
+  "of",
+  "the",
+  "and",
+  "with",
+  "in",
+  "per",
+  "or",
+  "a",
+  "an",
+  "usp",
+  "bp",
+  "ph",
+  "eur",
+  "jp",
+  "ip",
+  "inn",
+  "specs",
+  "spec",
+  "spces",
+  "specification",
+  "specifications",
+  "mfg",
+  "manufacturer",
+  "manufacturers",
+  "innovator",
+  "innovators",
+  "inhouse",
+  "house",
+  "film",
+  "coated",
+  "uncoated",
+  "sugar",
+  "enteric",
+  "dispersible",
+  "chewable",
+  "effervescent",
+  "bilayered",
+  "bilayer",
+  "layered",
+  "sustained",
+  "extended",
+  "modified",
+  "controlled",
+  "delayed",
+  "release",
+  "prolonged",
+  "immediate",
+  "hard",
+  "soft",
+  "gelatin",
+  "gelatine",
+  "sterile",
+  "lyophilized",
+  "lyophilised",
+  "dry",
+  "for",
+  "reconstitution",
+  "reconstituted",
+  "after",
+  "mg",
+  "mcg",
+  "ug",
+  "g",
+  "gm",
+  "gms",
+  "kg",
+  "ml",
+  "l",
+  "iu",
+  "i",
+  "u",
+  "miu",
+  "mu",
+  "unit",
+  "units",
+  "meq",
+  "mmol",
+  "w",
+  "v",
+  "x",
+  "dose",
+  "doses",
+  "actuation",
+  "puff",
+  "metered",
+  "strength",
+  "single",
+  "use",
+  "human",
+  "only",
+  "oral",
+  "iv",
+  "im",
+  "sc",
+  "intravenous",
+  "intramuscular",
+  "subcutaneous",
+  "ophthalmic",
+  "otic",
+  "nasal",
+  "topical",
+  "rectal",
+  "vaginal",
+  "pre",
+  "filled",
+  "prefilled",
+  "pfs",
+  "amp",
+  "amps",
+  "pack",
+  "packs",
+  "s",
+  "tab",
+  "tabs",
+  "cap",
+  "caps",
+  "inj",
+  "b",
+  "p",
+  "q",
+  "qs",
+  "about",
+  "approx",
+  "approximately",
+  "not",
+  "less",
+  "than",
+  "nlt",
+  "nmt",
+  "more",
+  "ds",
+  "sr",
+  "xr",
+  "mr",
+  "cr",
+  "er",
+  "la",
+  "od"
+ ],
+ "ignore_phrases": [
+  "water for injection",
+  "water for injections",
+  "sterile water for injection",
+  "q s"
+ ],
+ "dosage_forms": {
+  "oral_solid": [
+   "tablet",
+   "tablets",
+   "tab",
+   "tabs",
+   "capsule",
+   "capsules",
+   "cap",
+   "caps",
+   "caplet",
+   "caplets",
+   "sachet",
+   "sachets",
+   "lozenge",
+   "lozenges",
+   "pellets",
+   "granules"
+  ],
+  "oral_liquid": [
+   "syrup",
+   "syp",
+   "suspension",
+   "susp",
+   "elixir",
+   "linctus",
+   "solution",
+   "liquid",
+   "emulsion",
+   "mixture"
+  ],
+  "injectable": [
+   "injection",
+   "injections",
+   "inj",
+   "infusion",
+   "infusions",
+   "vial",
+   "vials",
+   "ampoule",
+   "ampoules",
+   "ampule",
+   "amp",
+   "syringe",
+   "pfs",
+   "injectable"
+  ],
+  "inhaled": [
+   "inhaler",
+   "rotacap",
+   "rotacaps",
+   "nebulizer",
+   "nebuliser",
+   "respules",
+   "respule",
+   "inhalation",
+   "aerosol",
+   "hfa",
+   "evohaler",
+   "turbuhaler",
+   "accuhaler"
+  ],
+  "eye_ear_nose": [
+   "drops",
+   "drop",
+   "eye",
+   "ear",
+   "nasal",
+   "spray",
+   "ophthalmic",
+   "otic"
+  ],
+  "topical": [
+   "cream",
+   "ointment",
+   "oint",
+   "gel",
+   "lotion",
+   "shampoo",
+   "soap",
+   "paste",
+   "powder",
+   "emulgel",
+   "scrub",
+   "mouthwash",
+   "gargle",
+   "toothpaste",
+   "liniment",
+   "patch",
+   "pessary",
+   "pessaries",
+   "suppository",
+   "suppositories",
+   "enema"
+  ]
+ },
+ "collapsible_brand_modifiers": [
+  "sr",
+  "xr",
+  "mr",
+  "cr",
+  "er",
+  "od",
+  "bd",
+  "ds",
+  "forte",
+  "xl",
+  "la",
+  "retard",
+  "tab",
+  "cap",
+  "inj",
+  "syp",
+  "susp",
+  "junior",
+  "adult",
+  "paediatric",
+  "pediatric",
+  "infant",
+  "kid",
+  "kids",
+  "iv",
+  "im"
+ ]
+}

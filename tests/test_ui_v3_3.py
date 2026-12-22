@@ -42,7 +42,10 @@ def test_android_assets_index_html_v3_3_bridge_and_190_brands():
     for term in ["normal saline", "ringer's lactate", "human albumin", "sodium polystyrene sulfonate", "metoclopramide", "digoxin immune", "endoscopic", "gastroscopy", "hemodialysis", "ecg"]:
         assert term in src
     assert "sodium polystyrene sulfate" not in src.lower()
-    m = re.search(r"const PK_BRAND_DB = (\{.*?\});", src)
-    assert m and len(json.loads(m.group(1))) == 190
+    asset = html_path.with_name("pk_brands.js").read_text(encoding="utf-8")
+    m = re.search(r"const PK_BRAND_DB = (\{.*?\});\n", asset)
+    assert m and len(json.loads(m.group(1))) >= 190
+    baseline = re.search(r"const PK_BASELINE_BRANDS = (\[.*?\]);\n", asset)
+    assert baseline and len(json.loads(baseline.group(1))) == 190
     for fn in ["detectMissingCriticalLabs", "detectAllergyConflict", "validateGroundedOrders", "consolidateFindings", "buildPerOrderCards"]:
         assert f"function {fn}(" in src

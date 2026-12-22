@@ -36,13 +36,13 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from src.rewards.clinical_safety_v2 import lab_is_reliable
+from src.rewards.clinical_safety_v2 import DRUG_CLASSES, lab_is_reliable
 from src.rewards.clinical_safety_v3 import (
     build_formulary_grounding_block,
     extract_think_and_actions,
 )
 from src.rewards.clinical_text import normalize_clinical_text
-from src.rewards.pk_brands import PK_BRAND_DB, resolve_pakistani_brands
+from src.rewards.pk_brands import PK_BRAND_DB, baseline_generics, resolve_pakistani_brands
 
 SYSTEM_PROMPT_RUNTIME = (
     "You are ClinGuard, a neuro-symbolic clinical medication safety agent for inpatient and outpatient care in Pakistan.\n"
@@ -143,13 +143,26 @@ _SAFE_PARENTHETICAL_TOKENS = frozenset({
     "minutes", "slowly", "over", "titrated", "target", "protocol", "cardiac", "membrane",
 })
 
-# All verified generic molecules present in PK_BRAND_DB (excluding generic class tag 'nsaid')
-_PK_VERIFIED_GENERICS = {
-    g.lower()
-    for meta in PK_BRAND_DB.values()
-    for g in meta["generics"]
-    if g.lower() != "nsaid"
-}
+# Verified generic molecules of the 190 physician-benchmarked brands (class tag 'nsaid' left out).
+# Market brands added from the DRAP index do not feed this set: a bigger formulary must not
+# widen what an order by generic name may pass.
+_PK_VERIFIED_GENERICS = set(baseline_generics())
+
+# Molecules the rule engine knows something about: the hospital allowlist, the benchmarked
+# generics and every drug-class member. A recognised brand made only of these is grounded.
+# Any other recognised brand is real but outside what the rules can vouch for, so it still
+# asks for verification instead of passing silently.
+_RULE_COVERED_MOLECULES = frozenset(
+    {t.lower() for t in HOSPITAL_STANDARD_ORDER_ALLOWLIST}
+    | _PK_VERIFIED_GENERICS
+    | {d.lower() for drugs in DRUG_CLASSES.values() for d in drugs}
+    | {"nsaid", "penicillin"}
+)
+
+
+def brand_is_rule_covered(resolved: dict) -> bool:
+    """True when every molecule of the resolved brands is one the rule engine covers."""
+    return all(g.lower() in _RULE_COVERED_MOLECULES for g in resolved.get("resolved_generics", []))
 
 
 @dataclass
@@ -432,7 +445,11 @@ def validate_grounded_medication_orders(
 
             # 1. Verified Pakistani trade brand?
             resolved = resolve_pakistani_brands(component)
-            if resolved.get("detected_brands") and not resolved.get("verification_required"):
+            if (
+                resolved.get("detected_brands")
+                and not resolved.get("verification_required")
+                and brand_is_rule_covered(resolved)
+            ):
                 continue
 
             # 2. Verified standard inpatient medication/rescue generic?

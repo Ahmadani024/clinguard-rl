@@ -240,13 +240,12 @@ def _protected_words() -> frozenset[str]:
     global _PROTECTED_WORDS
     if _PROTECTED_WORDS is None:
         from src.inference import clinguard_runtime as rt
-        from src.rewards.clinical_safety_v2 import DRUG_CLASSES, HAZARD_TERMS
+        from src.rewards.clinical_safety_v2 import DRUG_CLASSES
 
         phrases: set[str] = set(_NEAR_MISS_SKIP) | set(_DOSE_UNITS)
         phrases |= {g.lower() for meta in PK_BRAND_DB.values() for g in meta["generics"]}
         phrases |= {t.lower() for t in rt.HOSPITAL_STANDARD_ORDER_ALLOWLIST}
         phrases |= {d.lower() for drugs in DRUG_CLASSES.values() for d in drugs}
-        phrases |= {t.lower() for terms in HAZARD_TERMS.values() for t in _flatten(terms)}
         for name in ("_STRUCTURAL_WORDS", "_NON_GROUNDING_WORDS", "_MODALITY_WORDS", "_DESCRIPTOR_WORDS",
                      "_SHORT_ORDER_WORDS", "_SAFE_PARENTHETICAL_TOKENS", "IMAGING_AGENT_ALLOWLIST"):
             phrases |= {w.lower() for w in getattr(rt, name, ())}
@@ -258,17 +257,6 @@ def _protected_words() -> frozenset[str]:
         words.discard("")
         _PROTECTED_WORDS = frozenset(words)
     return _PROTECTED_WORDS
-
-
-def _flatten(value) -> list[str]:
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [s for v in value.values() for s in _flatten(v)]
-    try:
-        return [s for v in value for s in _flatten(v)]
-    except TypeError:
-        return []
 
 
 @lru_cache(maxsize=8192)
