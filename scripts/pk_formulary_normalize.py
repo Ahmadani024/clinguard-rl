@@ -283,3 +283,390 @@ def name_exclusion_reason(key: str, vocab: Vocabulary, protected: frozenset[str]
     if ordinary(tokens[0]) and len(tokens[0]) > 2 and tokens[0] not in vocab.brand_modifiers and tokens[0] != "co":
         return "first word is an ordinary English or clinical word"
     return None
+
+
+# --------------------------------------------------------------------------
+# Build: snapshot rows -> runtime formulary, provenance and quarantine
+# --------------------------------------------------------------------------
+_MARKERS = frozenset({"nsaid", "penicillin"})
+TOPICAL_ONLY = frozenset({"topical"})
+
+
+def molecules_of(generics) -> frozenset[str]:
+    return frozenset(g for g in generics if g not in _MARKERS)
+
+
+def category_for(generics: list[str], vocab: Vocabulary) -> str:
+    molecules = [g for g in generics if g not in _MARKERS]
+    classes = []
+    for molecule in molecules:
+        label = vocab.classes.get(molecule) or ""
+        if label and label not in classes:
+            classes.append(label)
+    if len(molecules) == 1:
+        return classes[0] if classes else "Other (DRAP-listed)"
+    if not classes:
+        return "Fixed-Dose Combination"
+    if len(classes) == 1:
+        return f"{classes[0]} FDC"
+    return " + ".join(classes[:3]) + " FDC"
+
+
+def tidy_manufacturer(name: str) -> str:
+    name = re.sub(r"\s+", " ", name or "").strip(" .,;")
+    name = re.sub(r"^m/s\.?\s*", "", name, flags=re.IGNORECASE)
+    return name or "Not stated by DRAP"
+
+
+def collect_corpus_lines(repo: Path = REPO_ROOT) -> list[str]:
+    """Every clinical text the repo ships: locked datasets, test strings, app presets, page presets.
+
+    A new brand must never match, or nearly match, anything written here.
+    """
+    import ast
+
+    lines: set[str] = set()
+
+    def add(text: str) -> None:
+        for line in str(text).splitlines():
+            line = line.strip()
+            if len(line) >= 3:
+                lines.add(line)
+
+    def walk(value) -> None:
+        if isinstance(value, str):
+            add(value)
+        elif isinstance(value, dict):
+            for v in value.values():
+                walk(v)
+        elif isinstance(value, list):
+            for v in value:
+                walk(v)
+
+    for version in ("v3", "v3_2", "v3_3", "v3_4"):
+        for path in sorted((repo / "data" / version).glob("*.jsonl")):
+            with path.open(encoding="utf-8") as handle:
+                for raw in handle:
+                    if raw.strip():
+                        walk(json.loads(raw))
+    sources = [repo / "app.py", *sorted((repo / "tests").glob("*.py")), *sorted((repo / "src").rglob("*.py"))]
+    for path in sources:
+        if path.name == "test_formulary_expansion.py":
+            continue                      # its strings are written against the expanded formulary itself
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                add(node.value)
+    page = (repo / "android" / "app" / "src" / "main" / "assets" / "index.html").read_text(encoding="utf-8")
+    start = page.find("const PRESETS")
+    if start >= 0:
+        add(page[start:page.find("\n    ];", start)])
+    return sorted(lines)
+
+
+@dataclass
+class BuildResult:
+    runtime: dict
+    provenance: dict
+    quarantine: list[dict]
+    stats: dict
+
+
+def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseline: dict[str, dict],
+                    stopwords: frozenset[str], english: EnglishWords | None, corpus_lines: list[str],
+                    formulary_version: str = "3.5.0") -> BuildResult:
+    from src.rewards.pk_brands import (
+        BrandIndex,
+        _edit_budget,
+        _normalize_for_match,
+        static_protected_phrases,
+    )
+
+    quarantine: list[dict] = []
+
+    def set_aside(name: str, reason: str, detail: str, rows: int) -> None:
+        quarantine.append({"name": name, "reason": reason, "detail": detail, "records": rows})
+
+    # 1. read every row -------------------------------------------------------
+    seen_rows: set[tuple] = set()
+    by_key: dict[str, list[dict]] = {}
+    unnamed = 0
+    for record in records:
+        fingerprint = (record["reg_number"], record["product_name"], record["composition"], record["manufacturer"])
+        if fingerprint in seen_rows:
+            continue                      # the index lists one row per pack size
+        seen_rows.add(fingerprint)
+        name = parse_product_name(record["product_name"], vocab)
+        composition = parse_composition(record["composition"], vocab)
+        if not name.full_key:
+            unnamed += 1
+            continue
+        by_key.setdefault(name.full_key, []).append({"record": record, "name": name, "composition": composition})
+
+    # 2. one verdict per product name ----------------------------------------
+    info: dict[str, dict] = {}
+    for key, rows in by_key.items():
+        readable = [r for r in rows if r["composition"].ok]
+        compositions = {tuple(r["composition"].generics) for r in readable}
+        if len(readable) < len(rows):
+            words = sorted({w for r in rows if not r["composition"].ok for w in r["composition"].unexplained})[:8]
+            status, detail = "unreadable", "composition not fully read; unexplained: " + (", ".join(words) or "(no molecule found)")
+        elif len(compositions) > 1:
+            status = "conflict"
+            detail = " | ".join(sorted("+".join(c) for c in compositions))
+        else:
+            status, detail = "ok", ""
+        info[key] = {
+            "status": status, "detail": detail, "rows": rows,
+            "generics": list(next(iter(compositions))) if status == "ok" else None,
+        }
+
+    # 3. candidates: readable names, plus a base name when all its release forms agree
+    candidates: dict[str, dict] = {k: v for k, v in info.items() if v["status"] == "ok"}
+    by_base: dict[str, list[str]] = {}
+    for key, rows in by_key.items():
+        base = rows[0]["name"].base_key
+        if base and base != key:
+            by_base.setdefault(base, []).append(key)
+    for base, variants in by_base.items():
+        if base in info:
+            continue
+        if all(info[v]["status"] == "ok" for v in variants) and len({tuple(info[v]["generics"]) for v in variants}) == 1:
+            candidates[base] = {
+                "status": "ok", "detail": "", "generics": list(info[variants[0]]["generics"]),
+                "rows": [r for v in variants for r in info[v]["rows"]], "derived_from": sorted(variants),
+            }
+
+    for key, entry in info.items():
+        if entry["status"] == "conflict":
+            set_aside(key, "conflicting compositions for one name", entry["detail"], len(entry["rows"]))
+        elif entry["status"] == "unreadable":
+            set_aside(key, "composition could not be read completely", entry["detail"], len(entry["rows"]))
+
+    # 4. names that may not be brands ----------------------------------------
+    baseline_norm = {_normalize_for_match(k): k for k in baseline}
+    protected = BrandIndex(baseline).protected_words() | frozenset(
+        w for phrase in static_protected_phrases() for w in _normalize_for_match(phrase).split(" ")
+    )
+    baseline_checks: dict[str, dict] = {}
+    alive: dict[str, dict] = {}
+    for key, entry in candidates.items():
+        if key in baseline_norm:
+            own = baseline[baseline_norm[key]]
+            same = molecules_of(own["generics"]) == molecules_of(entry["generics"])
+            baseline_checks[baseline_norm[key]] = {
+                "drap_check": "confirmed" if same else "differs",
+                "drap_generics": entry["generics"],
+                "drap_reg_numbers": sorted({r["record"]["reg_number"] for r in entry["rows"]})[:12],
+            }
+            continue
+        reason = name_exclusion_reason(key, vocab, protected, stopwords, english)
+        if reason:
+            set_aside(key, reason, "+".join(entry["generics"]), len(entry["rows"]))
+            continue
+        forms = {f for r in entry["rows"] for f in r["name"].forms}
+        if forms and forms <= TOPICAL_ONLY:
+            set_aside(key, "topical-only product (skin preparations are outside this formulary)",
+                      "+".join(entry["generics"]), len(entry["rows"]))
+            continue
+        alive[key] = entry
+
+    def as_brands(keys) -> dict[str, dict]:
+        merged = {k: {"generics": alive[k]["generics"]} for k in keys}
+        merged.update({k: {"generics": v["generics"]} for k, v in baseline.items()})
+        return merged
+
+    # 5. nothing the repo ships may match a new brand, exactly or nearly ------
+    index = BrandIndex(as_brands(alive))
+    hit_exact: dict[str, str] = {}
+    for line in corpus_lines:
+        for _start, _end, brand in index.exact_spans(_normalize_for_match(line)):
+            if brand in alive and brand not in hit_exact:
+                hit_exact[brand] = line[:90]
+    for brand, line in hit_exact.items():
+        entry = alive.pop(brand)
+        set_aside(brand, "matches text in the locked datasets, tests or presets", line, len(entry["rows"]))
+
+    index = BrandIndex(as_brands(alive))
+    guard_words: set[str] = set(stopwords) | set(protected)
+    guard_words |= {spelling for spelling in vocab.variants}
+    if english is not None:
+        guard_words |= english.near_guard_words()
+    near_hits: dict[str, str] = {}
+
+    def check_phrase(phrase: str) -> None:
+        if phrase in index.norm_brands:
+            return
+        for _distance, norm_brand in index.brands_within_budget(phrase):
+            brand = index.norm_brands[norm_brand]
+            if brand in alive and brand not in near_hits:
+                near_hits[brand] = phrase
+
+    for word in sorted(guard_words):
+        if len(word.replace(" ", "")) >= 5:
+            check_phrase(word)
+    # First words of multi-word brands are held to the same test: "<word> plus"
+    # must not be one typo away from an ordinary word followed by "plus".
+    first_words: dict[str, list[str]] = {}
+    for norm_brand, brand in index.norm_brands.items():
+        head, _, rest = norm_brand.partition(" ")
+        if rest and brand in alive and _edit_budget(head):
+            first_words.setdefault(head, []).append(brand)
+    stem_index = BrandIndex({head: {"generics": ["x"]} for head in first_words})
+    for word in sorted(guard_words):
+        if " " in word or len(word) < 5 or word in stem_index.norm_brands:
+            continue
+        for _distance, head in stem_index.brands_within_budget(word):
+            for brand in first_words[head]:
+                near_hits.setdefault(brand, f"{word} (first word)")
+    scanned: set[str] = set()
+    for line in corpus_lines:
+        norm = _normalize_for_match(line)
+        if norm in scanned:
+            continue
+        scanned.add(norm)
+        for miss in index.scan_near_miss(norm, ()):
+            for _distance, norm_brand in index.brands_within_budget(miss["text"]):
+                brand = index.norm_brands[norm_brand]
+                if brand in alive:
+                    near_hits.setdefault(brand, miss["text"])
+    for brand, phrase in near_hits.items():
+        entry = alive.pop(brand)
+        set_aside(brand, "one or two edits from an ordinary word or shipped text", phrase, len(entry["rows"]))
+
+    # 6. no listed product may resolve to a wrong or unread composition -------
+    baseline_shadows: list[dict] = []
+    all_names = sorted(info)
+    final_keys: set[str] = set()
+    while True:
+        # a name already covered by a shorter name with the same molecules adds nothing
+        kept: set[str] = set()
+        for key in sorted(alive, key=lambda k: (k.count(" "), k)):
+            tokens = key.split(" ")
+            covered = False
+            for size in range(len(tokens) - 1, 0, -1):
+                prefix = " ".join(tokens[:size])
+                if prefix in kept:
+                    covered = molecules_of(alive[prefix]["generics"]) == molecules_of(alive[key]["generics"])
+                    break
+                if prefix in baseline_norm:
+                    covered = molecules_of(baseline[baseline_norm[prefix]]["generics"]) == molecules_of(alive[key]["generics"])
+                    break
+            if not covered:
+                kept.add(key)
+        index = BrandIndex(as_brands(kept))
+        removed: dict[str, str] = {}
+        baseline_shadows = []
+        for name in all_names:
+            spans = index.exact_spans(name)
+            if not spans:
+                continue
+            got = frozenset(m for _s, _e, brand in spans for m in molecules_of(index.brands[brand]["generics"]))
+            entry = info[name]
+            if entry["status"] == "ok" and got == molecules_of(entry["generics"]):
+                continue
+            why = "+".join(entry["generics"]) if entry["status"] == "ok" else entry["status"]
+            new_matches = [brand for _s, _e, brand in spans if brand in alive]
+            if new_matches:
+                for brand in new_matches:
+                    removed.setdefault(brand, f"'{name}' ({why}) would resolve to this brand")
+            else:
+                baseline_shadows.append({"product": name, "drap_composition": why,
+                                         "resolves_to": sorted(brand for _s, _e, brand in spans)})
+        if not removed:
+            final_keys = kept
+            break
+        for brand, why in removed.items():
+            entry = alive.pop(brand)
+            set_aside(brand, "a longer or related product name would resolve to it wrongly", why, len(entry["rows"]))
+    redundant = sorted(set(alive) - final_keys)
+
+    # 7. write-out -------------------------------------------------------------
+    brands: dict[str, dict] = {k: dict(v) for k, v in baseline.items()}
+    provenance: dict[str, dict] = {}
+    page_url = header.get("page_url_pattern", "")
+    for key in sorted(final_keys):
+        entry = alive[key]
+        rows = entry["rows"]
+        makers: dict[str, int] = {}
+        for r in rows:
+            maker = tidy_manufacturer(r["record"]["manufacturer"])
+            makers[maker] = makers.get(maker, 0) + 1
+        maker = min(makers.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+        generics = list(entry["generics"])
+        brands[key] = {
+            "generics": generics, "manufacturer": maker,
+            "is_fdc": is_fdc(generics), "category": category_for(generics, vocab),
+        }
+        first = rows[0]["record"]
+        provenance[key] = {
+            "source": header.get("source"),
+            "source_url": page_url.format(page=first["page"]) if page_url else header.get("source_url"),
+            "scraped_at": header.get("scraped_at"),
+            "reg_numbers": sorted({r["record"]["reg_number"] for r in rows})[:20],
+            "product_names": sorted({r["record"]["product_name"] for r in rows})[:6],
+            "composition_as_listed": first["composition"][:300],
+            "manufacturers": sorted(makers),
+            "forms": sorted({f for r in rows for f in r["name"].forms}),
+            "records": len(rows),
+            **({"collapsed_from": entry["derived_from"]} if entry.get("derived_from") else {}),
+        }
+
+    counts = {
+        "brands": len(brands),
+        "fdc": sum(1 for v in brands.values() if v["is_fdc"]),
+        "baseline_brands": len(baseline),
+        "baseline_fdc": sum(1 for v in baseline.values() if v["is_fdc"]),
+        "expanded_brands": len(brands) - len(baseline),
+        "manufacturers": len({v["manufacturer"] for v in brands.values()}),
+    }
+    runtime = {
+        "meta": {
+            "schema": 1,
+            "formulary_version": formulary_version,
+            "source": header.get("source"),
+            "source_name": header.get("source_name"),
+            "source_url": header.get("source_url"),
+            "scraped_at": header.get("scraped_at"),
+            **counts,
+        },
+        "baseline_brands": sorted(baseline),
+        "brands": {k: brands[k] for k in sorted(brands)},
+    }
+    reasons: dict[str, int] = {}
+    for item in quarantine:
+        reasons[item["reason"]] = reasons.get(item["reason"], 0) + 1
+    stats = {
+        **counts,
+        "snapshot_records": len(records),
+        "distinct_rows": len(seen_rows),
+        "rows_without_a_brand_name": unnamed,
+        "product_names": len(info),
+        "names_read_cleanly": sum(1 for v in info.values() if v["status"] == "ok"),
+        "names_covered_by_a_shorter_name": len(redundant),
+        "quarantined": len(quarantine),
+        "quarantine_reasons": dict(sorted(reasons.items(), key=lambda kv: -kv[1])),
+        "baseline_confirmed_by_drap": sum(1 for v in baseline_checks.values() if v["drap_check"] == "confirmed"),
+        "baseline_differs_from_drap": sorted(k for k, v in baseline_checks.items() if v["drap_check"] == "differs"),
+        "baseline_not_in_snapshot": len(baseline) - len(baseline_checks),
+        "baseline_shadow_warnings": len(baseline_shadows),
+    }
+    provenance_doc = {
+        "meta": {
+            "source": header.get("source"), "source_name": header.get("source_name"),
+            "source_url": header.get("source_url"), "scraped_at": header.get("scraped_at"),
+            "scrape_finished_at": header.get("scrape_finished_at"),
+            "snapshot_records": len(records), "pages_in_snapshot": header.get("pages_in_snapshot"),
+            "method": "composition line printed by DRAP, read through data/formulary/inn_vocabulary.json; nothing inferred from a trade name",
+        },
+        "baseline": {
+            k: {"source": "ClinGuard v3.4.1 physician-benchmarked baseline (unchanged)",
+                **baseline_checks.get(k, {"drap_check": "not_in_snapshot"})}
+            for k in sorted(baseline)
+        },
+        "baseline_shadow_warnings": baseline_shadows,
+        "covered_by_shorter_name": redundant,
+        "brands": provenance,
+    }
+    return BuildResult(runtime=runtime, provenance=provenance_doc,
+                       quarantine=sorted(quarantine, key=lambda q: (q["reason"], q["name"])), stats=stats)
