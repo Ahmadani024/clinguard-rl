@@ -945,6 +945,12 @@ def replay_study3_flagged(root: Path = ROOT) -> list[dict[str, Any]]:
 
 def check_training_configs(args: argparse.Namespace) -> dict[str, Any]:
     """Build the real SFT and GRPO configs when the training stack is installed. No GPU needed."""
+    unsloth_imported = False
+    if getattr(args, "check_unsloth", False):
+        # Same import order as the GPU stages, so a broken install shows here and not after
+        # the base model has been downloaded.
+        _import_unsloth_first()
+        unsloth_imported = True
     try:
         from trl import GRPOConfig, SFTConfig
     except ImportError:
@@ -962,6 +968,7 @@ def check_training_configs(args: argparse.Namespace) -> dict[str, Any]:
         raise RuntimeError("Training config check failed: " + "; ".join(problems))
     return {
         "checked": True,
+        "unsloth_imported_first": unsloth_imported,
         "sft_learning_rate": sft.learning_rate,
         "grpo_learning_rate": grpo.learning_rate,
         "grpo_beta": grpo.beta,
@@ -1100,6 +1107,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--expect-brands", type=int, default=0,
         help="Pre-flight: fail unless the formulary has exactly this many brands",
+    )
+    parser.add_argument(
+        "--check-unsloth", action="store_true",
+        help="Pre-flight: also import unsloth before trl, as the GPU stages do (needs a GPU)",
     )
     parser.add_argument("--preflight-gold-rows", type=int, default=2)
     parser.add_argument("--preflight-out", type=Path, default=None)

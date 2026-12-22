@@ -10,3 +10,12 @@ dist/
 build/
 *.egg-info/
 .env
+.pytest_cache/
+.ruff_cache/
+tests/
+data/
+*.ipynb
+# Blinded-study answer keys never go into an image
+reports/**/blind_key_DO_NOT_OPEN.json
+reports/**/blind_answer_key_DO_NOT_SHARE.json
+reports/blind_key_DO_NOT_OPEN.json

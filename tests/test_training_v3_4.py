@@ -1462,3 +1462,28 @@ def test_v3_4_model_card_and_comparison_table_use_only_the_run_numbers(tmp_path)
 
     with pytest.raises(FileNotFoundError, match="adapter_config.json"):
         push_adapter_to_hub(tmp_path, "someone/some-repo", "token", card)
+
+
+def test_v3_4_torch_range_warning_for_the_staged_colab_install(monkeypatch):
+    """Colab's torch is left in place by the staged install, so its fit with unsloth is checked by hand."""
+    import importlib.metadata
+
+    from src.training import colab_v3_4
+
+    versions = {"torch": "2.16.0+cu126", "unsloth": "2026.12.14"}
+    monkeypatch.setattr(importlib.metadata, "version", lambda name: versions[name])
+    monkeypatch.setattr(
+        importlib.metadata, "requires",
+        lambda name: ["torch<2.15.0,>=2.4.0", "triton>=3.0.0; 'linux' in sys_platform", "torchvision"],
+    )
+    problem = colab_v3_4.torch_requirement_problem("unsloth")
+    assert problem and "torch 2.16.0 is installed" in problem and "unsloth 2026.12.14" in problem
+
+    versions["torch"] = "2.14.1+cu126"
+    assert colab_v3_4.torch_requirement_problem("unsloth") is None
+
+    def not_installed(name):
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", not_installed)
+    assert colab_v3_4.torch_requirement_problem("unsloth") is None

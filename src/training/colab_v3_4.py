@@ -99,6 +99,30 @@ def installed_pin_mismatches(requirements_path: Path) -> list[str]:
     return problems
 
 
+def torch_requirement_problem(package: str = "unsloth") -> str | None:
+    """Say so when the installed torch is outside the range `package` declares.
+
+    The staged install leaves Colab's torch in place on purpose, so nothing else checks this.
+    Returns None when the versions fit or when they cannot be compared here.
+    """
+    try:
+        from packaging.requirements import Requirement
+        from packaging.version import Version
+
+        torch_version = Version(importlib.metadata.version("torch")).base_version
+        declared = importlib.metadata.requires(package) or []
+    except (ImportError, importlib.metadata.PackageNotFoundError, ValueError):
+        return None
+    for line in declared:
+        req = Requirement(line)
+        if req.name.lower() == "torch" and req.marker is None and not req.specifier.contains(torch_version, prereleases=True):
+            return (
+                f"torch {torch_version} is installed, but {package} {importlib.metadata.version(package)} "
+                f"declares torch{req.specifier}. Install a torch build in that range before training."
+            )
+    return None
+
+
 def run_streaming(
     cmd: list[Any],
     *,

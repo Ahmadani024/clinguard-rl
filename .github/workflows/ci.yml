@@ -6,10 +6,15 @@ on:
   pull_request:
     branches: [ main, master ]
 
+permissions:
+  contents: read
+
 jobs:
   verify-safety-and-dataset:
+    name: Full test suite (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
 
@@ -21,15 +26,25 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: "pip"
 
-      - name: Install test dependencies
+      # The Python <-> Android JS parity tests run the page's own JavaScript under Node.
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install app and test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest
+          pip install -r requirements.txt pytest
+          node --version
 
-      - name: Run full deterministic verifier, dataset, runtime, stability, IRR & v3.3 frontier suites
-        run: |
-          python -m pytest tests/test_training_v3.py tests/test_training_v3_2.py tests/test_runtime_and_stability.py tests/test_blind_review_scoring.py tests/test_training_v3_3.py
+      # Every suite under tests/: verifiers v2 to v3.4, clinical-text and lab invariants, the
+      # formulary and its Android copy, Python <-> JS parity, the Streamlit app, the training
+      # pipeline and notebook dry run, container and workflow checks.
+      - name: Run the full test suite
+        run: python -m pytest -W default
 
       - name: CLI smoke checks
         run: |
@@ -37,7 +52,106 @@ jobs:
           python -m src.training.train_clinguard_v3_2 --help
           python -m src.training.build_rl_dataset_v3_3 --help
           python -m src.training.train_clinguard_v3_3 --help
+          python -m src.training.build_rl_dataset_v3_4 --help
+          python -m src.training.train_clinguard_v3_4 --help
           python -m src.eval.prepare_blind_review --help
           python -m src.eval.score_blind_review --help
           python -m src.eval.permutation_stability --help
           python -m src.inference.clinguard_runtime --help
+
+      - name: v3.4 training pre-flight (CPU, no GPU)
+        run: python -m src.training.train_clinguard_v3_4 --stage preflight
+
+  lint-and-security:
+    name: Ruff and Bandit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Pinned: ruff's default rule set changes between releases, so an unpinned run can
+      # fail on code nobody touched.
+      - name: Install linters
+        run: |
+          python -m pip install --upgrade pip
+          pip install "ruff==0.17.8" "bandit==1.9.4"
+
+      - name: Ruff
+        run: ruff check src tests app.py scripts
+
+      # -ll reports medium and high severity only; either fails the job.
+      - name: Bandit (fails on medium or high severity)
+        run: bandit -r src app.py scripts -ll
+
+  docker-smoke-test:
+    name: Container build and health check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build the image from the repository Dockerfile
+        run: docker build -t clinguard:ci .
+
+      - name: Start the container and wait for /_stcore/health
+        run: |
+          docker run -d --name clinguard-ci -p 127.0.0.1:8501:8501 clinguard:ci
+          code=000
+          for attempt in $(seq 1 60); do
+            code=$(curl -s -o /tmp/health.txt -w '%{http_code}' http://127.0.0.1:8501/_stcore/health || true)
+            if [ "$code" = "200" ]; then break; fi
+            sleep 2
+          done
+          echo "GET /_stcore/health -> HTTP $code, body '$(cat /tmp/health.txt 2>/dev/null)', attempt $attempt"
+          if [ "$code" != "200" ]; then docker logs clinguard-ci; exit 1; fi
+          curl -s -o /dev/null -w 'GET / -> HTTP %{http_code}\n' --fail http://127.0.0.1:8501/
+
+      - name: Check the non-root user, the formulary and the files in the image
+        run: |
+          test "$(docker exec clinguard-ci id -u)" = "10001"
+          docker exec clinguard-ci id
+          # The app directory is readable but not writable by the app user.
+          docker exec clinguard-ci sh -c '! touch /app/should-not-be-writable 2>/dev/null'
+          docker exec clinguard-ci test -r /app/src/rewards/data/pk_brands.json
+          docker exec clinguard-ci test -r /app/.streamlit/config.toml
+          docker exec clinguard-ci test -r /app/docs/figures/clinguard_v3_3c_progression_chart.png
+          # Blinded-study answer keys are never shipped in the image.
+          docker exec clinguard-ci sh -c '! find /app -name "blind*key*" | grep .'
+          docker exec clinguard-ci python -c "from src.rewards.pk_brands import PK_BRAND_DB; n = len(PK_BRAND_DB); print('brands in image:', n); assert n >= 6703"
+
+      - name: Run the app script inside the image
+        run: |
+          docker exec clinguard-ci python -c "
+          from streamlit.testing.v1 import AppTest
+          at = AppTest.from_file('app.py', default_timeout=120).run()
+          assert not at.exception, at.exception
+          print('app.py ran without an exception; tabs:', [t.label for t in at.tabs])
+          "
+
+      - name: Docker's own HEALTHCHECK reports healthy
+        run: |
+          for attempt in $(seq 1 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' clinguard-ci)
+            if [ "$status" = "healthy" ]; then break; fi
+            sleep 3
+          done
+          echo "HEALTHCHECK status: $status"
+          test "$status" = "healthy"
+
+      - name: Starts with a read-only root filesystem too
+        run: |
+          docker rm -f clinguard-ci
+          docker run -d --name clinguard-ro --read-only --tmpfs /tmp --tmpfs /home/clinguard:uid=10001,gid=10001 -p 127.0.0.1:8501:8501 clinguard:ci
+          code=000
+          for attempt in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8501/_stcore/health || true)
+            if [ "$code" = "200" ]; then break; fi
+            sleep 2
+          done
+          echo "read-only run: GET /_stcore/health -> HTTP $code"
+          if [ "$code" != "200" ]; then docker logs clinguard-ro; exit 1; fi
