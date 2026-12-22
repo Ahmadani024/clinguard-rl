@@ -1827,7 +1827,9 @@
       for (const term of allowedTerms) {
         (term.toLowerCase().match(/[a-z]+/g) || []).forEach(w => allowedWords.add(w));
       }
-      for (const brand of Object.keys(PK_BRAND_DB)) {
+      // Words of the 190 benchmarked brand names only: a market brand in parentheses is still
+      // recognised as a whole below, but its separate words are not waved through.
+      for (const brand of PK_BASELINE_BRANDS) {
         (brand.toLowerCase().match(/[a-z]+/g) || []).forEach(w => allowedWords.add(w));
       }
       const reParen = /\(([^)]{2,60})\)/g;

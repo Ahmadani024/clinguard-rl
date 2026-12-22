@@ -43,7 +43,7 @@ from src.rewards.clinical_safety_v3 import (
 )
 from src.rewards.clinical_text import normalize_clinical_text
 from src.rewards.pk_brands import (
-    PK_BRAND_DB,
+    PK_BASELINE_BRANDS,
     baseline_generics,
     resolve_pakistani_brands,
 )
@@ -164,6 +164,14 @@ _RULE_COVERED_MOLECULES = frozenset(
 )
 
 
+# Words of the 190 benchmarked brand names, allowed inside a parenthetical alias. A market
+# brand in parentheses is still recognised as a whole by the brand resolver; its separate
+# words ("plus", "care") are not added here, so the alias check stays as strict as it was.
+_BASELINE_BRAND_WORDS = frozenset(
+    w for brand in PK_BASELINE_BRANDS for w in re.findall(r"[a-z]+", brand.lower())
+)
+
+
 def brand_is_rule_covered(resolved: dict) -> bool:
     """True when every molecule of the resolved brands is one the rule engine covers."""
     return all(g.lower() in _RULE_COVERED_MOLECULES for g in resolved.get("resolved_generics", []))
@@ -259,11 +267,7 @@ def _find_ungrounded_parenthetical_aliases(
         w
         for term in allowed_terms
         for w in re.findall(r"[a-z]+", term.lower())
-    } | {
-        w
-        for brand in PK_BRAND_DB
-        for w in re.findall(r"[a-z]+", brand.lower())
-    } | _SAFE_PARENTHETICAL_TOKENS
+    } | _BASELINE_BRAND_WORDS | _SAFE_PARENTHETICAL_TOKENS
 
     for paren_m in re.finditer(r"\(([^)]{2,60})\)", target):
         inside = paren_m.group(1).strip()
