@@ -1,2 +1,2 @@
-probe
-run 5
+full
+all

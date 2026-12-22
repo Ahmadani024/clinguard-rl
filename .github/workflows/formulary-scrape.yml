@@ -28,7 +28,7 @@ jobs:
   scrape:
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 170
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -57,8 +57,13 @@ jobs:
       - name: Full scrape (cache stays out of git; only the record snapshot is kept)
         if: steps.mode.outputs.mode == 'full'
         run: |
-          python scripts/scrape_pk_formulary.py fetch --pages all --delay 1
-          python scripts/scrape_pk_formulary.py parse
+          RANGE="$(sed -n '2p' .github/formulary-scrape.trigger | tr -d '[:space:]')"
+          case "$RANGE" in ''|*[!0-9,-]*) RANGE="all" ;; esac
+          STATUS=0
+          python scripts/scrape_pk_formulary.py fetch --pages "$RANGE" --delay 1 || STATUS=$?
+          # Whatever was fetched is parsed and kept, so a stopped crawl can be resumed by page range.
+          python scripts/scrape_pk_formulary.py parse --merge
+          echo "fetch_status=$STATUS" >> "$GITHUB_ENV"
 
       - name: Commit results to this branch
         run: |
@@ -69,4 +74,11 @@ jobs:
           done
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
           git commit -m "data(formulary): DRAP price index ${{ steps.mode.outputs.mode }} run"
+          git pull --rebase --quiet
           git push
+
+      - name: Report a stopped crawl
+        if: env.fetch_status != '' && env.fetch_status != '0'
+        run: |
+          echo "The crawl stopped early (exit ${{ env.fetch_status }}); the partial snapshot was committed."
+          exit 1
