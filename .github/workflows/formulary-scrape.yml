@@ -4,8 +4,7 @@ name: PK Formulary Scrape (DRAP)
 # Started by hand only (Actions > this workflow > Run workflow). It has no schedule,
 # no push or pull-request trigger, never runs on main, commits nothing and opens no
 # pull request. A full run uploads one file as a run artifact: the parsed index,
-# which scripts/scrape_pk_formulary.py build reads from data/formulary/.
-on:
+# which scripts/scrape_pk_formulary.py build reads from
 # data/formulary/drap_price_index_snapshot.jsonl.gz.
 on:
   workflow_dispatch:
