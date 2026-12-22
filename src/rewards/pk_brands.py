@@ -59,6 +59,16 @@ def _load_formulary(path: Path = _DATA_FILE) -> tuple[dict, frozenset, dict, dic
             raise ValueError(f"cross-market collision {name!r} is incomplete")
         if entry["default_reading"] == "pakistan" and brands[name]["generics"] != list(other["generics"]):
             raise ValueError(f"cross-market collision {name!r} does not match its formulary entry")
+        for reading in ("pakistan", "international"):
+            block = entry.get(reading, {})
+            if "route" in block and (
+                block["route"] not in ("oral", "inhaled")
+                or reading == entry["default_reading"]
+                or not block.get("generics")
+                or not isinstance(block.get("is_fdc"), bool)
+                or not all(isinstance(block.get(f), str) for f in ("manufacturer", "category"))
+            ):
+                raise ValueError(f"cross-market collision {name!r} has an unusable {reading} reading")
     return brands, baseline, dict(doc.get("meta", {})), collisions
 
 
@@ -386,39 +396,56 @@ def _exact_cached(text: str) -> tuple:
 
 
 # A brand name that is one drug in Pakistan's register and another abroad (PK_BRAND_COLLISIONS).
-# Most entries resolve to what DRAP lists, the only sourced composition, and only add a caution.
-# A physician-benchmarked brand (Lovenox) is the exception: its default is the benchmarked
-# reading, which stands unless the order itself says the Pakistani form:
-# a tablet word right before the name, or a tablet or oral word right after the name and its
-# strength (and then only the end, a number or a frequency, never another drug's name). A
-# route written for another drug in the same text never counts, and any parenteral word
-# anywhere in the text keeps the default.
+# Every such name carries a caution. It resolves to its default reading: the DRAP listing, or,
+# for a physician-benchmarked brand (Lovenox), the benchmarked drug. A reviewed entry may name
+# a route that selects the other reading, and then only when the order itself states it:
+#   oral     a tablet word right before the name, or a tablet or oral word right after the
+#            name and its strength (Lovenox tablets)
+#   inhaled  an inhaler or nebuliser word in the same two places (Atrovent)
+# After the route word only the end, a number, a frequency or (inhaled) a joining word may
+# follow, never another drug's name, so a route written for another drug never counts. Any
+# injection word anywhere in the text keeps the default.
+_STRENGTH_RX = r"(?:(?:\d[\d.,]*[ ]*(?:mg|mcg|ug|gm|g|ml)?|mg|mcg|ug|gm|g|ml)[ .]*)*"
+_FREQUENCY_RX = r"(?:od|bd|bid|tds|tid|qid|qds|daily|once|twice|stat|hs|prn|nocte|mane|for|x|q\d+h?)(?![a-z0-9])"
 _TABLET_BEFORE_RX = re.compile(r"(?:^|[^a-z0-9])(?:tab|tabs|tablet|tablets)[ .]*$")
 _ORAL_AFTER_RX = re.compile(
     r"^[ .]*(?:(?:\d[\d.,]*[ ]*(?:mg|mcg|gm|g)?|mg|mcg|gm|g)[ .]*)*"
     r"(?:tab|tabs|tablet|tablets|po|oral|orally|per os|by mouth)(?![a-z0-9])[ .,;]*"
     # ... and what follows is the end, a number or a frequency, never the next drug's name.
-    r"(?=$|\d|(?:od|bd|bid|tds|tid|qid|qds|daily|once|twice|stat|hs|prn|nocte|mane|for|x|q\d+h?)(?![a-z0-9]))"
+    r"(?=$|\d|" + _FREQUENCY_RX + r")"
 )
 _PARENTERAL_RX = re.compile(
     r"(?:^|[^a-z0-9])(?:inj|injection|injectable|sc|s c|subcut|subcutaneous|subcutaneously|iv|i v|im|i m|"
     r"syringe|pfs|infusion|ampoule|amp|vial)(?![a-z0-9])"
 )
+_INHALED_WORDS = (r"(?:neb|nebs|nebule|nebules|nebuliser|nebulisers|nebulizer|nebulizers|nebulised|nebulized|"
+                  r"nebulisation|nebulization|respule|respules|inhaler|inhalers|inhaled|inhalation|inh|hfa|mdi|udv|"
+                  r"puff|puffs|rotacap|rotacaps)")
+_INHALED_BEFORE_RX = re.compile(r"(?:^|[^a-z0-9])" + _INHALED_WORDS + r"[ .]*$")
+_INHALED_AFTER_RX = re.compile(
+    r"^[ .]*" + _STRENGTH_RX + _INHALED_WORDS + r"(?![a-z0-9])[ .,;]*"
+    r"(?=$|\d|" + _FREQUENCY_RX + r"|(?:with|and|plus)(?![a-z0-9]))"
+)
+# A nebuliser solution also comes in vials, so "vial" alone does not mean an injection here.
+_INJECTED_RX = re.compile(
+    r"(?:^|[^a-z0-9])(?:inj|injection|injectable|sc|s c|subcut|subcutaneous|subcutaneously|iv|i v|im|i m|"
+    r"syringe|pfs|infusion|ampoule|amp)(?![a-z0-9])"
+)
 
 
 def _collision_reading(entry: dict, norm: str, start: int, end: int) -> str:
-    """Which drug a collision brand resolves to in this text: "pakistan" or "international".
-
-    An entry whose default is the DRAP listing always reads "pakistan". A benchmarked entry
-    reads "pakistan" only when the order states the oral form, else "international".
-    """
-    if entry["default_reading"] == "pakistan":
-        return "pakistan"
-    if _PARENTERAL_RX.search(norm):
-        return "international"
-    if _TABLET_BEFORE_RX.search(norm[:start]) or _ORAL_AFTER_RX.match(norm[end:]):
-        return "pakistan"
-    return "international"
+    """Which drug a collision brand resolves to in this text: "pakistan" or "international"."""
+    default = entry["default_reading"]
+    other = "pakistan" if default == "international" else "international"
+    route = entry.get(other, {}).get("route")
+    stated = False
+    if route == "oral":
+        stated = not _PARENTERAL_RX.search(norm) and bool(
+            _TABLET_BEFORE_RX.search(norm[:start]) or _ORAL_AFTER_RX.match(norm[end:]))
+    elif route == "inhaled":
+        stated = not _INJECTED_RX.search(norm) and bool(
+            _INHALED_BEFORE_RX.search(norm[:start]) or _INHALED_AFTER_RX.match(norm[end:]))
+    return other if stated else default
 
 
 def find_cross_market_collisions(text: str) -> list[dict]:
@@ -454,9 +481,9 @@ def resolve_pakistani_brands(text: str) -> dict:
         if collision is not None:
             if norm is None:
                 norm = _normalize_for_match(text)
-            # Only a benchmarked brand switches entry; the others already hold the DRAP listing.
-            if collision["default_reading"] == "international" and _collision_reading(collision, norm, start, end) == "pakistan":
-                meta = collision["pakistan"]
+            reading = _collision_reading(collision, norm, start, end)
+            if reading != collision["default_reading"]:   # the order itself states the other product
+                meta = collision[reading]
         detected.append({
             "brand": brand.title(),
             "generics": meta["generics"],

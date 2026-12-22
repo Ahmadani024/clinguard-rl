@@ -431,6 +431,10 @@ def build(snapshot: Path, residue: int = 0) -> dict:
                                   "items": result.quarantine})
     QUARANTINE_REPORT.parent.mkdir(parents=True, exist_ok=True)
     QUARANTINE_REPORT.write_text(quarantine_report(result, header) + "\n", encoding="utf-8", newline="\n")
+    import audit_cross_market_collisions as audit
+
+    audit.REPORT_FILE.write_text(audit.render_report(result.collision_audit, result.runtime["cross_market_collisions"]) + "\n",
+                                 encoding="utf-8", newline="\n")
     return result.stats
 
 

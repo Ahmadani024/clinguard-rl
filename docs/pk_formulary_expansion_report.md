@@ -107,10 +107,8 @@ vocabulary does not cover yet. Skin-only products are outside this formulary by 
 - 117 are not in the index (not price-controlled, or listed under another name).
 - 1 is a cross-market name collision: **Lovenox** (next section).
 
-Two more names in the index are not the product a reader may expect from the international name:
-"Atrovent 1ml Injection" (SIZA International) is listed as atropine, and "Epivir Tablets" (Genome)
-as emtricitabine + tenofovir. Neither is a benchmarked brand. Both now carry a caution (see
-"Atrovent and Epivir" below).
+Ten more names in the index are another drug in the US FDA's directory, among them Atrovent and
+Epivir. All carry a caution (see "The systematic check" below).
 
 ### Lovenox: one name, two drugs
 
@@ -128,53 +126,64 @@ Clexane in Pakistan. The maintainer's decision, as implemented:
   directly before the name ("Tab. Lovenox"), or a tablet or oral word directly after the name and
   its strength ("Lovenox 500 mg PO OD"). A route written for another drug in the same text does
   not count, and any parenteral word anywhere in the text keeps enoxaparin.
-- The table is reviewed data (`data/formulary/cross_market_collisions.json`), copied into the
-  runtime file and the Android asset, and checked by the build against the DRAP listing.
+- The decision is recorded in `data/formulary/cross_market_collisions.json`; the build checks it
+  against the DRAP listing and the FDA listing and copies it into the runtime file and the
+  Android asset.
 
-### Atrovent and Epivir: DRAP lists another drug than the name means abroad
+### Atrovent and Epivir
 
-| Name | DRAP listing (registration) | International meaning |
+| Name | DRAP listing (registration) | US FDA listing |
 |---|---|---|
-| Atrovent | atropine 1 mg injection, SIZA International (009094) | ipratropium inhaler and nebuliser solution |
-| Epivir | emtricitabine + tenofovir tablets, Genome (078450) | lamivudine |
+| Atrovent | atropine 1 mg injection, MS SIZA INTERNATIONAL PVT LTD (009094) | ipratropium bromide inhaler, Boehringer Ingelheim (Atrovent HFA) |
+| Epivir | emtricitabine + tenofovir tablets, Genome Pharmaceuticals (078450) | lamivudine, ViiV Healthcare |
 
-The maintainer asked for the Lovenox treatment for both. As implemented:
+The maintainer confirmed both international generics and decided:
 
-- **Reading.** Both resolve to what DRAP lists, whatever route is written. That is the only
-  composition with a scraped source, and in both cases it is also the reading whose hazards are
-  worse to miss (systemic atropine against inhaled ipratropium; tenofovir, which is hard on the
-  kidney, against lamivudine). There is no route switch as for Lovenox: the international
-  meaning has no scraped source, so the table stores it only as a name for the caution text
-  (`named_in_caution`) and the build refuses an entry that gives it molecules.
-- **Caution.** Whenever the name is entered, ordered or held, in Python, Streamlit and Android:
-  "Cross-market brand collision: Atrovent is Atropine (SIZA International) in Pakistan DRAP and
-  Ipratropium internationally — confirm generic name." and "Cross-market brand collision: Epivir
-  is Emtricitabine + Tenofovir (Genome) in Pakistan DRAP and Lamivudine internationally — confirm
-  generic name." The audit status becomes CAUTION. The wording follows the maintainer's Lovenox
-  text; the international names in it come from general pharmacology, not from a scraped
-  source, and need a physician's check.
-- **No hazard rules either way.** ClinGuard has no class or hazard rule for atropine,
-  emtricitabine, tenofovir, ipratropium or lamivudine, so the reading changes the composition
-  shown, not a verdict. The "no safety rules" line appears as for any such brand.
-- **Tests.** 11 parametrised readings (inhaler, nebuliser, injection, tablet, oral solution, a
-  held line), the grounding check, one-letter typos, two collision brands on one line, and the
-  same cases through the Android page's JS.
+- **Atrovent is a route collision inside Pakistan.** DRAP 009094 is an atropine injection; the
+  Boehringer Ingelheim inhaler and nebuliser solution used in Pakistani hospitals are
+  ipratropium. An order reads as ipratropium when an inhaler or nebuliser word stands directly
+  before the name ("Neb. Atrovent") or directly after the name and its strength ("Atrovent 500
+  mcg neb QID", "Atrovent 2 puffs"). An injected or unspecified order reads as atropine, the
+  DRAP listing. An inhaled word written for another drug on the line does not count, and any
+  injection word anywhere in the text keeps atropine. The caution names both drugs on every
+  route.
+- **Epivir stays emtricitabine + tenofovir**, as DRAP lists it, whatever route is written, with
+  the caution.
+- The ipratropium reading is the FDA-listed product of the same name, so it has a printed source
+  like every other composition here.
+- ClinGuard has no class or hazard rule for atropine, ipratropium, emtricitabine, tenofovir or
+  lamivudine, so these readings change the composition shown, not a verdict.
 
-### How these three were found, and what may remain
+### The systematic check: DRAP against the US FDA NDC directory
 
-Lovenox was found by a systematic check: the build compares each of the 190 benchmarked brands
-with the DRAP row of the same name. 73 are in the index; 72 agree and Lovenox does not.
+Lovenox was first found because the build compares each benchmarked brand with DRAP's row of
+the same name. Atrovent and Epivir were first noticed by eye. To stop relying on that, every
+brand name in the formulary is now compared with the FDA's National Drug Code directory
+(`scripts/audit_cross_market_collisions.py`; full tables in
+`docs/cross_market_brand_collisions.md`).
 
-Atrovent and Epivir were not found by a check. They are not benchmarked brands, so nothing
-compares them with anything; they were recognised by eye while reading build output. The other
-6,511 added names have had no such comparison, so more names of this kind may be in the
-formulary unnoticed. Each still resolves to DRAP's printed composition, which is correct for
-the product registered in Pakistan; the risk is a reader who means the international product.
-
-A systematic check is possible and is not built: compare every added name with an international
-brand register (for example the FDA's product list or the UK medicines dictionary), list the
-names whose ingredients differ, and have a physician review that list before any entry is added
-to the collision table.
+- **Data.** The openFDA NDC bulk file (139,050 product records, FDA data dated 2026-12-21) is
+  read by the manual workflow in its `fda_ndc` mode, because the development machine cannot
+  reach the FDA. The bulk file is thrown away; the 156 rows whose brand name is a formulary
+  brand name are kept in `data/formulary/fda_ndc_brand_matches.json.gz` (8 KB).
+- **Reading.** FDA ingredient names go through the same vocabulary and salt handling as DRAP
+  lines, so diclofenac sodium against diclofenac potassium, or the FDA's acetaminophen against
+  paracetamol, is agreement. Four FDA substances outside the vocabulary and one FDA spelling are
+  listed in `data/formulary/fda_substance_names.json`. An FDA name that cannot be read leaves
+  its product unjudged; it is never reported as a collision.
+- **Result.** 6,703 brands audited. 78 names are also in the FDA directory: 67 hold the same
+  molecules, 11 do not. Tier 1 (a ClinGuard hazard-class molecule on either side): Anacin,
+  Lovenox, Qutenza. Tier 2: Atrovent, Epivir, Fungicure, Lamprene, Lidonex, Lipostat, Qulipta,
+  Virex.
+- **Wiring.** Every one of the 11 shows a caution whenever the name is entered, in Python,
+  Streamlit and the Android app. The sentence is assembled from the two registers' own strings
+  (DRAP molecules and maker, FDA molecules and labeler); Lovenox keeps the maintainer's
+  sentence. Each resolves to the DRAP listing, except Lovenox (benchmarked as enoxaparin) and
+  the inhaled Atrovent. `data/formulary/cross_market_collisions.json` now holds only the
+  reviewed decisions; the build refuses a decision the two registers do not bear out.
+- **Limits.** The directory lists US-marketed products only. A collision with a brand sold
+  elsewhere but not in the US is not found, 6,625 names are not in the directory at all, only
+  exact names are compared, and withdrawn US products are gone from it.
 
 ### Longer forms of benchmarked brands
 
@@ -290,7 +299,10 @@ pip install english-words wordfreq            # build only; the runtime needs ne
 # network that reaches DRAP:
 python scripts/scrape_pk_formulary.py fetch
 python scripts/scrape_pk_formulary.py parse
-python scripts/scrape_pk_formulary.py build
+# optional, to refresh the FDA rows for the cross-market audit: run the same workflow by hand with
+# mode: fda_ndc (it commits data/formulary/fda_ndc_brand_matches.json.gz to the branch), or
+#   python scripts/audit_cross_market_collisions.py extract --download
+python scripts/scrape_pk_formulary.py build   # also writes docs/cross_market_brand_collisions.md
 python scripts/sync_formulary_to_android.py
 python scripts/validate_pk_formulary.py --rebuild
 ```
@@ -308,5 +320,8 @@ and a trainer run.
 1. **Allowlist.** Which of the newly seen molecules the hospital allowlist and the rule engine
    should cover; until then their brands carry the "no safety rules" line.
 2. **More sources.** Brands outside DRAP's price index need a second source and its terms checked.
-3. **Other look-alike names.** Atrovent and Epivir now carry a caution. No systematic check
-   covers the other added names; see "How these three were found, and what may remain".
+3. **Tier 1 defaults.** Anacin (ciprofloxacin in DRAP, aspirin + caffeine in the FDA directory)
+   and Qutenza (quetiapine in DRAP, capsaicin in the FDA directory) resolve to the DRAP listing
+   until the maintainer signs off a default. For Anacin that means the aspirin rules do not fire.
+4. **Other markets.** The audit covers the US only. A second register (for example the UK or
+   the EU) would catch names the FDA directory does not hold.

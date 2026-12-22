@@ -1682,11 +1682,33 @@
     const COLLISION_PARENTERAL_RX = new RegExp(
       "(?:^|[^a-z0-9])(?:inj|injection|injectable|sc|s c|subcut|subcutaneous|subcutaneously|iv|i v|im|i m|" +
       "syringe|pfs|infusion|ampoule|amp|vial)(?![a-z0-9])");
+    // The inhaled reading of a route-collision brand (Atrovent): an inhaler or nebuliser word right
+    // before the name, or right after the name and its strength. A nebuliser solution also comes
+    // in vials, so "vial" alone is not an injection word here.
+    const INHALED_WORDS = "(?:neb|nebs|nebule|nebules|nebuliser|nebulisers|nebulizer|nebulizers|nebulised|nebulized|" +
+      "nebulisation|nebulization|respule|respules|inhaler|inhalers|inhaled|inhalation|inh|hfa|mdi|udv|" +
+      "puff|puffs|rotacap|rotacaps)";
+    const INHALED_BEFORE_RX = new RegExp("(?:^|[^a-z0-9])" + INHALED_WORDS + "[ .]*$");
+    const INHALED_AFTER_RX = new RegExp(
+      "^[ .]*(?:(?:\\d[\\d.,]*[ ]*(?:mg|mcg|ug|gm|g|ml)?|mg|mcg|ug|gm|g|ml)[ .]*)*" + INHALED_WORDS + "(?![a-z0-9])[ .,;]*" +
+      "(?=$|\\d|(?:od|bd|bid|tds|tid|qid|qds|daily|once|twice|stat|hs|prn|nocte|mane|for|x|q\\d+h?)(?![a-z0-9])|(?:with|and|plus)(?![a-z0-9]))");
+    const COLLISION_INJECTED_RX = new RegExp(
+      "(?:^|[^a-z0-9])(?:inj|injection|injectable|sc|s c|subcut|subcutaneous|subcutaneously|iv|i v|im|i m|" +
+      "syringe|pfs|infusion|ampoule|amp)(?![a-z0-9])");
+    // Which drug a collision brand resolves to in this text: its default reading, unless a
+    // reviewed entry names a route for the other reading and the order itself states it.
     function collisionReading(entry, normText, start, end) {
-      if (entry.default_reading === "pakistan") return "pakistan";
-      if (COLLISION_PARENTERAL_RX.test(normText)) return "international";
-      if (TABLET_BEFORE_RX.test(normText.slice(0, start)) || ORAL_AFTER_RX.test(normText.slice(end))) return "pakistan";
-      return "international";
+      const fallback = entry.default_reading;
+      const other = fallback === "international" ? "pakistan" : "international";
+      const route = (entry[other] || {}).route;
+      if (route === "oral") {
+        if (!COLLISION_PARENTERAL_RX.test(normText) &&
+            (TABLET_BEFORE_RX.test(normText.slice(0, start)) || ORAL_AFTER_RX.test(normText.slice(end)))) return other;
+      } else if (route === "inhaled") {
+        if (!COLLISION_INJECTED_RX.test(normText) &&
+            (INHALED_BEFORE_RX.test(normText.slice(0, start)) || INHALED_AFTER_RX.test(normText.slice(end)))) return other;
+      }
+      return fallback;
     }
     // Collision brands named in the text, with the reading taken and the caution to show.
     function findCrossMarketCollisions(text) {
@@ -1708,10 +1730,12 @@
         matchedSpans.push([start, end]);
         let meta = PK_BRAND_DB[brand];
         const collision = PK_BRAND_COLLISIONS[brand];
-        // Only a benchmarked brand switches entry; the others already hold the DRAP listing.
-        if (collision && collision.default_reading === "international" && collisionReading(collision, normText, start, end) === "pakistan") {
-          const pk = collision.pakistan;
-          meta = { generics: pk.generics, manufacturer: pk.manufacturer, is_fdc: pk.is_fdc, category: pk.category };
+        if (collision) {
+          const reading = collisionReading(collision, normText, start, end);
+          if (reading !== collision.default_reading) {   // the order itself states the other product
+            const alt = collision[reading];
+            meta = { generics: alt.generics, manufacturer: alt.manufacturer, is_fdc: alt.is_fdc, category: alt.category };
+          }
         }
         detected.push({ brand: titleCase(brand), ...meta });
         expandedTerms.push(...meta.generics);

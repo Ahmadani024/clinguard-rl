@@ -1,0 +1,12 @@
+{
+ "_about": "Reviewed help for reading FDA ingredient names in the cross-market collision audit. FDA names are read through the same vocabulary and salt handling as DRAP lines (data/formulary/inn_vocabulary.json). This file lists only what that vocabulary cannot read. same_as: an FDA spelling of a molecule the vocabulary already holds. outside_vocabulary: a substance the FDA prints that the vocabulary does not hold, checked to be a different molecule from every vocabulary entry; its canonical name is the FDA's own name in lower case. An FDA name that is in neither list leaves its product unread, and an unread product is never reported as a collision.",
+ "same_as": {
+  "estrogens, conjugated": ["conjugated estrogens"]
+ },
+ "outside_vocabulary": [
+  "atogepant",
+  "capsaicin",
+  "clofazimine",
+  "menthol"
+ ]
+}

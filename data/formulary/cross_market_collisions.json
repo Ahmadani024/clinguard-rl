@@ -1,15 +1,16 @@
 {
- "_about": "Brand names that mean one drug in Pakistan's DRAP register and another drug internationally. Reviewed by hand; the build copies this table into the runtime formulary and checks it against the DRAP listing. The caution text is shown whenever the name is entered. default_reading says which drug the name resolves to. 'international' is allowed as the default only for a physician-benchmarked brand (Lovenox), whose benchmarked molecules then stand unless the order itself states the Pakistani form. Every other entry resolves to the composition DRAP lists, the only scraped source: its international meaning (named_in_caution) was entered by the reviewer from general knowledge, appears in the caution text only, and is never used to resolve the brand.",
+ "_about": "Reviewed decisions on brand names that mean one drug in Pakistan's DRAP register and another abroad. The collisions themselves are found by auditing the formulary against the US FDA NDC directory (scripts/audit_cross_market_collisions.py, report in docs/cross_market_brand_collisions.md); every audited collision gets a caution and resolves to the DRAP listing unless an entry here says otherwise. An entry may set default_reading, a switch_route (the route wording that selects the other reading), the caution wording, and, for a physician-benchmarked brand, the DRAP listing. Whatever an entry states about either register is checked against the audit by the build.",
  "collisions": {
   "lovenox": {
    "default_reading": "international",
+   "switch_route": "oral",
+   "decided": "Maintainer, 2026-12-22: enoxaparin stays the default so the LMWH rules are never missed; a tablet or oral order reads as the DRAP product; caution on every line, in the maintainer's wording.",
    "international": {"generics": ["enoxaparin"], "note": "Enoxaparin injection (sold as Clexane in Pakistan)"},
    "pakistan": {
     "generics": ["levofloxacin"],
     "manufacturer": "Don Valley",
     "category": "Fluoroquinolone Antibiotic",
     "is_fdc": false,
-    "route": "oral",
     "drap_product": "Lovenox Tablet",
     "drap_reg_numbers": ["069370", "069371"]
    },
@@ -17,23 +18,12 @@
   },
   "atrovent": {
    "default_reading": "pakistan",
-   "international": {"named_in_caution": "Ipratropium", "note": "Ipratropium bromide inhaler and nebuliser solution. Not from a scraped source; caution text only."},
-   "pakistan": {
-    "generics": ["atropine"],
-    "drap_product": "ATROVENT 1ml INJECTION 1mg",
-    "drap_reg_numbers": ["009094"]
-   },
-   "caution": "Cross-market brand collision: Atrovent is Atropine (SIZA International) in Pakistan DRAP and Ipratropium internationally — confirm generic name."
+   "switch_route": "inhaled",
+   "decided": "Maintainer, 2026-12-22: inhaled or nebulised reads as ipratropium (the Boehringer Ingelheim product used in Pakistani hospitals), injected as atropine (DRAP 009094), unspecified as the DRAP listing; caution on every route."
   },
   "epivir": {
    "default_reading": "pakistan",
-   "international": {"named_in_caution": "Lamivudine", "note": "Lamivudine tablets and oral solution. Not from a scraped source; caution text only."},
-   "pakistan": {
-    "generics": ["emtricitabine", "tenofovir"],
-    "drap_product": "Epivir Tablets",
-    "drap_reg_numbers": ["078450"]
-   },
-   "caution": "Cross-market brand collision: Epivir is Emtricitabine + Tenofovir (Genome) in Pakistan DRAP and Lamivudine internationally — confirm generic name."
+   "decided": "Maintainer, 2026-12-22: emtricitabine + tenofovir, as DRAP lists it, stays the default; caution on every line."
   }
  }
 }

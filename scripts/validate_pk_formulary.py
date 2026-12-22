@@ -112,18 +112,34 @@ def validate(rebuild: bool = False, runtime_path: Path = scrape.RUNTIME_FILE) ->
     report.check(not class_marker_gap, "penicillins in the vocabulary but not in DRUG_CLASSES", class_marker_gap)
 
     # -- cross-market name collisions --------------------------------------------
-    collisions = norm.load_collisions(baseline_doc)
-    report.check(runtime.get("cross_market_collisions", {}) == collisions,
-                 "the runtime collision table differs from data/formulary/cross_market_collisions.json")
+    import audit_cross_market_collisions as audit
+
+    reviewed = norm.load_reviewed_collisions()
+    collisions = runtime.get("cross_market_collisions", {})
+    if provenance is not None:
+        table, found = norm.build_collisions(brands, baseline_doc, provenance["brands"],
+                                             {k: v for k, v in provenance["baseline"].items() if v.get("drap_generics")}, vocab)
+        report.check(collisions == table, "the runtime collision table differs from the audit of DRAP against the FDA data")
+        report.check(audit.REPORT_FILE.exists()
+                     and audit.REPORT_FILE.read_text(encoding="utf-8") == audit.render_report(found, table) + "\n",
+                     "docs/cross_market_brand_collisions.md is not what the audit writes")
+        report.note(f"cross-market audit: {found['meta']['brand_names_in_ndc']} brand names in the FDA data, "
+                    f"{found['meta']['agree']} agree, {found['meta']['tier_1']} Tier 1 and {found['meta']['tier_2']} Tier 2 collisions, "
+                    f"{found['meta']['not_comparable']} not comparable")
+    report.check(set(reviewed) <= set(collisions), "a reviewed collision decision is not borne out by the audit",
+                 sorted(set(reviewed) - set(collisions)))
     benchmarked = sorted(k for k, v in collisions.items() if v["default_reading"] == "international")
     listed = sorted(k for k, v in collisions.items() if v["default_reading"] == "pakistan")
-    report.check(all(brands.get(k) == baseline_doc[k] for k in benchmarked),
-                 "a benchmarked collision brand no longer carries its benchmarked entry", benchmarked)
+    report.check(all(k in baseline_doc and brands.get(k) == baseline_doc[k] for k in benchmarked),
+                 "a collision brand defaults to its international reading without being benchmarked as that drug", benchmarked)
     report.check(all(k not in baseline_doc and brands.get(k, {}).get("generics") == collisions[k]["pakistan"]["generics"]
                      for k in listed),
                  "a collision brand does not resolve to the composition DRAP lists", listed)
-    report.check(all("generics" not in collisions[k].get("international", {}) for k in listed),
-                 "an unsourced international reading carries molecules", listed)
+    switching = sorted(k for k, v in collisions.items() if "route" in v["pakistan"] or "route" in v["international"])
+    report.check(all(reviewed.get(k, {}).get("switch_route") for k in switching),
+                 "a collision brand switches reading by route without a reviewed decision", switching)
+    report.check(all(str(v.get("caution", "")).strip() and v.get("tier") in (1, 2) for v in collisions.values()),
+                 "a collision entry has no caution text or tier")
 
     # -- names -----------------------------------------------------------------
     index = BrandIndex(brands)                      # raises on duplicate or malformed keys

@@ -499,42 +499,64 @@ def collect_corpus_lines(repo: Path = REPO_ROOT, include_src: bool = True) -> li
     return sorted(lines)
 
 
-def load_collisions(baseline: dict[str, dict], path: Path = COLLISIONS_FILE) -> dict[str, dict]:
-    """Reviewed cross-market name collisions, checked against the benchmarked formulary.
+def load_reviewed_collisions(path: Path = COLLISIONS_FILE) -> dict[str, dict]:
+    """The hand-reviewed decisions on cross-market name collisions.
 
-    Two kinds of entry, both with the caution text to show:
-
-    * a benchmarked brand keeps its own molecules as the default reading
-      (``default_reading: international``) and carries the DRAP reading as the second one;
-    * any other brand resolves to what DRAP lists (``default_reading: pakistan``). Its
-      international meaning is a name for the caution text only (``named_in_caution``): it
-      has no scraped source, so it must not carry molecules a resolver could use.
+    The collisions themselves come from the audit of DRAP against the FDA's NDC directory
+    (scripts/audit_cross_market_collisions.py). This file only records what a reviewer
+    decided for a name: which reading is the default, a route that switches to the other
+    reading, the caution wording, and the DRAP listing of a benchmarked brand.
     """
     if not path.exists():
         return {}
     table = json.loads(path.read_text(encoding="utf-8"))["collisions"]
     for brand, entry in table.items():
-        other = entry["pakistan"]
-        if not other.get("generics") or not other.get("drap_reg_numbers"):
-            raise ValueError(f"collision entry {brand!r}: the Pakistani reading is incomplete")
-        if not str(entry.get("caution", "")).strip():
-            raise ValueError(f"collision entry {brand!r} has no caution text")
-        if entry.get("default_reading") == "international":
-            if brand not in baseline:
-                raise ValueError(f"collision entry {brand!r}: only a benchmarked brand may default to its international reading")
-            if molecules_of(entry["international"]["generics"]) != molecules_of(baseline[brand]["generics"]):
-                raise ValueError(f"collision entry {brand!r}: the default reading must be the benchmarked one")
-            if other.get("route") != "oral" or not isinstance(other.get("is_fdc"), bool):
-                raise ValueError(f"collision entry {brand!r}: the Pakistani reading is incomplete")
-        elif entry.get("default_reading") == "pakistan":
-            if brand in baseline:
-                raise ValueError(f"collision entry {brand!r}: a benchmarked brand keeps its benchmarked reading")
-            abroad = entry.get("international", {})
-            if "generics" in abroad or not str(abroad.get("named_in_caution", "")).strip():
-                raise ValueError(f"collision entry {brand!r}: the international name is for the caution text only")
-        else:
+        if entry.get("default_reading") not in ("international", "pakistan"):
             raise ValueError(f"collision entry {brand!r} has no valid default_reading")
+        if entry.get("switch_route") not in (None, "oral", "inhaled"):
+            raise ValueError(f"collision entry {brand!r} has an unknown switch_route")
+        if "caution" in entry and not str(entry["caution"]).strip():
+            raise ValueError(f"collision entry {brand!r} has an empty caution text")
     return table
+
+
+def pakistan_sides(brands: dict[str, dict], baseline: dict[str, dict], listed: dict[str, dict],
+                   baseline_checks: dict[str, dict], reviewed: dict[str, dict]) -> dict[str, dict]:
+    """For each brand, the Pakistani listing a foreign register is compared with.
+
+    An added brand is its DRAP listing. A benchmarked brand is DRAP's listing of that name
+    where DRAP has one, else the benchmarked entry itself.
+    """
+    sides: dict[str, dict] = {}
+    for brand, meta in brands.items():
+        if brand in baseline:
+            check = baseline_checks.get(brand, {})
+            stated = reviewed.get(brand, {}).get("pakistan", {})
+            if check.get("drap_generics"):
+                sides[brand] = {"generics": list(check["drap_generics"]), "listing": "DRAP",
+                                "maker": stated.get("manufacturer", "maker not recorded"),
+                                "reg_numbers": list(check.get("drap_reg_numbers", [])),
+                                "product": stated.get("drap_product", "")}
+            else:
+                sides[brand] = {"generics": list(meta["generics"]), "listing": "benchmarked",
+                                "maker": meta["manufacturer"], "reg_numbers": [], "product": ""}
+        else:
+            source = listed[brand]
+            sides[brand] = {"generics": list(meta["generics"]), "listing": "DRAP",
+                            "maker": " / ".join(source["manufacturers"]), "reg_numbers": list(source["reg_numbers"]),
+                            "product": source["listed_under"], "composition_as_listed": source["composition_as_listed"]}
+    return sides
+
+
+def build_collisions(brands: dict[str, dict], baseline: dict[str, dict], listed: dict[str, dict],
+                     baseline_checks: dict[str, dict], vocab: Vocabulary) -> tuple[dict[str, dict], dict]:
+    """The runtime caution table and the audit behind it."""
+    import audit_cross_market_collisions as audit
+
+    reviewed = load_reviewed_collisions()
+    extract = audit.read_json_gz(audit.EXTRACT_FILE) if audit.EXTRACT_FILE.exists() else {"meta": {}, "rows": []}
+    result = audit.audit(brands, pakistan_sides(brands, baseline, listed, baseline_checks, reviewed), extract, vocab)
+    return audit.collision_table(result["collisions"], reviewed, brands, vocab), result
 
 
 @dataclass
@@ -543,6 +565,7 @@ class BuildResult:
     provenance: dict
     quarantine: list[dict]
     stats: dict
+    collision_audit: dict = field(default_factory=dict)
 
 
 def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseline: dict[str, dict],
@@ -819,26 +842,11 @@ def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseli
             **({"collapsed_from": entry["derived_from"]} if entry.get("derived_from") else {}),
         }
 
-    # Reviewed name collisions: the DRAP listing must agree with what the table says DRAP lists.
-    collisions = load_collisions(baseline)
-    for brand, entry in list(collisions.items()):
-        if entry["default_reading"] == "pakistan":
-            listed = provenance.get(brand)
-            if brand not in brands or listed is None:
-                # Not in this snapshot (a partial or test snapshot): the runtime table cannot
-                # carry it. The validator fails a real build whose table differs from the file.
-                del collisions[brand]
-                continue
-            if brands[brand]["generics"] != list(entry["pakistan"]["generics"]):
-                raise ValueError(f"collision entry {brand!r} does not match the DRAP listing {brands[brand]['generics']}")
-            if not set(entry["pakistan"]["drap_reg_numbers"]) <= set(listed["reg_numbers"]):
-                raise ValueError(f"collision entry {brand!r} names a registration DRAP does not list for it")
-            continue
-        check = baseline_checks.get(brand)
-        if check and molecules_of(check["drap_generics"]) != molecules_of(entry["pakistan"]["generics"]):
-            raise ValueError(f"collision entry {brand!r} does not match the DRAP listing {check['drap_generics']}")
-        if check:
-            check["drap_check"] = "cross_market_collision"
+    # Cross-market name collisions: DRAP against the FDA's NDC directory, plus reviewed decisions.
+    collisions, collision_audit = build_collisions(brands, baseline, provenance, baseline_checks, vocab)
+    for brand in collisions:
+        if brand in baseline_checks:
+            baseline_checks[brand]["drap_check"] = "cross_market_collision"
 
     counts = {
         "brands": len(brands),
@@ -898,4 +906,5 @@ def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseli
         "brands": provenance,
     }
     return BuildResult(runtime=runtime, provenance=provenance_doc,
-                       quarantine=sorted(quarantine, key=lambda q: (q["reason"], q["name"])), stats=stats)
+                       quarantine=sorted(quarantine, key=lambda q: (q["reason"], q["name"])), stats=stats,
+                       collision_audit=collision_audit)
