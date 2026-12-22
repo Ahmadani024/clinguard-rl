@@ -9,3 +9,6 @@ __pycache__/
 .streamlit/secrets.toml
 .env
 *.DS_Store
+
+# Formulary scrape cache (raw pages are never committed)
+.cache/

@@ -1,0 +1,70 @@
+name: PK Formulary Scrape (DRAP)
+
+# Fetches the public DRAP PharmaPrice Index, politely and one request at a time.
+# It never runs on main: only by hand, or when the trigger file changes on a
+# formulary feature branch. It publishes nothing and opens no pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "probe = three sample pages, full = whole index"
+        required: true
+        default: "probe"
+        type: choice
+        options: [probe, full]
+  push:
+    branches: [ "feat/v3.5-full-pk-formulary" ]
+    paths:
+      - ".github/formulary-scrape.trigger"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: formulary-scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Resolve mode
+        id: mode
+        run: |
+          MODE="${{ github.event.inputs.mode }}"
+          if [ -z "$MODE" ]; then MODE="$(head -n 1 .github/formulary-scrape.trigger | tr -d '[:space:]')"; fi
+          case "$MODE" in probe|full) ;; *) echo "unknown mode: $MODE"; exit 1 ;; esac
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+
+      - name: Probe (three sample pages become parser fixtures)
+        if: steps.mode.outputs.mode == 'probe'
+        run: |
+          python scripts/scrape_pk_formulary.py fetch --pages "1,2,557,last" --delay 2
+          mkdir -p tests/fixtures/drap_price_index
+          cp .cache/pk_formulary/drap_pharmaprice_index/page_*.html tests/fixtures/drap_price_index/
+          cp .cache/pk_formulary/drap_pharmaprice_index/manifest.json tests/fixtures/drap_price_index/
+
+      - name: Full scrape (cache stays out of git; only the record snapshot is kept)
+        if: steps.mode.outputs.mode == 'full'
+        run: |
+          python scripts/scrape_pk_formulary.py fetch --pages all --delay 1
+          python scripts/scrape_pk_formulary.py parse
+
+      - name: Commit results to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A tests/fixtures/drap_price_index data/formulary 2>/dev/null || true
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "data(formulary): DRAP price index ${{ steps.mode.outputs.mode }} run"
+          git push
