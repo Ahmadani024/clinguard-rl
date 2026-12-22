@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "probe = three sample pages, full = whole index"
+        description: "probe = a few pages as a health check, full = whole index"
         required: true
         default: "probe"
         type: choice
@@ -46,13 +46,11 @@ jobs:
           case "$MODE" in probe|full) ;; *) echo "unknown mode: $MODE"; exit 1 ;; esac
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
 
-      - name: Probe (three sample pages become parser fixtures)
+      - name: Probe (a few pages, parsed and thrown away, to check the source and the parser)
         if: steps.mode.outputs.mode == 'probe'
         run: |
           python scripts/scrape_pk_formulary.py fetch --pages "1,2,557,last" --delay 2
-          mkdir -p tests/fixtures/drap_price_index
-          cp .cache/pk_formulary/drap_pharmaprice_index/page_*.html tests/fixtures/drap_price_index/
-          cp .cache/pk_formulary/drap_pharmaprice_index/manifest.json tests/fixtures/drap_price_index/
+          python scripts/scrape_pk_formulary.py parse --snapshot "$RUNNER_TEMP/probe_snapshot.jsonl.gz"
 
       - name: Full scrape (cache stays out of git; only the record snapshot is kept)
         if: steps.mode.outputs.mode == 'full'
@@ -69,9 +67,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for path in tests/fixtures/drap_price_index data/formulary; do
-            if [ -e "$path" ]; then git add -A "$path"; fi
-          done
+          if [ -e data/formulary/drap_price_index_snapshot.jsonl.gz ]; then
+            git add data/formulary/drap_price_index_snapshot.jsonl.gz
+          fi
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
           git commit -m "data(formulary): DRAP price index ${{ steps.mode.outputs.mode }} run"
           git pull --rebase --quiet
