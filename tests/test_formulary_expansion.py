@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import shutil
 import statistics
 import sys
@@ -878,7 +879,10 @@ MIN_CATEGORIES = 60
 
 
 def test_scrape_workflow_is_manual_only():
-    """The DRAP scrape may start by hand only: no schedule, no push or pull-request trigger, no commit."""
+    """The source workflow may start by hand only: no schedule, no push or pull-request trigger.
+
+    The DRAP job commits nothing. Only the FDA job may write, and only its one extract file.
+    """
     text = (REPO / ".github" / "workflows" / "formulary-scrape.yml").read_text(encoding="utf-8")
     code = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
     top_level = [line.split(":")[0] for line in code if line and not line[0].isspace() and ":" in line]
@@ -889,5 +893,10 @@ def test_scrape_workflow_is_manual_only():
     assert triggers == ["workflow_dispatch"]
     body = "\n".join(code)
     assert "cron" not in body and "schedule:" not in body
-    assert "contents: read" in body and "contents: write" not in body
-    assert "git push" not in body and "git commit" not in body
+    assert "\npermissions:\n  contents: read\n" in body            # the default for every job
+    fda_start = code.index("  fda_ndc:")
+    fda_end = code.index("  scrape:")
+    fda_job, other_jobs = "\n".join(code[fda_start:fda_end]), "\n".join(code[fda_end:])
+    assert "contents: write" not in other_jobs and "git push" not in other_jobs and "git commit" not in other_jobs
+    assert fda_job.count("contents: write") == 1 and "refs/heads/main" in fda_job
+    assert re.findall(r"git add (.+)", fda_job) == ["data/formulary/fda_ndc_brand_matches.json.gz"]

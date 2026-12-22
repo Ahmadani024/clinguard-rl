@@ -1,20 +1,26 @@
 name: PK Formulary Scrape (DRAP)
 
-# Fetches the public DRAP PharmaPrice Index, politely and one request at a time.
-# Started by hand only (Actions > this workflow > Run workflow). It has no schedule,
-# no push or pull-request trigger, never runs on main, commits nothing and opens no
-# pull request. A full run uploads one file as a run artifact: the parsed index,
-# which scripts/scrape_pk_formulary.py build reads from
-# data/formulary/drap_price_index_snapshot.jsonl.gz.
+# Fetches public source data for the formulary. Started by hand only (Actions > this
+# workflow > Run workflow). It has no schedule, no push or pull-request trigger, never
+# runs on main and opens no pull request.
+#
+# probe / full  The DRAP PharmaPrice Index, politely and one request at a time. Commits
+#               nothing. A full run uploads one file as a run artifact: the parsed index,
+#               which scripts/scrape_pk_formulary.py build reads from
+#               data/formulary/drap_price_index_snapshot.jsonl.gz.
+# fda_ndc       The openFDA NDC bulk file, for the cross-market brand collision audit.
+#               The bulk file is read and thrown away. One small file is committed to the
+#               branch the run was started on: the NDC rows whose brand name is a formulary
+#               brand name (data/formulary/fda_ndc_brand_matches.json.gz).
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "probe = a few pages as a health check, full = whole index"
+        description: "probe = a few DRAP pages as a health check, full = whole DRAP index, fda_ndc = FDA rows for the collision audit"
         required: true
         default: "probe"
         type: choice
-        options: [probe, full]
+        options: [probe, full, fda_ndc]
       pages:
         description: "full mode only: page range to fetch, for example 400-700 (empty = all)"
         required: false
@@ -28,8 +34,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  fda_ndc:
+    if: github.ref != 'refs/heads/main' && github.event.inputs.mode == 'fda_ndc'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # this job only: it commits the one extract file named below
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Read the NDC bulk file and keep the rows that share a name with a formulary brand
+        run: python scripts/audit_cross_market_collisions.py extract --download
+
+      - name: Commit the extract (one small file; the bulk file is not kept)
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/formulary/fda_ndc_brand_matches.json.gz
+          if git diff --cached --quiet; then
+            echo "The extract is unchanged; nothing to commit."
+          else
+            git commit -m "data(formulary): openFDA NDC rows that share a name with a formulary brand"
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi
+
   scrape:
-    if: github.ref != 'refs/heads/main'
+    if: github.ref != 'refs/heads/main' && github.event.inputs.mode != 'fda_ndc'
     runs-on: ubuntu-latest
     timeout-minutes: 170
     steps:
