@@ -15,3 +15,7 @@ __pycache__/
 
 # The parsed DRAP index is a build input, kept out of git (the scrape workflow uploads it as an artifact).
 data/formulary/drap_price_index_snapshot.jsonl.gz
+
+# Local training runs (the Colab notebook keeps them on Drive)
+clinguard_v3_*_runs/
+outputs/

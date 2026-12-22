@@ -1,8 +1,15 @@
 # Training stack for the ClinGuard trainers. requirements.txt covers the Streamlit app only.
 #
-# The pins are the ones ClinGuard_v3_3c_T4_Training.ipynb installs. The notebook takes the
-# newest release of the packages that carry no version below, and uses the torch build that
-# Colab ships, so torch is not listed: install the build that matches your GPU first.
+# transformers, trl, datasets, huggingface_hub and torchao carry the versions that
+# ClinGuard_v3_3c_T4_Training.ipynb installed for the v3.3c run. unsloth and unsloth_zoo are
+# pinned to the releases current on 2026-12-22, whose package metadata accepts those pins
+# (transformers <= 5.18.0, trl <= 1.20.0, datasets < 5); the v3.3c notebook took the newest
+# release instead. torch is not listed: use the build Colab ships, or install the build that
+# matches your GPU first.
+#
+# On Colab, install in the staged order in src/training/colab_v3_4.py (the v3.4 notebook's
+# Cell 2 does it), not with a plain `pip install -r`: unsloth goes in without its dependencies
+# so pip leaves Colab's torch alone.
 transformers==5.18.0
 trl==1.15.0
 datasets>=4.7.0,<5.0.0
@@ -13,5 +20,14 @@ protobuf
 accelerate
 peft
 bitsandbytes
-unsloth
-unsloth_zoo
+triton
+unsloth==2026.12.14
+unsloth_zoo==2026.12.11
+# Unsloth's own dependencies, listed because the staged install skips dependency resolution for it.
+hf_transfer
+tyro
+msgspec
+json5>=0.9.25
+structlog>=24.1.0
+cut_cross_entropy
+typer>=0.19.0,<0.29
