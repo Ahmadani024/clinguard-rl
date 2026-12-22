@@ -208,3 +208,78 @@ def parse_product_name(name: str, vocab: Vocabulary) -> ParsedName:
     while len(base_tokens) > 1 and base_tokens[-1] in vocab.brand_modifiers:
         base_tokens.pop()
     return ParsedName(full_key=full, base_key=" ".join(base_tokens), forms=forms, raw=name)
+
+
+# --------------------------------------------------------------------------
+# Collision firewall: which candidate brand names may enter the formulary
+# --------------------------------------------------------------------------
+STOPWORDS_FILE = REPO_ROOT / "data" / "formulary" / "collision_stopwords.txt"
+COMMON_ZIPF = 3.6          # a word this frequent is ordinary even when no dictionary lists it
+NEAR_ZIPF = 3.0            # dictionary words at least this frequent guard the near-miss matcher
+
+
+def load_stopwords(path: Path = STOPWORDS_FILE) -> frozenset[str]:
+    words = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        for word in line.split("#", 1)[0].lower().split():
+            words.add(fold(word))
+    return frozenset(words)
+
+
+class EnglishWords:
+    """Ordinary-word test for the build. Needs the dev packages ``english-words`` and ``wordfreq``.
+
+    The word lists themselves are not committed; only the decisions they lead
+    to are (the quarantine file), so the runtime never depends on them.
+    """
+
+    def __init__(self) -> None:
+        from english_words import get_english_words_set
+        from wordfreq import top_n_list, zipf_frequency
+
+        self._zipf = zipf_frequency
+        self.dictionary = frozenset(w for w in get_english_words_set(["web2"]) if w.islower() and w.isalpha())
+        self._top = top_n_list("en", 60000)
+
+    def is_ordinary(self, word: str) -> bool:
+        return word in self.dictionary or self._zipf(word, "en") >= COMMON_ZIPF
+
+    def near_guard_words(self) -> set[str]:
+        """Common words a clinician could type: the near-miss matcher must not fire on them."""
+        return {
+            w for w in self._top
+            if w.isalpha() and w.isascii() and len(w) >= 5
+            and (self._zipf(w, "en") >= COMMON_ZIPF or (w in self.dictionary and self._zipf(w, "en") >= NEAR_ZIPF))
+        }
+
+
+def name_exclusion_reason(key: str, vocab: Vocabulary, protected: frozenset[str], stopwords: frozenset[str],
+                          english: EnglishWords | None) -> str | None:
+    """Why a candidate brand key may not enter the formulary, or None when it may."""
+    tokens = key.split(" ")
+    letters = re.sub(r"[^a-z]", "", key)
+    if not re.fullmatch(r"[a-z0-9]+(?: [a-z0-9]+)*", key):
+        return "name is not plain words"
+    if len(letters) < 4:
+        return "shorter than 4 letters"
+    if all(re.search(r"\d", t) or t in vocab.fillers or t in vocab.forms for t in tokens):
+        return "dose, unit or dosage-form word"
+    molecule_words = {w for spelling in vocab.variants for w in spelling.split(" ") if len(w) >= 4}
+    if key in vocab.variants or any(t in vocab.variants or t in molecule_words for t in tokens):
+        return "generic-named product (the name contains a molecule name)"
+
+    def ordinary(token: str) -> bool:
+        return (
+            token in stopwords or token in protected or token in vocab.fillers or token in vocab.forms
+            or token in vocab.salts or token in vocab.brand_modifiers or len(token) <= 2
+            or (english is not None and english.is_ordinary(token))
+        )
+
+    if key in stopwords or key in protected:
+        return "clinical or order vocabulary"
+    if all(ordinary(t) for t in tokens):
+        return "ordinary English or clinical word"
+    # "Blood Care", "Titan Plus": the first word is what the matcher keys on.
+    if ordinary(tokens[0]) and len(tokens[0]) > 2 and tokens[0] not in vocab.brand_modifiers and tokens[0] != "co":
+        return "first word is an ordinary English or clinical word"
+    return None

@@ -258,11 +258,18 @@ class BrandIndex:
             self._protected = frozenset(words)
         return self._protected
 
-    def closest_brand(self, phrase: str) -> tuple[str, int] | None:
-        """The brand ``phrase`` is a misspelling of, within that brand's edit budget."""
+    def brands_within_budget(self, phrase: str) -> list[tuple[int, str]]:
+        """(distance, normalised brand) for every brand ``phrase`` could be a misspelling of.
+
+        Each brand sets its own budget from its length. When both the phrase and
+        the brand have several words, the first words must also be within the
+        first word's own budget: ``Galvecta Pls`` is a misspelt ``Galvecta Plus``,
+        but an unrelated word followed by ``Plus`` is not.
+        """
         index = self.delete_index()
-        best: tuple[int, str] | None = None
+        found: list[tuple[int, str]] = []
         checked: set[str] = set()
+        phrase_first, _, phrase_rest = phrase.partition(" ")
         for variant in _deletes(phrase, _MAX_EDITS):
             for norm_brand in index.get(variant, ()):
                 if norm_brand in checked:
@@ -272,11 +279,24 @@ class BrandIndex:
                 if abs(len(norm_brand) - len(phrase)) > budget:
                     continue
                 d = _levenshtein(phrase, norm_brand, budget)
-                if d <= budget and (best is None or (d, norm_brand) < best):
-                    best = (d, norm_brand)
-        if best is None:
+                if d > budget:
+                    continue
+                if phrase_rest:
+                    brand_first, _, brand_rest = norm_brand.partition(" ")
+                    if brand_rest:
+                        first_budget = _edit_budget(brand_first)
+                        if _levenshtein(phrase_first, brand_first, first_budget) > first_budget:
+                            continue
+                found.append((d, norm_brand))
+        return sorted(found)
+
+    def closest_brand(self, phrase: str) -> tuple[str, int] | None:
+        """The brand ``phrase`` is a misspelling of, within that brand's edit budget."""
+        found = self.brands_within_budget(phrase)
+        if not found:
             return None
-        return self.norm_brands[best[1]], best[0]
+        distance, norm_brand = found[0]
+        return self.norm_brands[norm_brand], distance
 
     def scan_near_miss(self, norm: str, matched_spans) -> list[dict]:
         """Words that are one or two edits from a formulary brand.

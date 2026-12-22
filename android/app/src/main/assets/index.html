@@ -2956,10 +2956,15 @@
       }
       return _DELETE_INDEX;
     }
+    // Each brand sets its own budget from its length. When both the phrase and the brand have
+    // several words, the first words must also be within the first word's own budget:
+    // "Galvecta Pls" is a misspelt "Galvecta Plus", an unrelated word followed by "Plus" is not.
     function closestBrand(phrase) {
       const index = deleteIndex();
       let best = null;
       const checked = new Set();
+      const cut = phrase.indexOf(" ");
+      const phraseFirst = cut < 0 ? phrase : phrase.slice(0, cut);
       for (const v of deletes(phrase, MAX_EDITS)) {
         const hits = index.get(v);
         if (!hits) continue;
@@ -2969,7 +2974,16 @@
           const budget = editBudget(nb);
           if (Math.abs(nb.length - phrase.length) > budget) continue;
           const d = levenshtein(phrase, nb, budget);
-          if (d <= budget && (best === null || d < best[0] || (d === best[0] && nb < best[1]))) best = [d, nb];
+          if (d > budget) continue;
+          if (cut >= 0) {
+            const brandCut = nb.indexOf(" ");
+            if (brandCut >= 0) {
+              const brandFirst = nb.slice(0, brandCut);
+              const firstBudget = editBudget(brandFirst);
+              if (levenshtein(phraseFirst, brandFirst, firstBudget) > firstBudget) continue;
+            }
+          }
+          if (best === null || d < best[0] || (d === best[0] && nb < best[1])) best = [d, nb];
         }
       }
       return best ? [NORM_BRANDS.get(best[1]), best[0]] : null;
