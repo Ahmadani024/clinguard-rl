@@ -53,6 +53,7 @@ DRUG_CLASSES = {
         "penicillin", "amoxicillin", "ampicillin", "piperacillin", "tazobactam", "augmentin", "clavulanate",
         # v3.5
         "cloxacillin", "flucloxacillin", "dicloxacillin", "sultamicillin", "phenoxymethylpenicillin",
+        "benzylpenicillin", "benzathine benzylpenicillin", "procaine benzylpenicillin",
     ],
     "biguanide_metformin": ["metformin"],
     "sglt2_inhibitor": ["empagliflozin", "dapagliflozin", "ertugliflozin", "canagliflozin", "sotagliflozin"],
