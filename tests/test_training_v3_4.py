@@ -1365,7 +1365,7 @@ def test_v3_4_notebook_dry_run_executes_all_eight_cells_on_cpu(tmp_path, monkeyp
     assert all(str(a.test_data) == "data/v3_4/rl_test_v3_4.jsonl" and a.resume for a in evals)
 
 
-def test_v3_4_colab_install_plan_matches_requirements_and_the_v3_3c_notebook():
+def test_v3_4_colab_install_plan_matches_requirements_and_the_v3_3c_notebook(tmp_path):
     from src.training.colab_v3_4 import (
         colab_install_steps,
         installed_pin_mismatches,
@@ -1375,26 +1375,46 @@ def test_v3_4_colab_install_plan_matches_requirements_and_the_v3_3c_notebook():
     req_path = ROOT / "requirements-train.txt"
     specs = parse_requirements(req_path)
     steps = colab_install_steps(req_path)
-    assert steps[1][:2] == ["--no-deps", "--upgrade"] and steps[2] == ["transformers==5.18.0"]
+    assert len(steps) == 4
+    assert not steps[0][0].startswith("--")  # step 1 resolves dependencies
+    assert steps[1][:2] == ["--no-deps", "--upgrade"]
+    assert any(s.startswith("unsloth==") for s in steps[1]) and any(s.startswith("unsloth_zoo==") for s in steps[1])
+    assert steps[2] == ["transformers==5.18.0"]  # pinned after everything that could move it
     assert steps[3] == ["--no-deps", "trl==1.15.0"]
-    assert any(s.startswith("unsloth==") for s in steps[1]) and "triton" in steps[1]
-    installed = {s for step in steps for s in step if not s.startswith("--")}
-    assert installed == set(specs.values())  # every listed package has exactly one install step
+    installed = [s for step in steps for s in step if not s.startswith("--")]
+    assert sorted(installed) == sorted(specs.values())  # every listed package has exactly one install step
+    assert "torch" not in specs  # Colab's own torch build is left alone
 
-    # Every versioned requirement the v3.3c notebook installed is carried at the same version.
+    # Every versioned requirement the v3.3c notebook installed is carried at the same version,
+    # and nothing is installed that the v3.3c run did not install.
     v33c = json.loads(NOTEBOOK_V3_3C.read_text(encoding="utf-8"))
     v33c_src = "".join("".join(c["source"]) for c in v33c["cells"] if c["cell_type"] == "code")
     for spec in ("transformers==5.18.0", "trl==1.15.0", "datasets>=4.7.0,<5.0.0", "huggingface_hub>=0.34.0",
                  "torchao>=0.16.0", "json5>=0.9.25", "structlog>=24.1.0", "typer>=0.19.0,<0.29"):
         assert spec in v33c_src, f"v3.3c notebook no longer installs {spec}"
         assert spec in specs.values(), f"requirements-train.txt lost {spec}"
-    for name in ("sentencepiece", "protobuf", "hf_transfer", "tyro", "msgspec", "cut_cross_entropy",
-                 "unsloth_zoo", "unsloth", "bitsandbytes", "accelerate", "peft", "triton"):
-        assert re.search(rf"\b{name}\b", v33c_src) and name in specs, name
-    assert "torch" not in specs  # Colab's own torch build is left alone
+    for name in specs:
+        assert re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", v33c_src), f"{name} was not in the v3.3c install"
+    # The v3.3c --no-deps group is the v3.4 --no-deps group.
+    v33c_no_deps = re.search(r"pip install -q --no-deps --upgrade ([^\n]+)", v33c_src).group(1).replace('"', "").split()
+    name_of = lambda spec: re.split(r"[=<>!~]", spec, maxsplit=1)[0]
+    assert sorted(name_of(s) for s in steps[1][2:]) == sorted(name_of(s) for s in v33c_no_deps)
 
-    problems = installed_pin_mismatches(req_path)
-    assert all(p.split(":")[0] in {"transformers==5.18.0", "trl==1.15.0", "unsloth==2026.12.14", "unsloth_zoo==2026.12.11"} for p in problems)
+    exact_pins = {line for line in specs.values() if "==" in line}
+    assert exact_pins == {"transformers==5.18.0", "trl==1.15.0", "unsloth==2026.12.14", "unsloth_zoo==2026.12.11"}
+    assert all(p.split(":")[0] in exact_pins for p in installed_pin_mismatches(req_path))
+
+    # A requirement outside any step, an unknown flag or an empty step is refused.
+    bad = tmp_path / "req.txt"
+    bad.write_text("somepackage\n# colab-step:\nother\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="before any colab-step"):
+        colab_install_steps(bad)
+    bad.write_text("# colab-step: --index-url http://example.invalid\nother\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="unsupported colab-step flags"):
+        colab_install_steps(bad)
+    bad.write_text("# colab-step: --no-deps\n# colab-step:\nother\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="without packages"):
+        colab_install_steps(bad)
 
 
 def test_v3_4_colab_helpers_stream_commands_and_never_print_a_token(tmp_path, monkeypatch, capsys):
@@ -1474,7 +1494,7 @@ def test_v3_4_torch_range_warning_for_the_staged_colab_install(monkeypatch):
     monkeypatch.setattr(importlib.metadata, "version", lambda name: versions[name])
     monkeypatch.setattr(
         importlib.metadata, "requires",
-        lambda name: ["torch<2.15.0,>=2.4.0", "triton>=3.0.0; 'linux' in sys_platform", "torchvision"],
+        lambda name: ["torch<2.15.0,>=2.4.0", "torchvision"],
     )
     problem = colab_v3_4.torch_requirement_problem("unsloth")
     assert problem and "torch 2.16.0 is installed" in problem and "unsloth 2026.12.14" in problem

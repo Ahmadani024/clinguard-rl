@@ -25,16 +25,10 @@ from typing import Any
 
 TRAINER_MODULE = "src.training.train_clinguard_v3_4"
 
-# The install order the v3.3c notebook used on a Colab T4. Unsloth and its GPU helpers go in
-# without their dependencies so pip leaves Colab's own torch build alone; transformers and trl
-# are pinned last so nothing above can move them. The version of each package is read from
-# requirements-train.txt, which stays the one place a pin is written.
-COLAB_RESOLVED_GROUP = (
-    "sentencepiece", "protobuf", "datasets", "huggingface_hub", "hf_transfer", "tyro",
-    "msgspec", "json5", "structlog", "cut_cross_entropy", "typer",
-)
-COLAB_NO_DEPS_GROUP = ("unsloth_zoo", "unsloth", "bitsandbytes", "accelerate", "peft", "triton", "torchao")
-COLAB_PINNED_LAST = ("transformers", "trl")
+# The Colab install order lives in requirements-train.txt itself: each "# colab-step: <flags>"
+# line there starts one `pip install` call. That file stays the one place a package or a
+# version is written.
+_STEP_RX = re.compile(r"^#\s*colab-step:\s*(.*)$")
 
 # Every command handed to run_streaming, newest last. The notebook's dry run reads it back.
 RECORDED_COMMANDS: list[list[str]] = []
@@ -46,40 +40,47 @@ def _norm(name: str) -> str:
     return re.sub(r"[-_.]+", "_", name).lower()
 
 
-def parse_requirements(path: Path) -> dict[str, str]:
-    """Package name -> requirement line, for a plain requirements file (no includes)."""
-    specs: dict[str, str] = {}
+def _requirement_lines(path: Path):
+    """Yield ("step", flags) and ("req", line) items of a plain requirements file, in order."""
     for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        step = _STEP_RX.match(raw.strip())
+        if step:
+            yield "step", step.group(1).split()
+            continue
         line = raw.split("#", 1)[0].strip()
         if not line:
             continue
-        m = _REQ_NAME_RX.match(line)
-        if not m:
+        if not _REQ_NAME_RX.match(line):
             raise ValueError(f"Cannot read requirement line: {raw!r}")
-        specs[_norm(m.group(1))] = line
-    return specs
+        yield "req", line
+
+
+def parse_requirements(path: Path) -> dict[str, str]:
+    """Package name -> requirement line, for a plain requirements file (no includes)."""
+    return {_norm(_REQ_NAME_RX.match(line).group(1)): line for kind, line in _requirement_lines(path) if kind == "req"}
 
 
 def colab_install_steps(requirements_path: Path) -> list[list[str]]:
-    """The pip argument lists for the staged Colab install, with versions from the requirements file."""
-    specs = parse_requirements(requirements_path)
-    needed = [*COLAB_RESOLVED_GROUP, *COLAB_NO_DEPS_GROUP, *COLAB_PINNED_LAST]
-    missing = [n for n in needed if _norm(n) not in specs]
-    if missing:
-        raise ValueError(f"requirements-train.txt does not list: {missing}")
-    extra = sorted(set(specs) - {_norm(n) for n in needed})
-    if extra:
-        raise ValueError(f"requirements-train.txt lists packages with no install step: {extra}")
+    """The pip argument lists for the staged Colab install, read from the requirements file.
 
-    def pick(names):
-        return [specs[_norm(n)] for n in names]
-
-    return [
-        pick(COLAB_RESOLVED_GROUP),
-        ["--no-deps", "--upgrade", *pick(COLAB_NO_DEPS_GROUP)],
-        pick(["transformers"]),
-        ["--no-deps", *pick(["trl"])],
-    ]
+    Every requirement must sit under a "# colab-step:" line, so nothing is installed outside
+    the staged order, and flags may only be the two the v3.3c run used.
+    """
+    steps: list[list[str]] = []
+    for kind, value in _requirement_lines(requirements_path):
+        if kind == "step":
+            unknown = [f for f in value if f not in {"--no-deps", "--upgrade"}]
+            if unknown:
+                raise ValueError(f"requirements-train.txt: unsupported colab-step flags {unknown}")
+            steps.append(list(value))
+        elif not steps:
+            raise ValueError(f"requirements-train.txt: {value!r} is listed before any colab-step line")
+        else:
+            steps[-1].append(value)
+    empty = [i for i, step in enumerate(steps, 1) if not [a for a in step if not a.startswith("--")]]
+    if not steps or empty:
+        raise ValueError(f"requirements-train.txt: colab-step without packages: {empty or 'none defined'}")
+    return steps
 
 
 def installed_pin_mismatches(requirements_path: Path) -> list[str]:

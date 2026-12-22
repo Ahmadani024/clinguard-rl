@@ -7,23 +7,19 @@
 # release instead. torch is not listed: use the build Colab ships, or install the build that
 # matches your GPU first.
 #
-# On Colab, install in the staged order in src/training/colab_v3_4.py (the v3.4 notebook's
-# Cell 2 does it), not with a plain `pip install -r`: unsloth goes in without its dependencies
-# so pip leaves Colab's torch alone.
-transformers==5.18.0
-trl==1.15.0
-datasets>=4.7.0,<5.0.0
-huggingface_hub>=0.34.0
-torchao>=0.16.0
+# A plain `pip install -r requirements-train.txt` resolves (checked with pip's resolver on
+# 2026-12-22; it picks its own torch). On Colab use the staged order instead, which is what
+# the v3.3c run used and what the v3.4 notebook's Cell 2 does: each "colab-step" line below
+# starts one `pip install` call with the flags written after the colon, in this order.
+# Unsloth goes in without its dependencies so pip leaves Colab's torch alone, and
+# transformers and trl are pinned last so nothing before them can move them.
+
+# colab-step:
 sentencepiece
 protobuf
-accelerate
-peft
-bitsandbytes
-triton
-unsloth==2026.12.14
-unsloth_zoo==2026.12.11
-# Unsloth's own dependencies, listed because the staged install skips dependency resolution for it.
+datasets>=4.7.0,<5.0.0
+huggingface_hub>=0.34.0
+# Unsloth's own dependencies, listed because the next step skips dependency resolution.
 hf_transfer
 tyro
 msgspec
@@ -31,3 +27,18 @@ json5>=0.9.25
 structlog>=24.1.0
 cut_cross_entropy
 typer>=0.19.0,<0.29
+
+# colab-step: --no-deps --upgrade
+unsloth_zoo==2026.12.11
+unsloth==2026.12.14
+bitsandbytes
+accelerate
+peft
+triton
+torchao>=0.16.0
+
+# colab-step:
+transformers==5.18.0
+
+# colab-step: --no-deps
+trl==1.15.0
