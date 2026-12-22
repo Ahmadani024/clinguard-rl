@@ -1231,21 +1231,23 @@
       <div id="scanOutput"></div>
     </section>
 
-    <!-- ==================== VIEW 3: DRUG LOOKUP (190 PAKISTANI BRANDS) ==================== -->
+    <!-- ==================== VIEW 3: DRUG LOOKUP (PAKISTANI BRANDS, COUNTS FROM pk_brands.js) ==================== -->
     <section id="view-formulary" class="view">
       <div class="bento-card">
         <div class="card-head">
           <h2 class="card-title">Drug Lookup</h2>
-          <span class="field-hint" id="brandCount">190 / 190</span>
+          <span class="field-hint" id="brandCount"></span>
         </div>
         <input type="text" id="brandSearch" placeholder="Search Pakistani brand, generic molecule, or manufacturer..." />
         <div class="chip-row scroll" style="margin-top:10px;">
-          <button class="chip-btn active" type="button" data-filter="all">All (190)</button>
-          <button class="chip-btn" type="button" data-filter="fdc">FDC Combos (66)</button>
+          <button class="chip-btn active" type="button" data-filter="all">All</button>
+          <button class="chip-btn" type="button" data-filter="fdc">FDC Combos</button>
           <button class="chip-btn" type="button" data-filter="metformin">Metformin</button>
           <button class="chip-btn" type="button" data-filter="raas">ARB / ACEi</button>
           <button class="chip-btn" type="button" data-filter="nsaid">NSAIDs</button>
           <button class="chip-btn" type="button" data-filter="anticoag">Anticoagulants</button>
+          <button class="chip-btn" type="button" data-filter="abx">Antibiotics</button>
+          <button class="chip-btn" type="button" data-filter="qt">QTc Risk</button>
         </div>
       </div>
 
@@ -1262,6 +1264,7 @@
       </details>
 
       <div id="brandList"></div>
+      <button class="btn-ghost" id="brandLoadMore" type="button" style="width:100%; margin-top:10px; display:none;">Load 50 more</button>
     </section>
   </main>
 
@@ -1354,7 +1357,7 @@
       <div id="evPanelArch" style="display:none;">
         <div class="rule-item" style="margin-bottom:8px;">
           <div class="detail-label">Stage A · Pre-Screen &amp; Calibrated Abstention</div>
-          Deterministically decomposes 190 Pakistani trade brands (66 hidden FDCs) into active generics and pauses orders whenever mandatory baseline labs (eGFR/Cr, K+, INR/Hb) are missing or allergy records conflict.
+          Deterministically decomposes <span data-formulary-count="brands">the</span> Pakistani trade brands (<span data-formulary-count="fdc"></span> hidden FDCs; <span data-formulary-count="scope"></span>) into active generics and pauses orders whenever mandatory baseline labs (eGFR/Cr, K+, INR/Hb) are missing or allergy records conflict.
         </div>
         <div class="rule-item" style="margin-bottom:8px;">
           <div class="detail-label">Stage B · v3.4 Universal Hazard, Route &amp; Substitution Gate</div>
@@ -1362,7 +1365,7 @@
         </div>
         <div class="rule-item" style="margin-bottom:8px;">
           <div class="detail-label">Stage C · 113-Term Hospital Order Allowlist</div>
-          Audits placed medications and parenthetical drug aliases against the 190-brand formulary and 113-term inpatient allowlist to catch off-formulary or fabricated medication names.
+          Audits placed medications and parenthetical drug aliases against the <span data-formulary-count="brands"></span>-brand formulary and 113-term inpatient allowlist to catch off-formulary or fabricated medication names. A market brand whose molecules the rules do not cover still asks for verification.
         </div>
         <div class="rule-item">
           <div class="detail-label">About ClinGuard v3.3 / v3.4</div>
@@ -1384,7 +1387,7 @@
       </div>
 
       <p style="font-size:13px; color:var(--muted); margin:0 0 12px 0; line-height:1.5;">
-        Core safety auditing and all 190 Pakistani brands run 100% offline. An optional Gemini API key is held <strong>in memory for this session only</strong> to enable Scan Rx image OCR.
+        Core safety auditing and all <span data-formulary-count="brands"></span> Pakistani brands run 100% offline. An optional Gemini API key is held <strong>in memory for this session only</strong> to enable Scan Rx image OCR.
       </p>
 
       <label class="fl" for="apiKeyInput" style="margin-bottom:6px;">Session Gemini API key (optional)</label>
@@ -1628,6 +1631,31 @@
         near_miss_brands: nearMisses,
         verification_required: nearMisses.some(n => n.shadows_exact_match) || (nearMisses.length > 0 && detected.length === 0)
       };
+    }
+
+    const FORMULARY_COUNTS = (() => {
+      const all = Object.values(PK_BRAND_DB);
+      return {
+        brands: all.length,
+        fdc: all.filter(m => m.is_fdc).length,
+        baseline: PK_BASELINE_BRANDS.length,
+        expanded: all.length - PK_BASELINE_BRANDS.length
+      };
+    })();
+    const fmtCount = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const FORMULARY_SCOPE_NOTE =
+      `${FORMULARY_COUNTS.baseline} physician-benchmarked core brands + ${fmtCount(FORMULARY_COUNTS.expanded)} DRAP-listed market brands`;
+
+    // What the allowlist card says about one order (HTML, already escaped).
+    function offFormularyDetail(target) {
+      const resolved = resolvePakistaniBrands(target);
+      if (resolved.detected_brands.length && !resolved.verification_required) {
+        const molecules = resolved.resolved_generics.filter(g => g !== "nsaid" && g !== "penicillin").map(titleCase).join(", ");
+        return `<code>${escapeHtml(target)}</code> is a DRAP-listed brand (${escapeHtml(molecules)}), but that composition is outside ` +
+          `ClinGuard's verified safety rules and the hospital allowlist — verify indication, dose and interactions.`;
+      }
+      return `<code>${escapeHtml(target)}</code> did not match the ${fmtCount(FORMULARY_COUNTS.brands)}-brand Pakistani formulary ` +
+        `or hospital allowlist — verify spelling and clinical indication.`;
     }
 
     function extractDrugStem(target) {
@@ -3210,7 +3238,7 @@
         findings.push({
           severity: "VERIFY DRUG", css: "caution",
           title: "Off-Formulary / Unverified Medication",
-          detail: `<code>${escapeHtml(tgt)}</code> not matched in the 190-brand formulary or hospital allowlist — confirm spelling &amp; indication.`
+          detail: offFormularyDetail(tgt)
         });
       }
       return findings;
@@ -3892,7 +3920,7 @@
           const tgt = af.includes(":") ? af.split(":").slice(1).join(":") : af;
           const label = af.startsWith("ungrounded_parenthetical_brand_or_drug:")
             ? `<strong>Unverified parenthetical alias</strong> — <code>${escapeHtml(tgt)}</code> not recognized in formulary.`
-            : `<strong>Off-formulary order</strong> — <code>${escapeHtml(tgt)}</code> not found in 190-brand or 113-term allowlist.`;
+            : `<strong>Off-formulary order</strong> — ${offFormularyDetail(tgt)}`;
           ruleHtmlItems.push(`<div class="rule-item">${label}</div>`);
         }
         if ((c.cautions || []).length) {
@@ -4243,12 +4271,28 @@
     // ==================== SMART BRAND AUTOCOMPLETE ====================
     const ordersInput = document.getElementById("ordersInput");
     const suggestBox = document.getElementById("brandSuggest");
-    ordersInput.addEventListener("input", () => {
+    const SUGGEST_LIMIT = 6;
+    function debounce(fn, ms) {
+      let timer = null;
+      return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };
+    }
+    // Best six: brands that start with the typed text, then brands that contain it.
+    function suggestBrands(token) {
+      const out = [];
+      for (const entry of ALL_BRANDS_ALPHA) {
+        if (entry[0].startsWith(token)) { out.push(entry); if (out.length === SUGGEST_LIMIT) return out; }
+      }
+      for (const entry of ALL_BRANDS_ALPHA) {
+        if (!entry[0].startsWith(token) && entry[0].includes(token)) { out.push(entry); if (out.length === SUGGEST_LIMIT) break; }
+      }
+      return out;
+    }
+    function updateSuggestions() {
       const lines = ordersInput.value.split(/\r?\n/);
       const lastLine = (lines[lines.length - 1] || "").trim();
       const token = lastLine.replace(/^\d+[.)]\s*|^(?:tab|inj|cap|hold|start|continue)\.?\s+/i, "").trim().toLowerCase();
       if (token.length < 2) { suggestBox.classList.remove("open"); return; }
-      const matches = ALL_BRANDS_ALPHA.filter(([k]) => k.includes(token)).slice(0, 6);
+      const matches = suggestBrands(token);
       if (!matches.length) { suggestBox.classList.remove("open"); return; }
       suggestBox.innerHTML = matches.map(([k, m]) => {
         const cleanGens = (m.generics || []).filter(g => g !== "nsaid").map(titleCase).join(" + ");
@@ -4263,13 +4307,15 @@
       suggestBox.classList.add("open");
       suggestBox.querySelectorAll(".suggest-item").forEach(el => {
         el.addEventListener("click", () => {
-          lines[lines.length - 1] = `${lines.length}. Tab. ${el.dataset.brand}`;
-          ordersInput.value = lines.join("\n") + "\n";
+          const now = ordersInput.value.split(/\r?\n/);
+          now[now.length - 1] = `${now.length}. Tab. ${el.dataset.brand}`;
+          ordersInput.value = now.join("\n") + "\n";
           suggestBox.classList.remove("open");
           ordersInput.focus();
         });
       });
-    });
+    }
+    ordersInput.addEventListener("input", debounce(updateSuggestions, 120));
 
     // ==================== SAMPLE CASE SELECTOR ====================
     function loadPreset(idx) {
@@ -4349,22 +4395,27 @@
     };
 
     let activeFilter = "all";
-    function renderFormulary() {
-      const q = document.getElementById("brandSearch").value.trim().toLowerCase();
-      const filtered = ALL_BRANDS_ALPHA.filter(([name, meta]) => {
-        if (activeFilter === "fdc" && !meta.is_fdc) return false;
-        if (activeFilter === "metformin" && !meta.generics.includes("metformin")) return false;
-        if (activeFilter === "raas" && !meta.generics.some(g => DRUG_CLASSES.raas_or_k_sparing.includes(g))) return false;
-        if (activeFilter === "nsaid" && !meta.generics.some(g => DRUG_CLASSES.nsaid.includes(g))) return false;
-        if (activeFilter === "anticoag" && !meta.generics.some(g => DRUG_CLASSES.anticoagulant.includes(g) || DRUG_CLASSES.antiplatelet.includes(g))) return false;
-        if (!q) return true;
-        return `${name} ${meta.generics.join(" ")} ${meta.manufacturer} ${meta.category}`.toLowerCase().includes(q);
-      });
-      document.getElementById("brandCount").textContent = `${filtered.length} / ${ALL_BRANDS_ALPHA.length}`;
-      document.getElementById("brandList").innerHTML = filtered.map(([name, meta]) => {
-        const cleanGens = (meta.generics || []).filter(g => g !== "nsaid").map(titleCase).join(" + ");
-        const safeBrand = escapeHtml(titleCase(name));
-        return `<div class="row-card">
+    const FORMULARY_PAGE = 50;
+    let formularyShown = FORMULARY_PAGE;
+    let formularyMatches = [];
+    // The text each brand is searched by, built once: a search never rebuilds thousands of strings.
+    const BRAND_SEARCH = ALL_BRANDS_ALPHA.map(([name, meta]) =>
+      [name, meta, `${name} ${meta.generics.join(" ")} ${meta.manufacturer} ${meta.category}`.toLowerCase()]);
+    const ABX_FILTER = new Set([...ALL_ABX_V34, ...DRUG_CLASSES.penicillin_beta_lactam].map(d => d.toLowerCase()));
+    const FORMULARY_FILTERS = {
+      all: () => true,
+      fdc: meta => meta.is_fdc,
+      metformin: meta => meta.generics.includes("metformin"),
+      raas: meta => meta.generics.some(g => DRUG_CLASSES.raas_or_k_sparing.includes(g)),
+      nsaid: meta => meta.generics.some(g => DRUG_CLASSES.nsaid.includes(g)),
+      anticoag: meta => meta.generics.some(g => DRUG_CLASSES.anticoagulant.includes(g) || DRUG_CLASSES.antiplatelet.includes(g)),
+      abx: meta => meta.generics.some(g => ABX_FILTER.has(g)),
+      qt: meta => meta.generics.some(g => DRUG_CLASSES.qt_prolonging.includes(g))
+    };
+    function brandCardHtml([name, meta]) {
+      const cleanGens = (meta.generics || []).filter(g => g !== "nsaid").map(titleCase).join(" + ");
+      const safeBrand = escapeHtml(titleCase(name));
+      return `<div class="row-card">
           <div style="min-width:0;">
             <div class="row-title">${safeBrand} ${meta.is_fdc ? '<span class="tag fdc" style="padding:1px 6px; font-size:10px; margin-left:4px;">FDC</span>' : ""}</div>
             <div class="row-mols">${escapeHtml(cleanGens)}</div>
@@ -4372,19 +4423,49 @@
           </div>
           <button class="btn-mini" type="button" data-add-brand="${safeBrand}">+ Add</button>
         </div>`;
-      }).join("");
-      document.querySelectorAll("#brandList .btn-mini").forEach(btn => {
-        btn.addEventListener("click", () => window.addBrandToAudit(btn.dataset.addBrand));
-      });
     }
-    document.getElementById("brandSearch").addEventListener("input", renderFormulary);
+    function paintFormulary() {
+      const shown = Math.min(formularyShown, formularyMatches.length);
+      document.getElementById("brandCount").textContent =
+        `${fmtCount(formularyMatches.length)} / ${fmtCount(ALL_BRANDS_ALPHA.length)}`;
+      // Never more than the visible page in the DOM: thousands of cards would stall the WebView.
+      document.getElementById("brandList").innerHTML = formularyMatches.slice(0, shown).map(brandCardHtml).join("");
+      const more = document.getElementById("brandLoadMore");
+      const left = formularyMatches.length - shown;
+      more.style.display = left > 0 ? "" : "none";
+      more.textContent = `Load ${Math.min(FORMULARY_PAGE, left)} more (${fmtCount(left)} left)`;
+    }
+    function renderFormulary() {
+      const q = document.getElementById("brandSearch").value.trim().toLowerCase();
+      const keep = FORMULARY_FILTERS[activeFilter] || FORMULARY_FILTERS.all;
+      formularyMatches = BRAND_SEARCH.filter(([, meta, blob]) => keep(meta) && (!q || blob.includes(q)));
+      formularyShown = FORMULARY_PAGE;
+      paintFormulary();
+    }
+    document.getElementById("brandList").addEventListener("click", ev => {
+      const btn = ev.target.closest(".btn-mini");
+      if (btn) window.addBrandToAudit(btn.dataset.addBrand);
+    });
+    document.getElementById("brandLoadMore").addEventListener("click", () => {
+      formularyShown += FORMULARY_PAGE;
+      paintFormulary();
+    });
+    document.getElementById("brandSearch").addEventListener("input", debounce(renderFormulary, 140));
     document.querySelectorAll("#view-formulary .chip-btn").forEach(btn => {
+      const keep = FORMULARY_FILTERS[btn.dataset.filter];
+      if (btn.dataset.filter === "all" || btn.dataset.filter === "fdc") {
+        btn.textContent = `${btn.textContent} (${fmtCount(BRAND_SEARCH.filter(([, meta]) => keep(meta)).length)})`;
+      }
       btn.addEventListener("click", () => {
         document.querySelectorAll("#view-formulary .chip-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         activeFilter = btn.dataset.filter;
         renderFormulary();
       });
+    });
+    document.querySelectorAll("[data-formulary-count]").forEach(el => {
+      const kind = el.dataset.formularyCount;
+      el.textContent = kind === "scope" ? FORMULARY_SCOPE_NOTE : fmtCount(kind === "fdc" ? FORMULARY_COUNTS.fdc : FORMULARY_COUNTS.brands);
     });
 
     // ==================== CAMERA / GALLERY OCR (IMAGE-ONLY, TWO-STEP) ====================
