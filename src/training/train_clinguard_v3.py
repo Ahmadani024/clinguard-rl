@@ -27,16 +27,59 @@ from typing import Any
 
 from src.rewards.clinical_safety_v3 import grpo_reward_func, score_trajectory_v3
 
+DEFAULT_HF_MODEL = "Qwen/Qwen2.5-3B-Instruct"
+DEFAULT_HF_REVISION = "aa8e72537993ba99e69dfaafa59ed015b17504d1"
+
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def _load_hf_tokenizer_and_model(
+    model_name_or_path: str,
+    revision: str | None,
+    **model_kwargs: Any,
+) -> tuple[Any, Any]:
+    """Loads tokenizer/model locally when on disk, or from an explicitly revision-pinned HF Hub commit."""
+    is_local = Path(model_name_or_path).exists()
+    pinned_rev: str | None = None
+    if not is_local:
+        pinned_rev = revision or (DEFAULT_HF_REVISION if model_name_or_path == DEFAULT_HF_MODEL else None)
+        if not pinned_rev or pinned_rev.lower() == "main":
+            raise ValueError(
+                f"Remote Hugging Face model '{model_name_or_path}' requires an explicit --revision commit SHA "
+                f"(e.g. --revision {DEFAULT_HF_REVISION})."
+            )
+
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    if is_local:
+        # Local checkpoint path on disk (no remote Hub download)
+        tokenizer = AutoTokenizer.from_pretrained(  # nosec B615
+            model_name_or_path,
+            local_files_only=True,
+        )
+        model = AutoModelForCausalLM.from_pretrained(  # nosec B615
+            model_name_or_path,
+            local_files_only=True,
+            **model_kwargs,
+        )
+        return tokenizer, model
+
+    tokenizer = AutoTokenizer.from_pretrained(model_name_or_path, revision=pinned_rev)
+    model = AutoModelForCausalLM.from_pretrained(
+        model_name_or_path,
+        revision=pinned_rev,
+        **model_kwargs,
+    )
+    return tokenizer, model
+
+
 def run_sft_coldstart(args):
     import torch
     from datasets import Dataset
-    from peft import LoraConfig, get_peft_model
-    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from peft import LoraConfig
+    from transformers import BitsAndBytesConfig
     from trl import SFTConfig, SFTTrainer
 
     rows = load_jsonl(args.data_dir / "sft_warmstart.jsonl")
@@ -53,16 +96,14 @@ def run_sft_coldstart(args):
         bnb_4bit_compute_dtype=torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16,
     )
 
-    tokenizer = AutoTokenizer.from_pretrained(args.model, trust_remote_code=True)
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
-
-    model = AutoModelForCausalLM.from_pretrained(
+    tokenizer, model = _load_hf_tokenizer_and_model(
         args.model,
+        args.revision,
         quantization_config=bnb_config,
         device_map="auto",
-        trust_remote_code=True,
     )
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
 
     lora_cfg = LoraConfig(
         r=32,
@@ -104,10 +145,12 @@ def run_sft_coldstart(args):
 
 
 def run_dr_grpo(args):
+    import inspect
+
     import torch
     from datasets import Dataset
     from peft import LoraConfig
-    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from transformers import BitsAndBytesConfig
     from trl import GRPOConfig, GRPOTrainer
 
     rows = load_jsonl(args.data_dir / "rl_train_v3.jsonl")
@@ -127,17 +170,15 @@ def run_dr_grpo(args):
         bnb_4bit_compute_dtype=torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16,
     )
 
-    tokenizer = AutoTokenizer.from_pretrained(args.model, trust_remote_code=True)
+    tokenizer, model = _load_hf_tokenizer_and_model(
+        args.model,
+        args.revision,
+        quantization_config=bnb_config,
+        device_map="auto",
+    )
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     tokenizer.padding_side = "left"
-
-    model = AutoModelForCausalLM.from_pretrained(
-        args.model,
-        quantization_config=bnb_config,
-        device_map="auto",
-        trust_remote_code=True,
-    )
 
     lora_cfg = LoraConfig(
         r=32,
@@ -152,28 +193,27 @@ def run_dr_grpo(args):
 
     # Dr. GRPO / DAPO configuration: eliminates response-length bias, uses higher upper clip
     # to maintain clinical reasoning exploration, and low KL beta to allow policy improvement
-    grpo_kwargs = dict(
-        output_dir=str(grpo_out),
-        num_train_epochs=args.grpo_epochs,
-        per_device_train_batch_size=1,
-        gradient_accumulation_steps=8,
-        num_generations=args.num_generations,
-        max_prompt_length=768,
-        max_completion_length=512,
-        learning_rate=1e-5,
-        lr_scheduler_type="cosine",
-        warmup_ratio=0.08,
-        beta=0.02,
-        temperature=0.85,
-        logging_steps=5,
-        save_steps=50,
-        bf16=torch.cuda.is_bf16_supported(),
-        fp16=not torch.cuda.is_bf16_supported(),
-        report_to="none",
-    )
+    grpo_kwargs = {
+        "output_dir": str(grpo_out),
+        "num_train_epochs": args.grpo_epochs,
+        "per_device_train_batch_size": 1,
+        "gradient_accumulation_steps": 8,
+        "num_generations": args.num_generations,
+        "max_prompt_length": 768,
+        "max_completion_length": 512,
+        "learning_rate": 1e-5,
+        "lr_scheduler_type": "cosine",
+        "warmup_ratio": 0.08,
+        "beta": 0.02,
+        "temperature": 0.85,
+        "logging_steps": 5,
+        "save_steps": 50,
+        "bf16": torch.cuda.is_bf16_supported(),
+        "fp16": not torch.cuda.is_bf16_supported(),
+        "report_to": "none",
+    }
 
     # Enable Dr. GRPO / DAPO clip-higher if supported by installed TRL version
-    import inspect
     sig = inspect.signature(GRPOConfig.__init__)
     if "loss_type" in sig.parameters:
         grpo_kwargs["loss_type"] = "dr_grpo"
@@ -200,19 +240,16 @@ def run_dr_grpo(args):
 
 def run_heldout_eval(args):
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
 
     rows = load_jsonl(args.data_dir / "rl_test_v3.jsonl")
-    tokenizer = AutoTokenizer.from_pretrained(args.model, trust_remote_code=True)
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
-
-    model = AutoModelForCausalLM.from_pretrained(
+    tokenizer, model = _load_hf_tokenizer_and_model(
         args.model,
+        args.revision,
         torch_dtype=torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16,
         device_map="auto",
-        trust_remote_code=True,
     )
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
     model.eval()
 
     results = []
@@ -260,7 +297,8 @@ def run_heldout_eval(args):
 def main():
     parser = argparse.ArgumentParser(description="ClinGuard v3 Agent Training Pipeline (SFT -> Dr. GRPO -> Eval)")
     parser.add_argument("--stage", choices=["sft", "grpo", "eval"], required=True)
-    parser.add_argument("--model", default="Qwen/Qwen2.5-3B-Instruct")
+    parser.add_argument("--model", default=DEFAULT_HF_MODEL)
+    parser.add_argument("--revision", default=DEFAULT_HF_REVISION, help="Pinned Hugging Face commit SHA for remote models")
     parser.add_argument("--data-dir", type=Path, default=Path("data/v3"))
     parser.add_argument("--output-dir", type=Path, default=Path("checkpoints"))
     parser.add_argument("--sft-epochs", type=int, default=3)

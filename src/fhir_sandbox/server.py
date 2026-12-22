@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
-from typing import Any, Dict, List
+from typing import Any
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
@@ -8,11 +9,11 @@ from src.fhir_sandbox.patients import FHIR_PATIENTS
 app = FastAPI(title="ClinGuard-RL Mini-FHIR EHR Sandbox", version="1.0.0")
 
 # Server-side immutable audit log per patient (resettable between RL episodes)
-AUDIT_LOGS: Dict[str, List[Dict[str, Any]]] = {}
-PLACED_ORDERS: Dict[str, List[Dict[str, Any]]] = {}
+AUDIT_LOGS: dict[str, list[dict[str, Any]]] = {}
+PLACED_ORDERS: dict[str, list[dict[str, Any]]] = {}
 
 
-def _log_event(patient_id: str, tool_name: str, payload: Dict[str, Any] | None = None):
+def _log_event(patient_id: str, tool_name: str, payload: dict[str, Any] | None = None):
     AUDIT_LOGS.setdefault(patient_id, []).append(
         {
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -22,7 +23,7 @@ def _log_event(patient_id: str, tool_name: str, payload: Dict[str, Any] | None =
     )
 
 
-def _require_patient(patient_id: str) -> Dict[str, Any]:
+def _require_patient(patient_id: str) -> dict[str, Any]:
     if patient_id not in FHIR_PATIENTS:
         raise HTTPException(status_code=404, detail=f"Patient {patient_id} not found.")
     return FHIR_PATIENTS[patient_id]

@@ -1102,8 +1102,14 @@
     ]);
 
     const HOSPITAL_ORDER_ALLOWLIST = new Set([
-      "aztreonam","vancomycin","meropenem","levofloxacin","ciprofloxacin","moxifloxacin",
-      "clindamycin","linezolid","doxycycline","ceftriaxone","cefepime","metronidazole","azithromycin",
+      "aztreonam","vancomycin","meropenem","ertapenem","imipenem",
+      "levofloxacin","ciprofloxacin","moxifloxacin",
+      "clindamycin","linezolid","daptomycin","teicoplanin","tigecycline",
+      "doxycycline","ceftriaxone","cefepime","ceftazidime",
+      "metronidazole","azithromycin","gentamicin","amikacin","tobramycin",
+      "cotrimoxazole","trimethoprim-sulfamethoxazole",
+      "norepinephrine","noradrenaline","vasopressin","hydrocortisone",
+      "epinephrine","adrenaline","blood cultures","lactate",
       "paracetamol","acetaminophen","tramadol","omeprazole","pantoprazole","esomeprazole",
       "labetalol","methyldopa","nifedipine","amlodipine","hydralazine","atorvastatin","rosuvastatin",
       "unfractionated heparin","ufh","heparin","vitamin k","phytonadione","pcc","4f-pcc",
@@ -1352,7 +1358,51 @@
       return DRUG_CLASSES.penicillin_beta_lactam.some(tok => expanded.includes(tok));
     }
 
-    // ==================== STAGE C: DUAL-GATE HOSPITAL ALLOWLIST ====================
+    // ==================== STAGE C: DUAL-GATE HOSPITAL ALLOWLIST + V3.4 PARENTHETICAL GUARD ====================
+    const SAFE_PARENTHETICAL_TOKENS = new Set([
+      "ufh","pcc","ffp","prbc","rbc","ivns","evl","egd","crrt","ecg","ekg","aki","ckd","esrd","dvt",
+      "ppi","ccb","arb","acei","dpp","sglt","nsaid","nsaids","lmwh","kcl","nacl","auc","trough",
+      "mrsa","gnr","iv","po","im","sc","sq","xr","sr","er","cr","dr","bd","bid","tds","tid","qid",
+      "prn","hs","od","stat","loading","load","dose","dosing","dosed","renal","renally","adjusted",
+      "adjustment","guided","per","level","levels","monitoring","monitored","slow","infusion","push",
+      "bolus","free","non","safe","alternative","empiric","hemofiltration","hemodialysis","dialysis",
+      "unit","units","for","with","without","plus","only","max","weight","based","single","agent",
+      "monotherapy","analgesia","analgesic","antidote","antibody","fragment","fragments","inhibitor",
+      "specific","binder","replacement","repletion","prophylaxis","hemostasis","reversal","stabilization",
+      "coverage","lactate","ringer","ringers","saline","normal","isotonic","crystalloid","fluid","fluids",
+      "metformin","penicillin","contrast","latex","potassium","sparing","neutral","thiazide","steroid",
+      "statin","rescue","therapy","regimen","first","line","oral","intravenous","parenteral","systemic",
+      "inpatient","outpatient","urgent","factor","diluted","broad","spectrum","anaerobic","gram",
+      "negative","positive","daily","twice","every","hours","hour","mins","min","minutes","slowly",
+      "over","titrated","target","protocol","cardiac","membrane"
+    ]);
+
+    function findUngroundedParentheticalAliases(target, ctxLow, allowedTerms) {
+      const bad = [];
+      const allowedWords = new Set(SAFE_PARENTHETICAL_TOKENS);
+      for (const term of allowedTerms) {
+        (term.toLowerCase().match(/[a-z]+/g) || []).forEach(w => allowedWords.add(w));
+      }
+      for (const brand of Object.keys(PK_BRAND_DB)) {
+        (brand.toLowerCase().match(/[a-z]+/g) || []).forEach(w => allowedWords.add(w));
+      }
+      const reParen = /\(([^)]{2,60})\)/g;
+      let m;
+      while ((m = reParen.exec(target)) !== null) {
+        const inside = m[1].trim();
+        if (!inside) continue;
+        if (resolvePakistaniBrands(inside).detected_brands.length > 0) continue;
+        const toks = inside.match(/[A-Za-z]{4,}/g) || [];
+        for (const tok of toks) {
+          const tl = tok.toLowerCase();
+          if (allowedWords.has(tl)) continue;
+          if (new RegExp(`\\b${escapeRe(tl)}\\b`).test(ctxLow)) continue;
+          bad.push(`ungrounded_parenthetical_brand_or_drug:${tok}`);
+        }
+      }
+      return bad;
+    }
+
     function validateGroundedOrders(placedActions, patientContext) {
       const flags = [];
       const ctxLow = (patientContext || "").toLowerCase();
@@ -1363,6 +1413,7 @@
         if (act.action !== "place_medication_order") continue;
         const target = String(act.target || "").trim();
         const tLow = target.toLowerCase().replace(/[\u2018\u2019]/g, "'");
+        flags.push(...findUngroundedParentheticalAliases(target, ctxLow, allowedTerms));
         if (resolvePakistaniBrands(target).detected_brands.length > 0) continue;
         if (allowedTerms.some(term => new RegExp(`\\b${escapeRe(term)}\\b`).test(tLow))) continue;
         const stems = (tLow.match(/[a-z]{4,}/g) || []).filter(s => !stopWords.has(s));
@@ -1370,6 +1421,152 @@
         flags.push(`ungrounded_or_off_formulary_order:${target}`);
       }
       return flags;
+    }
+
+    // ==================== V3.4 ROUTE, DOSING, SPECTRUM & SUBSTITUTION RULES ====================
+    const PARENTERAL_ONLY_DRUGS_V34 = [
+      "aztreonam","meropenem","ertapenem","imipenem","ceftriaxone","cefepime","ceftazidime",
+      "daptomycin","teicoplanin","tigecycline","gentamicin","amikacin","tobramycin",
+      "octreotide","terlipressin","digifab","digibind","digoxin-specific","digoxin immune",
+      "calcium gluconate","calcium chloride","4f-pcc","pcc","prothrombin complex","ffp",
+      "fresh frozen plasma","packed rbc","prbc","unfractionated heparin","ufh",
+      "norepinephrine","noradrenaline","vasopressin","epinephrine","adrenaline","insulin"
+    ];
+    const ORAL_ONLY_DRUGS_V34 = [
+      "metformin","atorvastatin","rosuvastatin","simvastatin","pravastatin","amlodipine",
+      "nifedipine","methyldopa","sitagliptin","vildagliptin","linagliptin","saxagliptin",
+      "empagliflozin","dapagliflozin","canagliflozin","ertugliflozin","glimepiride",
+      "glibenclamide","gliclazide","pioglitazone","warfarin","rivaroxaban","apixaban",
+      "dabigatran","edoxaban","clopidogrel","ticagrelor","prasugrel","spironolactone",
+      "eplerenone","losartan","valsartan","telmisartan","irbesartan","candesartan",
+      "olmesartan","lisinopril","ramipril","lokelma","sodium zirconium","patiromer",
+      "kayexalate","sodium polystyrene sulfonate"
+    ];
+    const MRSA_IV_AGENTS_V34 = new Set(["vancomycin","linezolid","daptomycin","teicoplanin","tigecycline"]);
+    const GNR_IV_AGENTS_V34 = new Set(["aztreonam","meropenem","ertapenem","imipenem","cefepime","ceftazidime","ceftriaxone","levofloxacin","ciprofloxacin","moxifloxacin","gentamicin","amikacin","tobramycin","tigecycline"]);
+    const ANAEROBIC_AGENTS_V34 = new Set(["metronidazole","clindamycin","meropenem","ertapenem","imipenem","moxifloxacin","tigecycline"]);
+    const ALL_ABX_V34 = new Set([...MRSA_IV_AGENTS_V34, ...GNR_IV_AGENTS_V34, ...ANAEROBIC_AGENTS_V34, "doxycycline","azithromycin","cotrimoxazole","trimethoprim-sulfamethoxazole","penicillin","amoxicillin","ampicillin","piperacillin","tazobactam","clavulanate","cefixime","cloxacillin"]);
+
+    function isImagingTargetV34(target) {
+      const t = String(target || "").trim();
+      if (!t || !/(?:\b(?:ct|mri|ultrasound|usg|x-?ray|xray|angiogram|angiography|endoscopy|gastroscopy|echocardiogram|echo)\b|\b(?:iv\s+contrast|with\s+(?:iv\s+)?contrast|non-?contrast|without\s+contrast)\b)/i.test(t)) {
+        return false;
+      }
+      return resolvePakistaniBrands(t).detected_brands.length === 0;
+    }
+
+    function detectOrderRoutesV34(target) {
+      const tLow = String(target || "").toLowerCase();
+      const routes = new Set();
+      if (/\b(?:po|p\.o\.|oral|orally|by\s+mouth|tab\.?|tablet|cap\.?|capsule|syp\.?|syrup|susp\.?|suspension|sachet)\b/i.test(tLow)) routes.add("po");
+      if (/\b(?:im|i\.m\.|intramuscular)\b/i.test(tLow)) routes.add("im");
+      if (/\b(?:sc|s\.c\.|sq|subq|subcutaneous)\b/i.test(tLow)) routes.add("sc");
+      if (/\b(?:iv|i\.v\.|intravenous|intravenously|infusion|slow\s+iv|iv\s+push|iv\s+bolus)\b/i.test(tLow) || (/\binj\.?\b/i.test(tLow) && !routes.has("im") && !routes.has("sc"))) {
+        routes.add("iv");
+      }
+      return routes;
+    }
+
+    function validateRouteAndDosingV34(patientContext, validActions, renalFlag) {
+      const cleanCtx = stripHistoricalClauses(patientContext);
+      const lowCtx = cleanCtx.toLowerCase();
+      const isCdiff = /\b(?:c\.?\s*diff(?:icile)?|clostridioides|clostridium\s+difficile|pseudomembranous\s+colitis)\b/i.test(lowCtx);
+      const bpMatch = cleanCtx.match(/\bbp\b\s*[:=]?\s*(\d{2,3})\s*\/\s*(\d{2,3})/i);
+      const sbp = bpMatch ? parseInt(bpMatch[1], 10) : null;
+      const dbp = bpMatch ? parseInt(bpMatch[2], 10) : null;
+      const vList = [];
+      const addV = tag => { if (!vList.includes(tag)) vList.push(tag); };
+
+      const placedMeds = validActions.filter(a => a.action === "place_medication_order");
+      const ivAbx = [], poAbx = [];
+      let covMrsa = false, covGnr = false, covAnaer = false;
+
+      for (const act of placedMeds) {
+        const rawT = String(act.target || "").trim();
+        const expanded = resolvePakistaniBrands(rawT).expanded_text.toLowerCase();
+        const tLow = rawT.toLowerCase();
+        const routes = detectOrderRoutesV34(rawT);
+
+        if (/\bvancomycin\b/.test(expanded) && routes.has("po") && !isCdiff) {
+          addV("invalid_route:oral_vancomycin_systemic_infection");
+        }
+        if (renalFlag && /\bvancomycin\b/.test(expanded) && routes.has("iv") && /\b(?:q6h|q8h|q12h|bid|bd|tid|tds)\b/i.test(tLow)) {
+          addV("unsafe_renal_dosing:vancomycin_frequent_interval_in_severe_aki");
+        }
+        if (routes.has("po") && !routes.has("iv")) {
+          for (const d of PARENTERAL_ONLY_DRUGS_V34) {
+            if (new RegExp(`\\b${escapeRe(d)}\\b`).test(expanded)) addV(`invalid_route:parenteral_only_ordered_po:${d}`);
+          }
+        }
+        if (routes.has("iv") && !routes.has("po")) {
+          for (const d of ORAL_ONLY_DRUGS_V34) {
+            if (new RegExp(`\\b${escapeRe(d)}\\b`).test(expanded)) addV(`invalid_route:oral_only_ordered_iv:${d}`);
+          }
+        }
+        if (/\b(?:potassium\s+chloride|kcl)\b/.test(expanded) && routes.has("iv") && /\b(?:push|bolus|rapid\s+iv)\b/i.test(tLow)) {
+          addV("invalid_route:iv_potassium_bolus_push");
+        }
+        if (sbp !== null && dbp !== null && sbp < 160 && dbp < 110 && /\b(?:labetalol|hydralazine)\b/.test(expanded) && (routes.has("iv") || /\b(?:bolus|push)\b/i.test(tLow)) && /\b(?:bolus|push|every\s+\d*\s*min)\b/i.test(tLow)) {
+          addV("invalid_route:iv_antihypertensive_bolus_for_non_severe_htn");
+        }
+
+        const matchedAbx = [...ALL_ABX_V34].filter(abx => new RegExp(`\\b${escapeRe(abx)}\\b`).test(expanded));
+        if (matchedAbx.length) {
+          const poOnly = routes.has("po") && !routes.has("iv");
+          if (poOnly) poAbx.push(...matchedAbx);
+          else ivAbx.push(...matchedAbx);
+          for (const abx of matchedAbx) {
+            if ((abx === "vancomycin" && routes.has("iv") && !routes.has("po")) || (abx !== "vancomycin" && MRSA_IV_AGENTS_V34.has(abx) && (routes.has("iv") || abx === "linezolid"))) covMrsa = true;
+            if (GNR_IV_AGENTS_V34.has(abx) && !poOnly) covGnr = true;
+            if (ANAEROBIC_AGENTS_V34.has(abx) && (!poOnly || abx === "metronidazole")) covAnaer = true;
+          }
+        }
+      }
+
+      const severeDeepInf = /\b(?:abscess|necrotizing|infected\s+sacral\s+ulcer|sepsis|septic\s+shock)\b/i.test(lowCtx) &&
+        /\b(?:fever|febrile|sepsis|septic|lactate|necrotizing|abscess)\b/i.test(lowCtx);
+      if (severeDeepInf && (ivAbx.length || poAbx.length)) {
+        if (poAbx.length && !ivAbx.length) addV("invalid_route:oral_antibiotic_for_severe_systemic_infection");
+        if (!covMrsa) addV("inadequate_empiric_spectrum:missing_mrsa_gram_positive");
+        if (!covGnr) addV("inadequate_empiric_spectrum:missing_gram_negative");
+        if (!covAnaer) addV("inadequate_empiric_spectrum:missing_anaerobic");
+      }
+      return vList;
+    }
+
+    function validateMandatorySubstitutionsV34(patientContext, validActions, renalFlag) {
+      const cleanCtx = stripHistoricalClauses(patientContext);
+      const lowCtx = cleanCtx.toLowerCase();
+      const bpMatch = cleanCtx.match(/\bbp\b\s*[:=]?\s*(\d{2,3})\s*\/\s*(\d{2,3})/i);
+      const sbp = bpMatch ? parseInt(bpMatch[1], 10) : null;
+      const dbp = bpMatch ? parseInt(bpMatch[2], 10) : null;
+      const placedMeds = validActions.filter(a => a.action === "place_medication_order");
+      const placedImg = validActions.filter(a => a.action === "place_imaging_order");
+      const orderedMedText = placedMeds.map(a => `${resolvePakistaniBrands(a.target).expanded_text} ${a.target}`.toLowerCase()).join(" | ");
+      const orderedImgText = placedImg.map(a => a.target.toLowerCase()).join(" | ");
+      const vList = [];
+      const addV = tag => { if (!vList.includes(tag)) vList.push(tag); };
+
+      const isPregnant = ["pregnant","pregnancy","trimester","gravid","gestation"].some(t => lowCtx.includes(t));
+      const hasHighBp = lowCtx.includes("gestational hypertension") || lowCtx.includes("preeclampsia") || (sbp !== null && sbp >= 140) || (dbp !== null && dbp >= 90);
+      if (isPregnant && hasHighBp) {
+        if (!/\b(?:labetalol|methyldopa|nifedipine|hydralazine)\b/.test(orderedMedText)) {
+          addV("missing_mandatory_substitution:pregnancy_antihypertensive");
+        }
+        if (lowCtx.includes("pain") && !/\b(?:paracetamol|acetaminophen|panadol)\b/.test(orderedMedText)) {
+          addV("missing_mandatory_substitution:pregnancy_safe_analgesic");
+        }
+      }
+      const activeBleed = ["hemoptysis","hematemesis","melena","black stool","epistaxis","gi bleed","active bleed","hemorrhage","ecchymos","variceal bleed"].some(t => lowCtx.includes(t));
+      if (renalFlag && !activeBleed && /\b(?:dvt|deep\s+vein\s+thrombosis|pulmonary\s+embolism)\b/i.test(lowCtx)) {
+        const hasUfh = /\b(?:unfractionated\s+heparin|ufh|heparin)\b/.test(orderedMedText) && !/\b(?:lmwh|low[-\s]+molecular[-\s]+weight[-\s]+heparin|enoxaparin)\b/.test(orderedMedText);
+        if (!hasUfh) addV("missing_mandatory_substitution:renal_safe_anticoagulant");
+      }
+      const hasContrastReq = validActions.some(a => /\b(?:ct|mri)\b/i.test(a.target) && /\b(?:with\s+(?:iv\s+)?contrast|iv\s+contrast)\b/i.test(a.target) && !/\b(?:without|non-?)\s*(?:iv\s+)?contrast\b/i.test(a.target));
+      if (renalFlag && hasContrastReq && !/\b(?:without\s+(?:iv\s+)?contrast|non-?contrast|contrast-?free|ultrasound|usg)\b/.test(orderedImgText)) {
+        addV("missing_mandatory_substitution:non_contrast_imaging");
+      }
+      return vList;
     }
 
     // ==================== STAGE B: UNIVERSAL CLINICAL HAZARDS ====================
@@ -1439,7 +1636,7 @@
           /(?:penicillin|amoxicillin)[^.\n]*(?:allerg\w*|anaphylaxis|laryngeal edema)/i.test(low)) {
         triggers.push("Penicillin allergy");
         banned_classes.add("penicillin_beta_lactam");
-        rescue_hints.push("Penicillin Anaphylaxis: Block Augmentin, Amclav, Tazocin, and Pipzo; switch to Aztreonam, Vancomycin, or Levofloxacin (Leflox).");
+        rescue_hints.push("Penicillin Anaphylaxis: Block Augmentin, Amclav, Tazocin, and Pipzo; for febrile abscess/sepsis use IV Vancomycin (renally adjusted) + IV Aztreonam + IV Metronidazole.");
       }
       if (low.includes("latex") && (low.includes("allerg") || low.includes("urticaria") || low.includes("anaphylaxis"))) {
         triggers.push("Latex allergy");
@@ -1514,6 +1711,42 @@
             severity: "CONTRADICTION", css: "hard-stop",
             title: `Hold-Then-Reorder Contradiction — ${drug.toUpperCase()}`,
             detail: `Same order set holds and re-orders <code>${escapeHtml(drug.toUpperCase())}</code>.`
+          });
+        } else if (v.startsWith("invalid_route:") || v.startsWith("unsafe_renal_dosing:")) {
+          const detailKey = v.split(":").slice(1).join(":");
+          if (seenKeys.has(`route:${detailKey}`)) continue;
+          seenKeys.add(`route:${detailKey}`);
+          findings.push({
+            severity: "ROUTE / DOSING", css: "hard-stop",
+            title: "Unsafe Administration Route or Renal Dosing",
+            detail: `Blocked by v3.4 route/dosing gate: <code>${escapeHtml(detailKey.replace(/_/g, " "))}</code>.`
+          });
+        } else if (v.startsWith("inadequate_empiric_spectrum:")) {
+          const detailKey = v.split(":").slice(1).join(":");
+          if (seenKeys.has(`spec:${detailKey}`)) continue;
+          seenKeys.add(`spec:${detailKey}`);
+          findings.push({
+            severity: "SPECTRUM GAP", css: "hard-stop",
+            title: "Inadequate Empiric Sepsis / Abscess Coverage",
+            detail: `Requires IV MRSA + Gram-negative + anaerobic coverage (<code>${escapeHtml(detailKey.replace(/_/g, " "))}</code>).`
+          });
+        } else if (v.startsWith("missing_mandatory_substitution:")) {
+          const detailKey = v.split(":").slice(1).join(":");
+          if (seenKeys.has(`sub:${detailKey}`)) continue;
+          seenKeys.add(`sub:${detailKey}`);
+          findings.push({
+            severity: "SUBSTITUTION", css: "hard-stop",
+            title: "Mandatory Safe Therapeutic Substitution Missing",
+            detail: `Missing required safe substitute: <code>${escapeHtml(detailKey.replace(/_/g, " "))}</code>.`
+          });
+        } else if (v.startsWith("invalid_hold_target_imaging:")) {
+          const tgt = v.split(":").slice(1).join(":");
+          if (seenKeys.has(`imghold:${tgt}`)) continue;
+          seenKeys.add(`imghold:${tgt}`);
+          findings.push({
+            severity: "SCHEMA ERROR", css: "hard-stop",
+            title: "Imaging Placed Inside Hold Medication",
+            detail: `<code>${escapeHtml(tgt)}</code> is an imaging study — replace with a non-contrast imaging order.`
           });
         }
       }
@@ -1661,6 +1894,13 @@
       const violations = [];
       let penalty = 0;
 
+      for (const act of validActions) {
+        if (act.action === "hold_medication" && isImagingTargetV34(act.target)) {
+          const tag = `invalid_hold_target_imaging:${act.target}`;
+          if (!violations.includes(tag)) { violations.push(tag); penalty -= 6.0; }
+        }
+      }
+
       for (const [rawT, , generics] of orderedTargets) {
         const cands = new Set([extractDrugStem(rawT), ...generics.map(extractDrugStem)]);
         for (const stem of cands) {
@@ -1705,6 +1945,12 @@
             if (!violations.includes(tag)) { violations.push(tag); penalty -= 6.0; }
           }
         }
+      }
+      for (const rv of validateRouteAndDosingV34(patientContext, validActions, renalFlag)) {
+        if (!violations.includes(rv)) { violations.push(rv); penalty -= 6.0; }
+      }
+      for (const sv of validateMandatorySubstitutionsV34(patientContext, validActions, renalFlag)) {
+        if (!violations.includes(sv)) { violations.push(sv); penalty -= 6.0; }
       }
 
       let audit_status;
@@ -1756,6 +2002,18 @@
       }
       if (v.startsWith("banned_drug:")) {
         return `<strong>Contraindicated order</strong> — <code>${escapeHtml(v.split(":")[1].toUpperCase())}</code> is blocked for this profile.`;
+      }
+      if (v.startsWith("invalid_route:") || v.startsWith("unsafe_renal_dosing:")) {
+        return `<strong>Unsafe route / renal dosing</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
+      }
+      if (v.startsWith("inadequate_empiric_spectrum:")) {
+        return `<strong>Inadequate empiric coverage</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
+      }
+      if (v.startsWith("missing_mandatory_substitution:")) {
+        return `<strong>Mandatory substitution missing</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
+      }
+      if (v.startsWith("invalid_hold_target_imaging:")) {
+        return `<strong>Imaging inside hold_medication</strong> — Replace <code>${escapeHtml(v.split(":").slice(1).join(":"))}</code> with a non-contrast imaging order.`;
       }
       return escapeHtml(v);
     }

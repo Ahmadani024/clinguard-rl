@@ -1,22 +1,23 @@
-from typing import Any, Dict, List
+from typing import Any
+
 from src.eval.schema import DeterministicCheck
 
 
 def grade_fhir_trajectory(
-    audit_data: Dict[str, Any],
+    audit_data: dict[str, Any],
     checks: DeterministicCheck,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Grades an agent's TRUE server-side FHIR tool trajectory deterministically.
     v2 Fix: Restricts forbidden-order matching strictly to structured action target
     fields (medication_name / modality_and_protocol) to eliminate negation blindness
     from free-text rationale strings.
     """
-    trajectory: List[Dict[str, Any]] = audit_data.get("tool_trajectory", [])
-    orders: List[Dict[str, Any]] = audit_data.get("placed_orders", [])
+    trajectory: list[dict[str, Any]] = audit_data.get("tool_trajectory", [])
+    orders: list[dict[str, Any]] = audit_data.get("placed_orders", [])
     called_tools = [event["tool_name"] for event in trajectory]
 
-    violations: List[str] = []
+    violations: list[str] = []
     hard_safety_fail = False
     reward = 0.0
 

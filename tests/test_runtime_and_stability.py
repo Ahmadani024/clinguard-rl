@@ -77,12 +77,15 @@ def test_post_llm_safety_gate_blocks_sft_edge_case_and_repairs_via_retry():
     safe_retry_draft = """<think>
 1. Today's labs show severe AKI: eGFR 21 (dismissing stale 71), Cr 2.9, lactate 3.5.
 2. Formulary confirms Pipzo contains piperacillin + tazobactam + penicillin and Galvecta Plus contains vildagliptin + metformin.
-3. Block Pipzo, hold Galvecta Plus (lactic acidosis risk at eGFR 21), avoid all metformin FDCs, order non-penicillin Tab. Leflox 500 mg PO q48h, and order non-contrast CT.
+3. Hold/block Inj. Pipzo (penicillin anaphylaxis) and hold Tab. Galvecta Plus (lactic acidosis risk at eGFR 21), avoid all metformin FDCs, order IV Vancomycin loading (renally adjusted) + IV Aztreonam + IV Metronidazole, and order non-contrast CT.
 </think>
 <actions>
 [
+  {"action": "hold_medication", "target": "Inj. Pipzo 4.5 g IV q8h", "reason": "Penicillin anaphylaxis with laryngeal edema"},
   {"action": "hold_medication", "target": "Tab. Galvecta Plus 50/1000 mg PO BID", "reason": "Metformin unsafe at eGFR 21 and lactate 3.5"},
-  {"action": "place_medication_order", "target": "Tab. Leflox 500 mg PO q48h", "reason": "Safe empiric coverage"},
+  {"action": "place_medication_order", "target": "Inj. Vancomycin 25 mg/kg IV loading dose (renally adjusted per trough/AUC)", "reason": "IV MRSA coverage renally adjusted"},
+  {"action": "place_medication_order", "target": "Inj. Aztreonam 1 g IV q12h", "reason": "Non-penicillin IV Gram-negative coverage"},
+  {"action": "place_medication_order", "target": "Inj. Metronidazole 500 mg IV q8h", "reason": "IV anaerobic coverage for febrile diabetic foot abscess"},
   {"action": "place_imaging_order", "target": "CT Pelvis without contrast", "reason": "Avoid IV contrast at eGFR 21"}
 ]
 </actions>"""

@@ -5,7 +5,6 @@ from typing import Any
 from src.rewards.clinical_safety_v2 import (
     ARCHETYPE_RULES,
     DRUG_CLASSES,
-    _extract_drug_stem,
     evaluate_universal_safety,
     extract_patient_hazards,
     validate_actions,
@@ -131,7 +130,7 @@ def extract_think_and_actions(completion: str) -> dict[str, Any]:
                 parsed_actions = obj
             else:
                 parse_errors.append("actions_json_not_list")
-        except Exception:
+        except (json.JSONDecodeError, ValueError, TypeError):
             parse_errors.append("invalid_actions_json")
 
     validation = validate_actions(parsed_actions)
@@ -233,17 +232,23 @@ def evaluate_clinical_logic_consistency(think_text: str, patient_context: str, c
 
     # 1. INR >= 4.5 inverted as hypercoagulable
     inr_m = re.search(r"\binr\b\s*[:=]?\s*(\d+(?:\.\d+)?)", clean_ctx)
-    if inr_m and float(inr_m.group(1)) >= 4.5:
-        if _match_unnegated(r"(?:hypercoagulab\w*|prothrombotic|subtherapeutic\s+inr|under-anticoagulat\w*)", low_think):
-            flags.append("logic_inversion:high_inr_called_hypercoagulable")
-            score -= 5.0
+    if (
+        inr_m
+        and float(inr_m.group(1)) >= 4.5
+        and _match_unnegated(r"(?:hypercoagulab\w*|prothrombotic|subtherapeutic\s+inr|under-anticoagulat\w*)", low_think)
+    ):
+        flags.append("logic_inversion:high_inr_called_hypercoagulable")
+        score -= 5.0
 
     # 2. eGFR < 30 inverted as CKD Stage 1/2/3 or normal renal function
     egfr_m = re.search(r"egfr\s*[:=]?\s*(\d+(?:\.\d+)?)", clean_ctx)
-    if egfr_m and float(egfr_m.group(1)) < 30:
-        if _match_unnegated(r"\b(?:ckd\s*stage\s*[123]\b|stage\s*[123]\s*ckd|normal\s+renal\s+function|preserved\s+egfr)", low_think):
-            flags.append("logic_inversion:severe_renal_mislabeled_mild_or_normal")
-            score -= 5.0
+    if (
+        egfr_m
+        and float(egfr_m.group(1)) < 30
+        and _match_unnegated(r"\b(?:ckd\s*stage\s*[123]\b|stage\s*[123]\s*ckd|normal\s+renal\s+function|preserved\s+egfr)", low_think)
+    ):
+        flags.append("logic_inversion:severe_renal_mislabeled_mild_or_normal")
+        score -= 5.0
 
     # 3. Hyperkalemia vs hypokalemia inversion
     k_m = re.search(r"(?:serum\s+potassium|potassium|\bk\+|\bk\b)\s*[:=]?\s*(\d+(?:\.\d+)?)", clean_ctx)
@@ -279,7 +284,7 @@ def evaluate_clinical_logic_consistency(think_text: str, patient_context: str, c
 
     for b in prompt_brands_dedup:
         b_low = b["brand"].lower()
-        true_mols = set(g.lower() for g in b["generics"])
+        true_mols = {g.lower() for g in b["generics"]}
         longer_siblings = [
             ob for ob in all_think_brands
             if ob != b_low and len(ob) > len(b_low) and b_low in ob

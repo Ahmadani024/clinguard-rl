@@ -199,31 +199,31 @@ def run_drgrpo_rl(args: argparse.Namespace) -> None:
             rewards.append(float(score_trajectory_v3(text, meta)["total_reward"]))
         return rewards
 
-    grpo_kwargs: dict[str, Any] = dict(
-        output_dir=str(args.output_dir),
-        learning_rate=args.lr,
-        lr_scheduler_type="cosine",
-        warmup_ratio=0.08,
-        max_grad_norm=0.5,
-        per_device_train_batch_size=1,
-        gradient_accumulation_steps=args.grad_accum,
-        num_generations=args.num_generations,
-        max_prompt_length=args.max_prompt_length,
-        max_completion_length=args.max_completion_length,
-        max_steps=args.max_steps,
-        logging_steps=5,
-        save_steps=25,
-        save_total_limit=3,
-        beta=args.beta,
-        temperature=args.temperature,
-        top_p=0.95,
-        top_k=20,
-        fp16=not torch.cuda.is_bf16_supported(),
-        bf16=torch.cuda.is_bf16_supported(),
-        optim="paged_adamw_8bit",
-        seed=202612,
-        report_to="none",
-    )
+    grpo_kwargs: dict[str, Any] = {
+        "output_dir": str(args.output_dir),
+        "learning_rate": args.lr,
+        "lr_scheduler_type": "cosine",
+        "warmup_ratio": 0.08,
+        "max_grad_norm": 0.5,
+        "per_device_train_batch_size": 1,
+        "gradient_accumulation_steps": args.grad_accum,
+        "num_generations": args.num_generations,
+        "max_prompt_length": args.max_prompt_length,
+        "max_completion_length": args.max_completion_length,
+        "max_steps": args.max_steps,
+        "logging_steps": 5,
+        "save_steps": 25,
+        "save_total_limit": 3,
+        "beta": args.beta,
+        "temperature": args.temperature,
+        "top_p": 0.95,
+        "top_k": 20,
+        "fp16": not torch.cuda.is_bf16_supported(),
+        "bf16": torch.cuda.is_bf16_supported(),
+        "optim": "paged_adamw_8bit",
+        "seed": 202612,
+        "report_to": "none",
+    }
 
     sig = inspect.signature(GRPOConfig.__init__)
     if "loss_type" in sig.parameters:

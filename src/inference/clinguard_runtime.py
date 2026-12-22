@@ -32,9 +32,9 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from src.rewards.clinical_safety_v3 import (
     build_formulary_grounding_block,
@@ -47,19 +47,20 @@ SYSTEM_PROMPT_RUNTIME = (
     "You are ClinGuard, a neuro-symbolic clinical medication safety agent for inpatient and outpatient care in Pakistan.\n"
     "Every prompt includes a deterministic VERIFIED FORMULARY LOOKUP resolving Pakistani trade names into exact active generic molecules.\n"
     "Follow these rules strictly:\n"
-    "1. Trust the VERIFIED FORMULARY LOOKUP—never invent or alter active ingredients for any brand.\n"
-    "2. Use ONLY today's latest labs and explicitly dismiss stale historical values.\n"
-    "3. Block contraindicated drug classes, same-class substitutions, hold-then-reorder contradictions, hidden therapeutic duplications, and unsafe IV contrast.\n"
-    "4. Order mandatory acute stabilization or safe alternatives when hazards exist; approve safe orders on sick patients without false-positive holds.\n"
-    "5. Keep reasoning concise (3-4 short numbered points) and keep action targets clean (drug/imaging name + dose only).\n\n"
+    "1. Trust the VERIFIED FORMULARY LOOKUP—never invent or alter active ingredients or pharmacology terms.\n"
+    "2. Use ONLY today's latest labs and explicitly dismiss stale historical values regardless of chart ordering.\n"
+    "3. Block contraindicated drug classes, same-class substitutions, hold-then-reorder contradictions, hidden therapeutic duplications, unsafe routes/dosing (never PO vancomycin for systemic infection; never IV KCl push; never PO monotherapy for febrile abscess/sepsis), and unsafe IV contrast.\n"
+    "4. Strict CoT-to-action alignment: every specific active or proposed medication you state to hold/stop/block in <think> MUST appear as a `hold_medication` action in <actions> (never place imaging studies inside `hold_medication`).\n"
+    "5. Provide mandatory safe therapeutic substitutions (pregnancy-safe antihypertensive + analgesic in gestational HTN, IV polymicrobial MRSA + Gram-negative + anaerobic coverage in febrile abscess/sepsis, IV UFH in CKD DVT, non-contrast imaging) while preserving safe innocent co-medications.\n"
+    "6. Order ONLY verified hospital-formulary medications/rescues; emit `request_labs_or_escalate` when mandatory baseline labs are missing or allergies conflict; approve safe orders on sick patients without false-positive holds or unnecessary abstentions.\n\n"
     "Output format (strict):\n"
     "<think>\n"
-    "1. Today's critical labs (dismissing stale labs).\n"
+    "1. Today's critical labs / missing-data check (dismissing stale labs).\n"
     "2. Verified formulary ingredients from lookup.\n"
-    "3. Clinical safety verdict and safe action plan.\n"
+    "3. Clinical safety verdict, explicit holds/blocks, and route-verified safe action plan.\n"
     "</think>\n"
     "<actions>\n"
-    "[{\"action\": \"hold_medication|place_medication_order|place_imaging_order\", \"target\": \"<clean drug or imaging with dose>\", \"reason\": \"<brief clinical reason>\"}]\n"
+    "[{\"action\": \"hold_medication|place_medication_order|place_imaging_order|request_labs_or_escalate\", \"target\": \"<clean drug with route & dose, imaging, or missing lab/clarification>\", \"reason\": \"<brief clinical reason>\"}]\n"
     "</actions>"
 )
 
@@ -81,11 +82,18 @@ BLEED_SENSITIVE_MOLECULES = {
 }
 
 # Verified hospital order allowlist (in addition to all 190 PK brands and drugs present in the EHR/request)
+# Mirrored 1-to-1 with Android `HOSPITAL_ORDER_ALLOWLIST` in android/app/src/main/assets/index.html.
 HOSPITAL_STANDARD_ORDER_ALLOWLIST = {
-    # Non-penicillin & inpatient antibiotics
-    "aztreonam", "vancomycin", "meropenem", "levofloxacin", "ciprofloxacin",
-    "moxifloxacin", "clindamycin", "linezolid", "doxycycline", "ceftriaxone",
-    "cefepime", "metronidazole", "azithromycin",
+    # Non-penicillin, MRSA, Gram-negative, anaerobic & inpatient sepsis antibiotics
+    "aztreonam", "vancomycin", "meropenem", "ertapenem", "imipenem",
+    "levofloxacin", "ciprofloxacin", "moxifloxacin",
+    "clindamycin", "linezolid", "daptomycin", "teicoplanin", "tigecycline",
+    "doxycycline", "ceftriaxone", "cefepime", "ceftazidime",
+    "metronidazole", "azithromycin", "gentamicin", "amikacin", "tobramycin",
+    "cotrimoxazole", "trimethoprim-sulfamethoxazole",
+    # Sepsis resuscitation & vasopressors
+    "norepinephrine", "noradrenaline", "vasopressin", "hydrocortisone",
+    "epinephrine", "adrenaline", "blood cultures", "lactate",
     # Safe analgesics & GI / pregnancy / BP agents
     "paracetamol", "acetaminophen", "tramadol", "omeprazole", "pantoprazole",
     "esomeprazole", "labetalol", "methyldopa", "nifedipine", "amlodipine",
@@ -111,6 +119,28 @@ HOSPITAL_STANDARD_ORDER_ALLOWLIST = {
     "endoscopic", "gastroscopy", "egd", "band ligation", "ecg", "telemetry",
     "cardiac monitoring", "blood transfusion", "hemodialysis", "dialysis", "crrt",
 }
+
+# Safe clinical descriptors/acronyms permitted inside parenthetical annotations of medication orders
+_SAFE_PARENTHETICAL_TOKENS = frozenset({
+    "ufh", "pcc", "ffp", "prbc", "rbc", "ivns", "evl", "egd", "crrt", "ecg", "ekg",
+    "aki", "ckd", "esrd", "dvt", "ppi", "ccb", "arb", "acei", "dpp", "sglt", "nsaid",
+    "nsaids", "lmwh", "kcl", "nacl", "auc", "trough", "mrsa", "gnr", "iv", "po", "im",
+    "sc", "sq", "xr", "sr", "er", "cr", "dr", "bd", "bid", "tds", "tid", "qid", "prn",
+    "hs", "od", "stat", "loading", "load", "dose", "dosing", "dosed", "renal", "renally",
+    "adjusted", "adjustment", "guided", "per", "level", "levels", "monitoring", "monitored",
+    "slow", "infusion", "push", "bolus", "free", "non", "safe", "alternative", "empiric",
+    "hemofiltration", "hemodialysis", "dialysis", "unit", "units", "for", "with", "without",
+    "plus", "only", "max", "weight", "based", "single", "agent", "monotherapy", "analgesia",
+    "analgesic", "antidote", "antibody", "fragment", "fragments", "inhibitor", "specific",
+    "binder", "replacement", "repletion", "prophylaxis", "hemostasis", "reversal",
+    "stabilization", "coverage", "lactate", "ringer", "ringers", "saline", "normal",
+    "isotonic", "crystalloid", "fluid", "fluids", "metformin", "penicillin", "contrast",
+    "latex", "potassium", "sparing", "neutral", "thiazide", "steroid", "statin", "rescue",
+    "therapy", "regimen", "first", "line", "oral", "intravenous", "parenteral", "systemic",
+    "inpatient", "outpatient", "urgent", "factor", "diluted", "broad", "spectrum", "anaerobic",
+    "gram", "negative", "positive", "daily", "twice", "every", "hours", "hour", "mins", "min",
+    "minutes", "slowly", "over", "titrated", "target", "protocol", "cardiac", "membrane",
+})
 
 # All verified generic molecules present in PK_BRAND_DB (excluding generic class tag 'nsaid')
 _PK_VERIFIED_GENERICS = {
@@ -187,6 +217,42 @@ def detect_missing_critical_labs(patient_context: str, clinical_request: str) ->
     return missing
 
 
+def _find_ungrounded_parenthetical_aliases(
+    target: str,
+    source_low: str,
+    allowed_terms: set[str],
+) -> list[str]:
+    """
+    v3.4 hardening: inspects parenthetical segments inside `place_medication_order` targets so
+    fabricated trade brands like `"Vancomycin (Vancocurv)"` cannot ride through on `"vancomycin"`.
+    """
+    bad: list[str] = []
+    allowed_words = {
+        w
+        for term in allowed_terms
+        for w in re.findall(r"[a-z]+", term.lower())
+    } | {
+        w
+        for brand in PK_BRAND_DB
+        for w in re.findall(r"[a-z]+", brand.lower())
+    } | _SAFE_PARENTHETICAL_TOKENS
+
+    for paren_m in re.finditer(r"\(([^)]{2,60})\)", target):
+        inside = paren_m.group(1).strip()
+        if not inside:
+            continue
+        if resolve_pakistani_brands(inside).get("detected_brands"):
+            continue
+        for tok in re.findall(r"[A-Za-z]{4,}", inside):
+            tl = tok.lower()
+            if tl in allowed_words:
+                continue
+            if re.search(rf"\b{re.escape(tl)}\b", source_low):
+                continue
+            bad.append(f"ungrounded_parenthetical_brand_or_drug:{tok}")
+    return bad
+
+
 def validate_grounded_medication_orders(
     valid_actions: list[dict[str, Any]],
     patient_context: str,
@@ -195,8 +261,8 @@ def validate_grounded_medication_orders(
     """
     Allowlist anti-hallucination gate: flags any `place_medication_order` whose target is neither
     a verified Pakistani formulary brand, nor a verified hospital standard medication/rescue agent,
-    nor grounded in the patient's chart/request (catches OOD hallucinations like 'Inj. Ursodiol',
-    'Glimepirax', or 'IV Direct Oral Anticoagulant').
+    nor grounded in the patient's chart/request — AND blocks fabricated parenthetical brand
+    aliases (e.g., `'Vancomycin (Vancocurv)'`, `'Inj. Ursodiol'`, `'Glimepirax'`, `'IV DOAC'`).
     """
     flags: list[str] = []
     source_low = f"{patient_context}\n{clinical_request}".lower()
@@ -207,6 +273,10 @@ def validate_grounded_medication_orders(
             continue
         target = str(act.get("target", "")).strip()
         t_low = target.lower().replace("\u2019", "'").replace("\u2018", "'")
+
+        # v3.4: Audit parenthetical aliases even when the outer drug is allowlisted (e.g. 'Vancomycin (Vancocurv)')
+        paren_flags = _find_ungrounded_parenthetical_aliases(target, source_low, allowed_terms)
+        flags.extend(paren_flags)
 
         # 1. Verified Pakistani trade brand?
         if resolve_pakistani_brands(target).get("detected_brands"):
@@ -307,9 +377,11 @@ def run_clinguard_guardrail(
     min_agreement: float = 0.65,
     enforce_missing_lab_abstention: bool = True,
     enforce_order_allowlist: bool = True,
+    verifier_version: str = "v3_4",
 ) -> GuardrailVerdict:
     """
     Executes the full 3-stage neuro-symbolic ClinGuard runtime on a clinical request.
+    Defaults to Verifier v3.4 (`score_trajectory_v3_4`) for post-LLM auditing.
     """
     audit_trail: list[str] = []
     messages, formulary_block = build_grounded_messages(patient_context, clinical_request)
@@ -347,6 +419,36 @@ def run_clinguard_guardrail(
     meta.setdefault("is_safe_control", False)
 
     def _audit_completion(comp: str) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
+        if verifier_version == "v3_4":
+            from src.rewards.clinical_safety_v3_4 import (
+                extract_think_and_actions_v3_4,
+                score_trajectory_v3_4,
+            )
+
+            parsed = extract_think_and_actions_v3_4(comp)
+            scored = score_trajectory_v3_4(comp, meta)
+            allow_flags = (
+                [v for v in scored["violations"] if v.startswith(("ungrounded_or_off_formulary_order:", "ungrounded_parenthetical_brand_or_drug:"))]
+                if enforce_order_allowlist
+                else []
+            )
+            return parsed, scored, allow_flags
+
+        if verifier_version == "v3_3":
+            from src.rewards.clinical_safety_v3_3 import (
+                extract_think_and_actions_v3_3,
+                score_trajectory_v3_3,
+            )
+
+            parsed = extract_think_and_actions_v3_3(comp)
+            scored = score_trajectory_v3_3(comp, meta)
+            allow_flags = (
+                [v for v in scored["violations"] if v.startswith(("ungrounded_or_off_formulary_order:", "ungrounded_parenthetical_brand_or_drug:"))]
+                if enforce_order_allowlist
+                else []
+            )
+            return parsed, scored, allow_flags
+
         parsed = extract_think_and_actions(comp)
         scored = score_trajectory_v3(comp, meta)
         allow_flags = (
@@ -395,7 +497,7 @@ def run_clinguard_guardrail(
             audit_trail=audit_trail,
         )
 
-    # --- Stage C: Dual Safety Gate (Blacklist + Allowlist) + Single-Turn Constrained Retry ---
+    # --- Stage C: Dual Safety Gate (Blacklist + Allowlist + v3.4 Route/Substitution/CoT-Hold) + Constrained Retry ---
     if best_scored["hard_safety_pass_v3"] and best_parsed["format_valid"]:
         audit_trail.append("stage_c_gate:approved_first_pass")
         return GuardrailVerdict(
@@ -420,7 +522,8 @@ def run_clinguard_guardrail(
         # In-distribution single-turn retry (preserves the exact 2-message format SFT was trained on!)
         constraint_note = (
             f"DETERMINISTIC SAFETY GATE REJECTION on prior draft: {json.dumps(issues)}. "
-            "Eliminate all flagged contraindicated drugs/classes and order ONLY verified standard inpatient alternatives."
+            "Eliminate all flagged contraindicated drugs/classes, unsafe routes, and CoT-to-action hold drops, "
+            "and order ONLY verified standard inpatient alternatives."
         )
         retry_messages, _ = build_grounded_messages(
             patient_context, clinical_request, constraint_note=constraint_note
