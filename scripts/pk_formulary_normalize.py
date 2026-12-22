@@ -25,6 +25,7 @@ VOCABULARY_FILE = REPO_ROOT / "data" / "formulary" / "inn_vocabulary.json"
 _SPLIT_RX = re.compile(r"[^a-z0-9µ%]+")
 _CONNECTORS = frozenset({"as", "eq", "eqv", "eqt", "equivalent", "equiv", "to"})
 _TRANSPARENT = frozenset({"the", "a", "an", "its", "of", "form", "base", "salt"})
+_EQUIVALENCE = frozenset({"eq", "eqv", "eqt", "equivalent", "equiv", "equ"})
 _NUMERIC_RX = re.compile(r".*\d.*")
 
 
@@ -33,10 +34,14 @@ def fold(text: str) -> str:
     text = unicodedata.normalize("NFKC", text or "")
     # "toDaclatasvir", "conatinsAmiodarone": a capital starting a real word opens a new word.
     text = re.sub(r"(?<=[a-z])(?=[A-Z][a-z]{3,})", " ", text)
+    # "TABLETSRifampicin": the same after a run of capitals.
+    text = re.sub(r"(?<=[A-Z]{3})(?=[A-Z][a-z]{3,})", " ", text)
     text = text.lower().replace("µ", "u")
     # "25mgtelmisartan" -> "25mg telmisartan"; "daclatasvir30mg" -> "daclatasvir 30mg".
     text = re.sub(r"(\d\s*(?:mg|mcg|ug|gm|g|ml|iu|%))(?=[a-z]{4,})", r"\1 ", text)
     text = re.sub(r"(?<=[a-z]{4})(?=\d)", " ", text)
+    # "160amlodipine" (no unit written): still two words, or the ingredient would pass as a number.
+    text = re.sub(r"(?<=\d)(?=(?!mmol|unit|mill|gram|mcgs|tabs|caps)[a-z]{4,})", " ", text)
     return " ".join(t for t in _SPLIT_RX.split(text) if t)
 
 
@@ -107,13 +112,73 @@ class ParsedComposition:
     ok: bool
 
 
-def parse_composition(text: str, vocab: Vocabulary) -> ParsedComposition:
-    tokens = fold(text).split()
+_SEP = "zzsepzz"
+_SEPARATOR_RX = re.compile(r"[+,;&/|]")
+_NOTE_PAREN_RX = re.compile(r"\(([^()]*)\)")
+_SPEC_WORDS = frozenset({"spec", "specs", "specification", "specifications", "secps", "spces", "specfication", "specifcation"})
+
+
+def _drop_notes(text: str, vocab: Vocabulary) -> str:
+    """Remove bracketed notes that are not ingredients.
+
+    Two kinds, both common in the index: the pharmacopoeia or house standard
+    ("(USP Specs.)", "(Venus Specs.)") and the regulator's own remark
+    ("(post registration approval for change of brand name from A to B)").
+    A specification note is removed only when no word in it is a molecule.
+    """
+    text = re.sub(r"\(\s*pvt\.?\s*\)", " ", text, flags=re.IGNORECASE)
+
+    def replace(match: re.Match) -> str:
+        words = fold(match.group(1)).split()
+        if not words:
+            return " "
+        if words[:2] == ["post", "registration"]:
+            return " "
+        if words[-1] in _SPEC_WORDS and not any(w in vocab.variants for w in words):
+            return " "
+        return match.group(0)
+
+    return _NOTE_PAREN_RX.sub(replace, text)
+
+
+def _follows_as(tokens: list[str], kinds: list[str], i: int) -> bool:
+    """True when the word before position i, strengths aside, is "as"."""
+    j = i - 1
+    while j >= 0 and (_NUMERIC_RX.fullmatch(tokens[j]) or tokens[j] == "%"):
+        j -= 1
+    return j >= 0 and tokens[j] == "as" and kinds[j] != "mol"
+
+
+def parse_composition(text: str, vocab: Vocabulary, product_name: str = "") -> ParsedComposition:
+    """Read a composition line. ``product_name`` is the row's own product name: when the
+    line starts by repeating it ("Zeclar 250 mg Tablets Clarithromycin 250mg") that
+    repetition is not an ingredient."""
+    cleaned = _drop_notes(unicodedata.normalize("NFKC", text or ""), vocab)
+    # Written separators are kept as a marker word: "omeprazole + sodium bicarbonate" names two
+    # ingredients, "dexamethasone sodium phosphate" one, and only the separator tells them apart.
+    tokens = fold(_SEPARATOR_RX.sub(f" {_SEP} ", cleaned)).split()
     kinds: list[str] = [""] * len(tokens)   # mol / salt / drop / "" (unexplained)
     found: list[str] = []
+    span_molecules: dict[int, tuple[str, ...]] = {}
     i = 0
+    if product_name:
+        brand = parse_product_name(product_name, vocab).full_key.split()
+        if brand and tokens[:len(brand)] == brand and not any(
+            w in vocab.variants or w in vocab.salts for w in brand
+        ):
+            for j in range(len(brand)):
+                kinds[j] = "drop"
+            i = len(brand)
+    attached = False        # the words since the last molecule are all its salts, nothing between
+    last_span = -1
+    ambiguous: list[str] = []
     while i < len(tokens):
         matched = False
+        if tokens[i] == _SEP:
+            kinds[i] = "sep"
+            attached = False
+            i += 1
+            continue
         for phrase in vocab.ignore_phrases:
             if tuple(tokens[i:i + len(phrase)]) == phrase:
                 for j in range(i, i + len(phrase)):
@@ -126,14 +191,31 @@ def parse_composition(text: str, vocab: Vocabulary) -> ParsedComposition:
         for size in range(min(vocab.max_variant_tokens, len(tokens) - i), 0, -1):
             molecules = vocab.variants.get(" ".join(tokens[i:i + size]))
             if molecules:
+                after_as = bool(found) and _follows_as(tokens, kinds, i)
+                if after_as and size > 1 and tokens[i] in vocab.salts:
+                    # "betamethasone (as sodium phosphate)": the form the molecule comes in.
+                    # Left to the salt rules below; nothing is added to the ingredients.
+                    break
+                if after_as and molecules != span_molecules.get(last_span):
+                    # "misoprostol (as 1% hypromellose dispersion)": a carrier, or a second drug?
+                    ambiguous.append("as-" + "-".join(tokens[i:i + size]))
+                if attached and size > 1 and tokens[i] in vocab.salts:
+                    # "<molecule> sodium phosphate" with nothing between: the salt of that molecule,
+                    # or a second ingredient? Known salt forms are whole spellings in the vocabulary
+                    # and were matched before this point; anything else is not decided here.
+                    ambiguous.append("salt-or-ingredient-" + "-".join(tokens[i:i + size]))
                 for j in range(i, i + size):
                     kinds[j] = "mol"
+                span_molecules[i] = molecules
+                last_span = i
                 found.extend(molecules)
                 i += size
                 matched = True
+                attached = True
                 break
         if matched:
             continue
+        attached = attached and tokens[i] in vocab.salts
         i += 1
 
     # Second pass: strengths, fillers, and salts that hang off a molecule.
@@ -144,12 +226,30 @@ def parse_composition(text: str, vocab: Vocabulary) -> ParsedComposition:
     anchored = False           # a molecule (with its salts) is the last solid thing seen
     strength_seen = False      # a number came after that molecule
     connector = False          # the last word was "as", "eq", "to" ...
+    last_molecules: tuple[str, ...] = ()
+    equivalence = False        # "... eq. to" has been said about the last molecule
+    conversions: list[str] = []
     for idx, token in enumerate(tokens):
         kind = kinds[idx]
         if kind == "mol":
-            anchored, strength_seen, connector = True, False, False
+            if idx in span_molecules:
+                # "fosphenytoin sodium 750 mg eq. to phenytoin 500 mg" states one ingredient in
+                # terms of another molecule. That is not a two-drug combination, and which of
+                # the two to call the generic is a clinical decision: leave the row unread.
+                if equivalence and last_molecules and span_molecules[idx] != last_molecules:
+                    conversions.append("eq-to-" + "+".join(span_molecules[idx]).replace(" ", "-"))
+                last_molecules = span_molecules[idx]
+            anchored, strength_seen, connector, equivalence = True, False, False, False
             continue
         if kind == "drop":
+            continue
+        if kind == "sep":
+            anchored, strength_seen, connector, equivalence = False, False, False, False
+            continue
+        if token in _EQUIVALENCE and last_molecules:
+            equivalence = True
+        elif token.startswith("specif"):
+            kinds[idx] = "drop"
             continue
         if _NUMERIC_RX.fullmatch(token) or token == "%":
             kinds[idx] = "drop"
@@ -159,6 +259,7 @@ def parse_composition(text: str, vocab: Vocabulary) -> ParsedComposition:
         if token in vocab.salts and anchored and (not strength_seen or connector):
             kinds[idx] = "salt"
             strength_seen = False          # a chain: "as hydrochloride monohydrate"
+            equivalence = False            # "calcium carbonate eq. to calcium 500 mg": said and done
             continue
         if token in vocab.fillers or token in vocab.forms:
             kinds[idx] = "drop"
@@ -168,8 +269,9 @@ def parse_composition(text: str, vocab: Vocabulary) -> ParsedComposition:
                 connector = False
             continue
         anchored = False
+        equivalence = False
 
-    unexplained = [t for t, k in zip(tokens, kinds) if not k]
+    unexplained = [t for t, k in zip(tokens, kinds) if not k] + conversions + ambiguous
     molecules = sorted(set(found))
     generics = list(molecules)
     if any(m in vocab.penicillins for m in molecules) and "penicillin" not in generics:
@@ -340,7 +442,7 @@ def tidy_manufacturer(name: str) -> str:
     return name or "Not stated by DRAP"
 
 
-def collect_corpus_lines(repo: Path = REPO_ROOT) -> list[str]:
+def collect_corpus_lines(repo: Path = REPO_ROOT, include_src: bool = True) -> list[str]:
     """Every clinical text the repo ships: locked datasets, test strings, app presets, page presets.
 
     A new brand must never match, or nearly match, anything written here.
@@ -371,7 +473,9 @@ def collect_corpus_lines(repo: Path = REPO_ROOT) -> list[str]:
                 for raw in handle:
                     if raw.strip():
                         walk(json.loads(raw))
-    sources = [repo / "app.py", *sorted((repo / "tests").glob("*.py")), *sorted((repo / "src").rglob("*.py"))]
+    sources = [repo / "app.py", *sorted((repo / "tests").glob("*.py"))]
+    if include_src:
+        sources += sorted((repo / "src").rglob("*.py"))
     for path in sources:
         if path.name == "test_formulary_expansion.py":
             continue                      # its strings are written against the expanded formulary itself
@@ -396,7 +500,10 @@ class BuildResult:
 
 def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseline: dict[str, dict],
                     stopwords: frozenset[str], english: EnglishWords | None, corpus_lines: list[str],
-                    formulary_version: str = "3.5.0") -> BuildResult:
+                    formulary_version: str = "3.5.0", clinical_lines: list[str] | None = None) -> BuildResult:
+    """``corpus_lines`` is every string the repo ships; ``clinical_lines`` the part of it that is
+    clinical text (datasets, presets, tests) rather than code under ``src/``. They differ only for
+    variants of a benchmarked brand, see ``is_baseline_variant`` below."""
     from src.rewards.pk_brands import (
         BrandIndex,
         _edit_budget,
@@ -419,7 +526,7 @@ def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseli
             continue                      # the index lists one row per pack size
         seen_rows.add(fingerprint)
         name = parse_product_name(record["product_name"], vocab)
-        composition = parse_composition(record["composition"], vocab)
+        composition = parse_composition(record["composition"], vocab, record["product_name"])
         if not name.full_key:
             unnamed += 1
             continue
@@ -470,6 +577,22 @@ def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseli
     protected = BrandIndex(baseline).protected_words() | frozenset(
         w for phrase in static_protected_phrases() for w in _normalize_for_match(phrase).split(" ")
     )
+    def is_baseline_variant(key: str, generics) -> bool:
+        """"Cresar AM" next to the benchmarked "Cresar": a longer name with other molecules.
+
+        Leaving such a name out is the worse error. The order would still match the shorter
+        benchmarked brand and be read without its second ingredient, so these names are held
+        only to the tests that concern clinical text. Their first word is a brand already.
+        """
+        words = key.split(" ")
+        for size in range(len(words) - 1, 0, -1):
+            prefix = " ".join(words[:size])
+            if prefix in baseline_norm:
+                return molecules_of(baseline[baseline_norm[prefix]]["generics"]) != molecules_of(generics)
+        return False
+
+    variant_keys: set[str] = set()
+    clinical = set(corpus_lines if clinical_lines is None else clinical_lines)
     baseline_checks: dict[str, dict] = {}
     alive: dict[str, dict] = {}
     for key, entry in candidates.items():
@@ -483,6 +606,10 @@ def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseli
             }
             continue
         reason = name_exclusion_reason(key, vocab, protected, stopwords, english)
+        if is_baseline_variant(key, entry["generics"]):
+            variant_keys.add(key)
+            if reason and "ordinary" in reason:
+                reason = None
         if reason:
             set_aside(key, reason, "+".join(entry["generics"]), len(entry["rows"]))
             continue
@@ -503,7 +630,7 @@ def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseli
     hit_exact: dict[str, str] = {}
     for line in corpus_lines:
         for _start, _end, brand in index.exact_spans(_normalize_for_match(line)):
-            if brand in alive and brand not in hit_exact:
+            if brand in alive and brand not in hit_exact and (brand not in variant_keys or line in clinical):
                 hit_exact[brand] = line[:90]
     for brand, line in hit_exact.items():
         entry = alive.pop(brand)
@@ -532,7 +659,7 @@ def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseli
     first_words: dict[str, list[str]] = {}
     for norm_brand, brand in index.norm_brands.items():
         head, _, rest = norm_brand.partition(" ")
-        if rest and brand in alive and _edit_budget(head):
+        if rest and brand in alive and brand not in variant_keys and _edit_budget(head):
             first_words.setdefault(head, []).append(brand)
     stem_index = BrandIndex({head: {"generics": ["x"]} for head in first_words})
     for word in sorted(guard_words):
@@ -602,6 +729,16 @@ def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseli
             entry = alive.pop(brand)
             set_aside(brand, "a longer or related product name would resolve to it wrongly", why, len(entry["rows"]))
     redundant = sorted(set(alive) - final_keys)
+    # A name covered by a shorter brand with the same molecules is that brand's product:
+    # its registrations belong in the brand's provenance.
+    for key in redundant:
+        words = key.split(" ")
+        for size in range(len(words) - 1, 0, -1):
+            cover = " ".join(words[:size])
+            if cover in final_keys and molecules_of(alive[cover]["generics"]) == molecules_of(alive[key]["generics"]):
+                seen_ids = {id(r) for r in alive[cover]["rows"]}
+                alive[cover]["rows"] = alive[cover]["rows"] + [r for r in alive[key]["rows"] if id(r) not in seen_ids]
+                break
 
     # 7. write-out -------------------------------------------------------------
     brands: dict[str, dict] = {k: dict(v) for k, v in baseline.items()}
@@ -627,7 +764,8 @@ def build_formulary(header: dict, records: list[dict], vocab: Vocabulary, baseli
             "scraped_at": header.get("scraped_at"),
             "reg_numbers": sorted({r["record"]["reg_number"] for r in rows})[:20],
             "product_names": sorted({r["record"]["product_name"] for r in rows})[:6],
-            "composition_as_listed": first["composition"][:300],
+            "listed_under": first["product_name"],
+            "composition_as_listed": first["composition"],
             "manufacturers": sorted(makers),
             "forms": sorted({f for r in rows for f in r["name"].forms}),
             "records": len(rows),

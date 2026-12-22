@@ -23,7 +23,10 @@
    "class": "Anticoagulant (VKA)"
   },
   "acetazolamide": {
-   "class": "Diuretic (Other)"
+   "class": "Diuretic (Other)",
+   "aliases": [
+    "acctazolamide"
+   ]
   },
   "acetylcysteine": {
    "class": "Mucolytic / Cough",
@@ -36,7 +39,8 @@
   "aciclovir": {
    "class": "Antiviral",
    "aliases": [
-    "acyclovir"
+    "acyclovir",
+    "acylovir"
    ]
   },
   "acitretin": {
@@ -52,11 +56,16 @@
    "class": "SNRI / Antidepressant (Other)"
   },
   "albendazole": {
-   "class": "Antiparasitic"
+   "class": "Antiparasitic",
+   "aliases": [
+    "albandazole",
+    "albendazol"
+   ]
   },
   "albumin": {
    "class": "IV Fluid / Electrolyte",
    "aliases": [
+    "abbumin",
     "human albumin"
    ]
   },
@@ -129,20 +138,31 @@
    "class": "Tricyclic Antidepressant"
   },
   "amlodipine": {
-   "class": "Calcium Channel Blocker"
+   "class": "Calcium Channel Blocker",
+   "aliases": [
+    "amlodipin"
+   ]
   },
   "ammonium chloride": {
    "class": "Mucolytic / Cough"
   },
   "amodiaquine": {
-   "class": "Antimalarial"
+   "class": "Antimalarial",
+   "aliases": [
+    "amodiaquin"
+   ]
   },
   "amoxicillin": {
    "class": "Penicillin / Beta-Lactam",
    "aliases": [
-    "amoxycillin",
+    "amoxacillin",
+    "amoxcillin",
+    "amoxicillin trihydrate",
     "amoxicilline",
-    "amoxicillin trihydrate"
+    "amoxycilin",
+    "amoxycillin",
+    "amoxycilline",
+    "amoxyilin"
    ]
   },
   "amphotericin b": {
@@ -155,7 +175,10 @@
    "class": "Penicillin / Beta-Lactam"
   },
   "anastrozole": {
-   "class": "Hormone / Reproductive"
+   "class": "Hormone / Reproductive",
+   "aliases": [
+    "anastrazole"
+   ]
   },
   "anidulafungin": {
    "class": "Antifungal"
@@ -164,7 +187,10 @@
    "class": "Anticoagulant (DOAC)"
   },
   "aprepitant": {
-   "class": "Antiemetic / Prokinetic"
+   "class": "Antiemetic / Prokinetic",
+   "aliases": [
+    "eaprepitant"
+   ]
   },
   "aripiprazole": {
    "class": "Antipsychotic"
@@ -173,7 +199,17 @@
    "class": "Chemotherapy"
   },
   "artemether": {
-   "class": "Antimalarial"
+   "class": "Antimalarial",
+   "aliases": [
+    "aretmether",
+    "artemethar",
+    "artemther",
+    "arthemeter",
+    "arthemether",
+    "artiemether",
+    "artimether",
+    "artmether"
+   ]
   },
   "artesunate": {
    "class": "Antimalarial"
@@ -190,9 +226,10 @@
   "aspirin": {
    "class": "Antiplatelet",
    "aliases": [
-    "acetylsalicylic acid",
     "acetyl salicylic acid",
-    "asa"
+    "acetylsalicylic acid",
+    "asa",
+    "asprin"
    ]
   },
   "atazanavir": {
@@ -205,16 +242,31 @@
    "class": "CNS Stimulant / ADHD"
   },
   "atorvastatin": {
-   "class": "Statin"
+   "class": "Statin",
+   "aliases": [
+    "atorvastain",
+    "atorvastin",
+    "atovastatin",
+    "atrovastatin"
+   ]
   },
   "atovaquone": {
    "class": "Antimalarial"
   },
   "atracurium": {
-   "class": "Neuromuscular Blocker"
+   "class": "Neuromuscular Blocker",
+   "aliases": [
+    "atricurium"
+   ]
   },
   "atropine": {
-   "class": "Antidote"
+   "class": "Antidote",
+   "aliases": [
+    "atrophine"
+   ]
+  },
+  "avibactam": {
+   "class": "Cephalosporin"
   },
   "azacitidine": {
    "class": "Chemotherapy"
@@ -226,7 +278,15 @@
    "class": "ARB"
   },
   "azithromycin": {
-   "class": "Macrolide Antibiotic"
+   "class": "Macrolide Antibiotic",
+   "aliases": [
+    "azithrmycin",
+    "azithromycine",
+    "azithrromycin",
+    "azythromycin",
+    "azythromycine",
+    "ezithromycin"
+   ]
   },
   "aztreonam": {
    "class": "Carbapenem / Monobactam"
@@ -255,6 +315,9 @@
   "benazepril": {
    "class": "ACE Inhibitor"
   },
+  "bendamustine": {
+   "class": "Chemotherapy"
+  },
   "bendroflumethiazide": {
    "class": "Thiazide Diuretic"
   },
@@ -264,8 +327,10 @@
   "benzathine benzylpenicillin": {
    "class": "Penicillin / Beta-Lactam",
    "aliases": [
+    "benzathine benzyl penicillin",
     "benzathine penicillin",
-    "benzathine penicillin g"
+    "benzathine penicillin g",
+    "penicillin g benzathine"
    ]
   },
   "benzylpenicillin": {
@@ -282,7 +347,11 @@
    "class": "Neurotropic / Cerebral Agent"
   },
   "betamethasone": {
-   "class": "Corticosteroid"
+   "class": "Corticosteroid",
+   "aliases": [
+    "betamethasone sodium phosphate",
+    "betamethsone"
+   ]
   },
   "betaxolol": {
    "class": "Beta-Blocker"
@@ -294,7 +363,10 @@
    "class": "Lipid-Lowering (Other)"
   },
   "bicalutamide": {
-   "class": "Chemotherapy"
+   "class": "Chemotherapy",
+   "aliases": [
+    "biclutamide"
+   ]
   },
   "bilastine": {
    "class": "Antihistamine"
@@ -306,19 +378,28 @@
    "class": "Vitamin / Mineral"
   },
   "bisacodyl": {
-   "class": "Laxative"
+   "class": "Laxative",
+   "aliases": [
+    "bisacody"
+   ]
   },
   "bismuth subsalicylate": {
    "class": "GI Protectant / Antacid"
   },
   "bisoprolol": {
-   "class": "Beta-Blocker"
+   "class": "Beta-Blocker",
+   "aliases": [
+    "bisprolol"
+   ]
   },
   "bleomycin": {
    "class": "Chemotherapy"
   },
   "bortezomib": {
-   "class": "Chemotherapy"
+   "class": "Chemotherapy",
+   "aliases": [
+    "bortezomb"
+   ]
   },
   "bosentan": {
    "class": "Pulmonary Hypertension Agent"
@@ -345,19 +426,32 @@
    "class": "Hormone / Reproductive"
   },
   "budesonide": {
-   "class": "Inhaled / Nasal Corticosteroid"
+   "class": "Inhaled / Nasal Corticosteroid",
+   "aliases": [
+    "budenoside"
+   ]
   },
   "bumetanide": {
    "class": "Loop Diuretic"
   },
   "bupivacaine": {
-   "class": "Anaesthetic"
+   "class": "Anaesthetic",
+   "aliases": [
+    "bupivacain"
+   ]
   },
   "buprenorphine": {
-   "class": "Opioid Analgesic"
+   "class": "Opioid Analgesic",
+   "aliases": [
+    "buprenorphin"
+   ]
   },
   "bupropion": {
-   "class": "SNRI / Antidepressant (Other)"
+   "class": "SNRI / Antidepressant (Other)",
+   "aliases": [
+    "bupropin",
+    "bupropione"
+   ]
   },
   "buspirone": {
    "class": "Anxiolytic (Other)"
@@ -370,6 +464,14 @@
   },
   "cabergoline": {
    "class": "Hormone / Reproductive"
+  },
+  "caffeine": {
+   "class": "Analgesic / Antipyretic",
+   "aliases": [
+    "anhydrous caffeine",
+    "caffeine anhydrous",
+    "caffeine citrate"
+   ]
   },
   "calcitonin": {
    "class": "Bisphosphonate / Bone Agent"
@@ -414,13 +516,19 @@
    "class": "ARB"
   },
   "capecitabine": {
-   "class": "Chemotherapy"
+   "class": "Chemotherapy",
+   "aliases": [
+    "capcitabine"
+   ]
   },
   "captopril": {
    "class": "ACE Inhibitor"
   },
   "carbamazepine": {
-   "class": "Antiepileptic"
+   "class": "Antiepileptic",
+   "aliases": [
+    "carbamazapine"
+   ]
   },
   "carbidopa": {
    "class": "Antiparkinsonian"
@@ -467,12 +575,15 @@
   "cefalexin": {
    "class": "Cephalosporin",
    "aliases": [
-    "cephalexin"
+    "cephalaxin",
+    "cephalexin",
+    "cephalexine"
    ]
   },
   "cefazolin": {
    "class": "Cephalosporin",
    "aliases": [
+    "cefazoline",
     "cephazolin"
    ]
   },
@@ -486,13 +597,20 @@
    "class": "Cephalosporin"
   },
   "cefixime": {
-   "class": "Cephalosporin"
+   "class": "Cephalosporin",
+   "aliases": [
+    "cefixim"
+   ]
   },
   "cefoperazone": {
    "class": "Cephalosporin"
   },
   "cefotaxime": {
-   "class": "Cephalosporin"
+   "class": "Cephalosporin",
+   "aliases": [
+    "cefitaxime",
+    "tefotaxime"
+   ]
   },
   "cefotetan": {
    "class": "Cephalosporin"
@@ -519,7 +637,11 @@
    "class": "Cephalosporin"
   },
   "ceftazidime": {
-   "class": "Cephalosporin"
+   "class": "Cephalosporin",
+   "aliases": [
+    "ceftazdime",
+    "ceftazidme"
+   ]
   },
   "ceftibuten": {
    "class": "Cephalosporin"
@@ -528,16 +650,36 @@
    "class": "Cephalosporin"
   },
   "ceftriaxone": {
-   "class": "Cephalosporin"
+   "class": "Cephalosporin",
+   "aliases": [
+    "cefriaxone",
+    "ceftiaxone",
+    "ceftraxone",
+    "ceftriacone",
+    "ceftriaoxone",
+    "ceftriaxaone",
+    "ceftriazone",
+    "ceftrioxone",
+    "ceftrixone",
+    "ceftrizxone",
+    "cetriaxone"
+   ]
   },
   "cefuroxime": {
-   "class": "Cephalosporin"
+   "class": "Cephalosporin",
+   "aliases": [
+    "cefuoxime"
+   ]
   },
   "celecoxib": {
    "class": "NSAID (COX-2)"
   },
   "cetirizine": {
-   "class": "Antihistamine"
+   "class": "Antihistamine",
+   "aliases": [
+    "cetrizine",
+    "citirizine"
+   ]
   },
   "chlorambucil": {
    "class": "Chemotherapy"
@@ -549,13 +691,22 @@
    "class": "Benzodiazepine / Hypnotic"
   },
   "chloroquine": {
-   "class": "Antimalarial"
+   "class": "Antimalarial",
+   "aliases": [
+    "chloroquin",
+    "choloroquine"
+   ]
   },
   "chlorpheniramine": {
    "class": "Antihistamine",
    "aliases": [
+    "chlophenireamine",
+    "chloropheneramine",
+    "chloropheniramine",
     "chlorphenamine",
-    "chlorpheniramine maleate"
+    "chlorpheniramile",
+    "chlorpheniramine maleate",
+    "chlorphenireamine"
    ]
   },
   "chlorpromazine": {
@@ -570,6 +721,11 @@
   "cholecalciferol": {
    "class": "Vitamin / Mineral",
    "aliases": [
+    "celecalciferol",
+    "chloecalciferol",
+    "cholecalceferol",
+    "cholecfalciferol",
+    "cholicalciferol",
     "colecalciferol",
     "vitamin d3"
    ]
@@ -580,9 +736,10 @@
   "ciclosporin": {
    "class": "Antirheumatic / Immunomodulator",
    "aliases": [
-    "cyclosporine",
+    "ciclosporine",
+    "cyclospoirne",
     "cyclosporin",
-    "ciclosporine"
+    "cyclosporine"
    ]
   },
   "cilastatin": {
@@ -610,7 +767,19 @@
    "class": "Neurotropic / Cerebral Agent"
   },
   "ciprofloxacin": {
-   "class": "Fluoroquinolone Antibiotic"
+   "class": "Fluoroquinolone Antibiotic",
+   "aliases": [
+    "ciprafloxacin",
+    "ciprfloxacin",
+    "ciprofloaxacin",
+    "ciprofloaxin",
+    "ciproflocacin",
+    "ciprofloxcin",
+    "ciprofloxicin",
+    "ciprofolxacin",
+    "cirpofloxacin",
+    "cliprofloxacin"
+   ]
   },
   "cisatracurium": {
    "class": "Neuromuscular Blocker"
@@ -625,22 +794,34 @@
    "class": "Neurotropic / Cerebral Agent"
   },
   "clarithromycin": {
-   "class": "Macrolide Antibiotic"
+   "class": "Macrolide Antibiotic",
+   "aliases": [
+    "clarithromycim",
+    "clarithrornycin",
+    "claritromycin",
+    "clarthromycin",
+    "clarythromycin"
+   ]
   },
   "clavulanate": {
    "class": "Beta-Lactamase Inhibitor",
    "aliases": [
-    "clavulanic acid",
-    "potassium clavulanate",
+    "clacvulanate",
     "clavulanate potassium",
-    "diluted potassium clavulanate"
+    "clavulanic acid",
+    "diluted potassium clavulanate",
+    "potassium clavulanate"
    ]
   },
   "clemastine": {
    "class": "Antihistamine"
   },
   "clindamycin": {
-   "class": "Antibiotic (Other)"
+   "class": "Antibiotic (Other)",
+   "aliases": [
+    "clidamycin",
+    "clindramycin"
+   ]
   },
   "clobazam": {
    "class": "Benzodiazepine / Hypnotic"
@@ -648,7 +829,9 @@
   "clomifene": {
    "class": "Hormone / Reproductive",
    "aliases": [
-    "clomiphene"
+    "clomiphen",
+    "clomiphene",
+    "clomiphine"
    ]
   },
   "clomipramine": {
@@ -661,7 +844,13 @@
    "class": "Vasodilator / Antihypertensive"
   },
   "clopidogrel": {
-   "class": "Antiplatelet"
+   "class": "Antiplatelet",
+   "aliases": [
+    "clopidocrel",
+    "clopidogril",
+    "cloprdogrel",
+    "clpidogrel"
+   ]
   },
   "clotrimazole": {
    "class": "Antifungal"
@@ -679,11 +868,29 @@
    "class": "Antigout"
   },
   "colistin": {
-   "class": "Antibiotic (Other)"
+   "class": "Antibiotic (Other)",
+   "aliases": [
+    "colistimethate",
+    "colistimethate sodium",
+    "colistimithate",
+    "colistimithate sodium",
+    "colistin base",
+    "colitimethate",
+    "colitimethate sodium"
+   ]
+  },
+  "conjugated estrogens": {
+   "class": "Hormone / Reproductive",
+   "aliases": [
+    "conjugated estrogen",
+    "conjugated oestrogen",
+    "conjugated oestrogens"
+   ]
   },
   "cyanocobalamin": {
    "class": "Vitamin / Mineral",
    "aliases": [
+    "cyanocobalamine",
     "vitamin b12"
    ]
   },
@@ -709,16 +916,26 @@
    "class": "Hormone / Reproductive"
   },
   "cytarabine": {
-   "class": "Chemotherapy"
+   "class": "Chemotherapy",
+   "aliases": [
+    "cytarbine"
+   ]
   },
   "dabigatran": {
    "class": "Anticoagulant (DOAC)"
   },
   "dacarbazine": {
-   "class": "Chemotherapy"
+   "class": "Chemotherapy",
+   "aliases": [
+    "decarbazine"
+   ]
   },
   "daclatasvir": {
-   "class": "Antiviral"
+   "class": "Antiviral",
+   "aliases": [
+    "daclatasavir",
+    "daclatavir"
+   ]
   },
   "dalteparin": {
    "class": "Anticoagulant (LMWH)"
@@ -745,7 +962,11 @@
    "class": "Chemotherapy"
   },
   "deferasirox": {
-   "class": "Chelator"
+   "class": "Chelator",
+   "aliases": [
+    "deferrasirox",
+    "defrasirox"
+   ]
   },
   "deferiprone": {
    "class": "Chelator"
@@ -775,7 +996,15 @@
    "class": "SNRI / Antidepressant (Other)"
   },
   "dexamethasone": {
-   "class": "Corticosteroid"
+   "class": "Corticosteroid",
+   "aliases": [
+    "dexamethason",
+    "dexamethason sodium phosphate",
+    "dexamethason sodium phosphate eq to dexamethasone phosphate",
+    "dexamethasone phosphate",
+    "dexamethasone sodium phosphate",
+    "dexamethasone sodium phosphate eq to dexamethasone phosphate"
+   ]
   },
   "dexibuprofen": {
    "class": "NSAID"
@@ -808,7 +1037,10 @@
    "class": "Benzodiazepine / Hypnotic"
   },
   "diclofenac": {
-   "class": "NSAID"
+   "class": "NSAID",
+   "aliases": [
+    "diclofenic"
+   ]
   },
   "dicloxacillin": {
    "class": "Penicillin / Beta-Lactam"
@@ -823,7 +1055,10 @@
    "class": "Antimalarial"
   },
   "diloxanide": {
-   "class": "Antiparasitic"
+   "class": "Antiparasitic",
+   "aliases": [
+    "diloxamide"
+   ]
   },
   "diltiazem": {
    "class": "Calcium Channel Blocker"
@@ -850,6 +1085,9 @@
   },
   "diphenhydramine": {
    "class": "Antihistamine"
+  },
+  "diphenoxylate": {
+   "class": "Antidiarrheal"
   },
   "dipyridamole": {
    "class": "Antiplatelet"
@@ -894,10 +1132,18 @@
    "class": "Bronchodilator"
   },
   "doxorubicin": {
-   "class": "Chemotherapy"
+   "class": "Chemotherapy",
+   "aliases": [
+    "doxorubicine",
+    "doxurubicin"
+   ]
   },
   "doxycycline": {
-   "class": "Tetracycline"
+   "class": "Tetracycline",
+   "aliases": [
+    "doxvcycline",
+    "doxycyline"
+   ]
   },
   "doxylamine": {
    "class": "Antiemetic / Prokinetic"
@@ -939,7 +1185,10 @@
    "class": "Antimigraine"
   },
   "empagliflozin": {
-   "class": "SGLT2 Inhibitor"
+   "class": "SGLT2 Inhibitor",
+   "aliases": [
+    "empaglifazin"
+   ]
   },
   "emtricitabine": {
    "class": "Antiviral"
@@ -951,7 +1200,10 @@
    "class": "Fluoroquinolone Antibiotic"
   },
   "enoxaparin": {
-   "class": "Anticoagulant (LMWH)"
+   "class": "Anticoagulant (LMWH)",
+   "aliases": [
+    "enoxaprin"
+   ]
   },
   "entacapone": {
    "class": "Antiparkinsonian"
@@ -1008,25 +1260,39 @@
    "class": "SGLT2 Inhibitor"
   },
   "erythromycin": {
-   "class": "Macrolide Antibiotic"
+   "class": "Macrolide Antibiotic",
+   "aliases": [
+    "erthromycin"
+   ]
   },
   "erythropoietin": {
    "class": "Haematopoietic",
    "aliases": [
-    "epoetin alfa",
     "epoetin",
+    "epoetin alfa",
     "epoetin beta",
+    "erythropoeitin",
+    "erythropoetin",
+    "erythropoiletin",
+    "human erythropoeitin",
+    "human erythropoietin",
     "recombinant human erythropoietin"
    ]
   },
   "escitalopram": {
-   "class": "SSRI"
+   "class": "SSRI",
+   "aliases": [
+    "escitaloprarn"
+   ]
   },
   "esmolol": {
    "class": "Beta-Blocker"
   },
   "esomeprazole": {
-   "class": "Proton Pump Inhibitor"
+   "class": "Proton Pump Inhibitor",
+   "aliases": [
+    "esomeprzole"
+   ]
   },
   "estazolam": {
    "class": "Benzodiazepine / Hypnotic"
@@ -1085,7 +1351,10 @@
    "class": "GLP-1 Agonist"
   },
   "ezetimibe": {
-   "class": "Lipid-Lowering (Other)"
+   "class": "Lipid-Lowering (Other)",
+   "aliases": [
+    "ezitimibe"
+   ]
   },
   "famciclovir": {
    "class": "Antiviral"
@@ -1147,7 +1416,11 @@
    "class": "Penicillin / Beta-Lactam"
   },
   "fluconazole": {
-   "class": "Antifungal"
+   "class": "Antifungal",
+   "aliases": [
+    "flucnazole",
+    "fluconazone"
+   ]
   },
   "fludarabine": {
    "class": "Chemotherapy"
@@ -1168,11 +1441,17 @@
    "class": "Chemotherapy",
    "aliases": [
     "5 fluorouracil",
-    "5 fu"
+    "5 fu",
+    "florouracil",
+    "frluorouracil"
    ]
   },
   "fluoxetine": {
-   "class": "SSRI"
+   "class": "SSRI",
+   "aliases": [
+    "fluoxetin",
+    "fluxetine"
+   ]
   },
   "flupentixol": {
    "class": "Antipsychotic"
@@ -1195,11 +1474,26 @@
   "folic acid": {
    "class": "Vitamin / Mineral"
   },
+  "folinic acid": {
+   "class": "Chemotherapy",
+   "aliases": [
+    "calcium folinate",
+    "calcium leucovorin",
+    "folinate calcium",
+    "leucovorin",
+    "leucovorin calcium"
+   ]
+  },
   "fondaparinux": {
    "class": "Anticoagulant (LMWH)"
   },
   "formoterol": {
-   "class": "Bronchodilator"
+   "class": "Bronchodilator",
+   "aliases": [
+    "formeterol",
+    "formetrol",
+    "fromoterol"
+   ]
   },
   "fosfomycin": {
    "class": "Antibiotic (Other)"
@@ -1213,7 +1507,9 @@
   "furosemide": {
    "class": "Loop Diuretic",
    "aliases": [
-    "frusemide"
+    "frusemide",
+    "furosamide",
+    "fursemide"
    ]
   },
   "fusidic acid": {
@@ -1244,19 +1540,30 @@
    "class": "Fluoroquinolone Antibiotic"
   },
   "gentamicin": {
-   "class": "Aminoglycoside"
+   "class": "Aminoglycoside",
+   "aliases": [
+    "gentamycin",
+    "gentamycine"
+   ]
   },
   "glibenclamide": {
    "class": "Sulfonylurea",
    "aliases": [
+    "glibenclanide",
     "glyburide"
    ]
   },
   "gliclazide": {
-   "class": "Sulfonylurea"
+   "class": "Sulfonylurea",
+   "aliases": [
+    "lgliclazide"
+   ]
   },
   "glimepiride": {
-   "class": "Sulfonylurea"
+   "class": "Sulfonylurea",
+   "aliases": [
+    "glimepride"
+   ]
   },
   "glipizide": {
    "class": "Sulfonylurea"
@@ -1271,6 +1578,7 @@
   "glyceryl trinitrate": {
    "class": "Nitrate / Antianginal",
    "aliases": [
+    "glycerul trinitrate",
     "nitroglycerin",
     "nitroglycerine"
    ]
@@ -1305,11 +1613,25 @@
   "hydrochlorothiazide": {
    "class": "Thiazide Diuretic",
    "aliases": [
-    "hctz"
+    "hctz",
+    "hyderochlorothiazide",
+    "hydrochlororhiazide",
+    "hydrochlorothizide",
+    "hydrochlorotiazide",
+    "hydrochlorthiazide",
+    "hydrochlothiazide",
+    "hydrocholrthaizide",
+    "hyydrochlorothiazide"
    ]
   },
   "hydrocortisone": {
-   "class": "Corticosteroid"
+   "class": "Corticosteroid",
+   "aliases": [
+    "hydocortisone",
+    "hydrocartisone",
+    "hydrocortison",
+    "hydrocortisone sodium phosphate"
+   ]
   },
   "hydromorphone": {
    "class": "Opioid Analgesic"
@@ -1324,7 +1646,13 @@
    ]
   },
   "hydroxychloroquine": {
-   "class": "Antimalarial"
+   "class": "Antimalarial",
+   "aliases": [
+    "hydroxychloroquin",
+    "hydroxychlororquin",
+    "hydroxycloroquine",
+    "hydroxyhloroquine"
+   ]
   },
   "hydroxyprogesterone": {
    "class": "Hormone / Reproductive"
@@ -1335,10 +1663,11 @@
   "hyoscine": {
    "class": "Antispasmodic",
    "aliases": [
+    "hyoscine butyl bromide",
     "hyoscine butylbromide",
     "hyoscine n butylbromide",
-    "scopolamine butylbromide",
-    "hyoscine butyl bromide"
+    "hyoscinen",
+    "scopolamine butylbromide"
    ]
   },
   "hypromellose": {
@@ -1359,7 +1688,10 @@
    "class": "Chemotherapy"
   },
   "ibuprofen": {
-   "class": "NSAID"
+   "class": "NSAID",
+   "aliases": [
+    "iboprofen"
+   ]
   },
   "idarubicin": {
    "class": "Chemotherapy"
@@ -1395,11 +1727,17 @@
    "class": "Insulin",
    "aliases": [
     "human insulin",
+    "human insulin isophane",
     "insulin human",
-    "soluble insulin",
+    "insulin isophane",
     "isophane insulin",
+    "neutral insulin",
+    "recombinant human insulin",
+    "recombinant human insulin isophane",
+    "regular human insulin",
     "regular insulin",
-    "neutral insulin"
+    "regular recombinant human insulin",
+    "soluble insulin"
    ]
   },
   "insulin aspart": {
@@ -1421,7 +1759,11 @@
    "class": "Insulin"
   },
   "ipratropium": {
-   "class": "Bronchodilator"
+   "class": "Bronchodilator",
+   "aliases": [
+    "ipratopium",
+    "iptratropium"
+   ]
   },
   "irbesartan": {
    "class": "ARB"
@@ -1435,11 +1777,35 @@
   "iron polymaltose": {
    "class": "Iron Preparation",
    "aliases": [
-    "iron iii hydroxide polymaltose complex",
+    "iron as polymaltose complex",
+    "iron hydroxide polymaltose",
     "iron hydroxide polymaltose complex",
-    "iron polymaltose complex",
+    "iron iii hydroxide poly maltose complex",
+    "iron iii hydroxide polymaltos",
     "iron iii hydroxide polymaltose",
-    "iron hydroxide polymaltose"
+    "iron iii hydroxide polymaltose complex",
+    "iron iii hydroxide polymatose complex",
+    "iron iii hydroxy polymaltose complex",
+    "iron iii poly maltose complex",
+    "iron iii polymaltose",
+    "iron iii polymaltose complex",
+    "iron polymalstose complex",
+    "iron polymaltose complex",
+    "ironpolymaltose"
+   ]
+  },
+  "iron protein succinylate": {
+   "class": "Iron Preparation",
+   "aliases": [
+    "iron as protein succinylate",
+    "iron proteinsuccinylate"
+   ]
+  },
+  "iron sorbitol": {
+   "class": "Iron Preparation",
+   "aliases": [
+    "iron sorbitol citric acid",
+    "iron sorbitol citric acid complex"
    ]
   },
   "iron sucrose": {
@@ -1449,7 +1815,10 @@
    "class": "Anaesthetic"
   },
   "isoniazid": {
-   "class": "Antitubercular"
+   "class": "Antitubercular",
+   "aliases": [
+    "isoniazide"
+   ]
   },
   "isosorbide dinitrate": {
    "class": "Nitrate / Antianginal"
@@ -1462,7 +1831,10 @@
    ]
   },
   "isotretinoin": {
-   "class": "Dermatological (Systemic)"
+   "class": "Dermatological (Systemic)",
+   "aliases": [
+    "isotretinion"
+   ]
   },
   "ispaghula": {
    "class": "Laxative",
@@ -1488,7 +1860,10 @@
    "class": "Aminoglycoside"
   },
   "ketamine": {
-   "class": "Anaesthetic"
+   "class": "Anaesthetic",
+   "aliases": [
+    "ketamin"
+   ]
   },
   "ketoanalogues": {
    "class": "Hyperkalaemia / Renal Agent",
@@ -1522,13 +1897,24 @@
    "class": "Laxative"
   },
   "lactulose": {
-   "class": "Laxative"
+   "class": "Laxative",
+   "aliases": [
+    "luctulose"
+   ]
   },
   "lamivudine": {
-   "class": "Antiviral"
+   "class": "Antiviral",
+   "aliases": [
+    "lamevudine",
+    "lumivudine"
+   ]
   },
   "lamotrigine": {
-   "class": "Antiepileptic"
+   "class": "Antiepileptic",
+   "aliases": [
+    "lamotigrine",
+    "lamotrigin"
+   ]
   },
   "lansoprazole": {
    "class": "Proton Pump Inhibitor"
@@ -1540,10 +1926,16 @@
    "class": "Chemotherapy"
   },
   "latanoprost": {
-   "class": "Ophthalmic Agent"
+   "class": "Ophthalmic Agent",
+   "aliases": [
+    "latanaprost"
+   ]
   },
   "ledipasvir": {
-   "class": "Antiviral"
+   "class": "Antiviral",
+   "aliases": [
+    "ledipasivir"
+   ]
   },
   "leflunomide": {
    "class": "Antirheumatic / Immunomodulator"
@@ -1555,10 +1947,16 @@
    "class": "Calcium Channel Blocker"
   },
   "letrozole": {
-   "class": "Hormone / Reproductive"
+   "class": "Hormone / Reproductive",
+   "aliases": [
+    "letrozoloe"
+   ]
   },
   "leuprorelin": {
-   "class": "Chemotherapy"
+   "class": "Chemotherapy",
+   "aliases": [
+    "leuprorrelin"
+   ]
   },
   "levamisole": {
    "class": "Antiparasitic"
@@ -1567,7 +1965,18 @@
    "class": "Calcium Channel Blocker"
   },
   "levetiracetam": {
-   "class": "Antiepileptic"
+   "class": "Antiepileptic",
+   "aliases": [
+    "lavetiracetam",
+    "leveitracetam",
+    "leveteracetam",
+    "levetriacetam",
+    "levetricetam",
+    "leviteracetam",
+    "levitiracetam",
+    "levitracetam",
+    "levoteracetam"
+   ]
   },
   "levobupivacaine": {
    "class": "Anaesthetic"
@@ -1588,7 +1997,12 @@
    "class": "Mucolytic / Cough"
   },
   "levofloxacin": {
-   "class": "Fluoroquinolone Antibiotic"
+   "class": "Fluoroquinolone Antibiotic",
+   "aliases": [
+    "levofioxacin",
+    "levofloxcacin",
+    "levofloxcin"
+   ]
   },
   "levonorgestrel": {
    "class": "Hormone / Reproductive"
@@ -1613,6 +2027,8 @@
   "lidocaine": {
    "class": "Anaesthetic",
    "aliases": [
+    "lidocain",
+    "lignocain",
     "lignocaine"
    ]
   },
@@ -1623,7 +2039,12 @@
    "class": "Antibiotic (Other)"
   },
   "linezolid": {
-   "class": "Antibiotic (Other)"
+   "class": "Antibiotic (Other)",
+   "aliases": [
+    "linezolide",
+    "linzolid",
+    "linzolide"
+   ]
   },
   "liraglutide": {
    "class": "GLP-1 Agonist"
@@ -1644,7 +2065,11 @@
    "class": "Antiviral"
   },
   "loratadine": {
-   "class": "Antihistamine"
+   "class": "Antihistamine",
+   "aliases": [
+    "loratadin",
+    "loratidine"
+   ]
   },
   "lorazepam": {
    "class": "Benzodiazepine / Hypnotic"
@@ -1653,7 +2078,13 @@
    "class": "NSAID"
   },
   "losartan": {
-   "class": "ARB"
+   "class": "ARB",
+   "aliases": [
+    "losaratn",
+    "losarten",
+    "losartin",
+    "losatan"
+   ]
   },
   "loteprednol": {
    "class": "Ophthalmic Agent"
@@ -1662,7 +2093,20 @@
    "class": "Statin"
   },
   "lumefantrine": {
-   "class": "Antimalarial"
+   "class": "Antimalarial",
+   "aliases": [
+    "lumafantrine",
+    "lumefabtrine",
+    "lumefantane",
+    "lumefantrin",
+    "lumefantrinr",
+    "lumefentarine",
+    "lumefentrine",
+    "lumifantrin",
+    "lumifantrine",
+    "lumifentarine",
+    "lumifentrine"
+   ]
   },
   "macitentan": {
    "class": "Pulmonary Hypertension Agent"
@@ -1700,7 +2144,8 @@
   "mannitol": {
    "class": "Diuretic (Other)",
    "aliases": [
-    "d mannitol"
+    "d mannitol",
+    "manitol"
    ]
   },
   "mebendazole": {
@@ -1719,7 +2164,11 @@
    ]
   },
   "medroxyprogesterone": {
-   "class": "Hormone / Reproductive"
+   "class": "Hormone / Reproductive",
+   "aliases": [
+    "medroxyprogestereone",
+    "medroxyprogesteron"
+   ]
   },
   "mefenamic acid": {
    "class": "NSAID"
@@ -1760,7 +2209,11 @@
    ]
   },
   "metformin": {
-   "class": "Biguanide"
+   "class": "Biguanide",
+   "aliases": [
+    "meformin",
+    "metformine"
+   ]
   },
   "methadone": {
    "class": "Opioid Analgesic"
@@ -1769,7 +2222,10 @@
    "class": "Muscle Relaxant"
   },
   "methotrexate": {
-   "class": "Antirheumatic / Immunomodulator"
+   "class": "Antirheumatic / Immunomodulator",
+   "aliases": [
+    "methotraxate"
+   ]
   },
   "methyldopa": {
    "class": "Vasodilator / Antihypertensive"
@@ -1784,10 +2240,17 @@
    "class": "CNS Stimulant / ADHD"
   },
   "methylprednisolone": {
-   "class": "Corticosteroid"
+   "class": "Corticosteroid",
+   "aliases": [
+    "mothylprednisolone"
+   ]
   },
   "metoclopramide": {
-   "class": "Antiemetic / Prokinetic"
+   "class": "Antiemetic / Prokinetic",
+   "aliases": [
+    "metoclopromide",
+    "metocolopramide"
+   ]
   },
   "metolazone": {
    "class": "Thiazide Diuretic"
@@ -1805,7 +2268,10 @@
    "class": "Antifungal"
   },
   "miconazole": {
-   "class": "Antifungal"
+   "class": "Antifungal",
+   "aliases": [
+    "miconazol"
+   ]
   },
   "midazolam": {
    "class": "Benzodiazepine / Hypnotic"
@@ -1815,6 +2281,9 @@
   },
   "milrinone": {
    "class": "Vasopressor / Inotrope"
+  },
+  "miltefosine": {
+   "class": "Antiparasitic"
   },
   "minocycline": {
    "class": "Tetracycline"
@@ -1829,7 +2298,10 @@
    "class": "SNRI / Antidepressant (Other)"
   },
   "misoprostol": {
-   "class": "GI Protectant / Antacid"
+   "class": "GI Protectant / Antacid",
+   "aliases": [
+    "misopristol"
+   ]
   },
   "mitomycin": {
    "class": "Chemotherapy"
@@ -1859,7 +2331,13 @@
    "class": "Antiemetic / Prokinetic"
   },
   "moxifloxacin": {
-   "class": "Fluoroquinolone Antibiotic"
+   "class": "Fluoroquinolone Antibiotic",
+   "aliases": [
+    "moxiflixacin",
+    "moxifloacin",
+    "moxifloxcin",
+    "moxifloxicin"
+   ]
   },
   "moxonidine": {
    "class": "Vasodilator / Antihypertensive"
@@ -1938,7 +2416,8 @@
   "nicotinamide": {
    "class": "Vitamin / Mineral",
    "aliases": [
-    "niacinamide"
+    "niacinamide",
+    "nictotinamide"
    ]
   },
   "nicotine": {
@@ -1969,7 +2448,11 @@
    "class": "Benzodiazepine / Hypnotic"
   },
   "nitrofurantoin": {
-   "class": "Antibiotic (Other)"
+   "class": "Antibiotic (Other)",
+   "aliases": [
+    "nitrofurantion",
+    "nitrofurotoin"
+   ]
   },
   "nizatidine": {
    "class": "H2 Blocker"
@@ -1992,6 +2475,7 @@
   "nystatin": {
    "class": "Antifungal",
    "aliases": [
+    "nystain",
     "nystatine"
    ]
   },
@@ -1999,13 +2483,19 @@
    "class": "Hepatobiliary Agent"
   },
   "octreotide": {
-   "class": "Hormone / Reproductive"
+   "class": "Hormone / Reproductive",
+   "aliases": [
+    "otreotide"
+   ]
   },
   "ofloxacin": {
    "class": "Fluoroquinolone Antibiotic"
   },
   "olanzapine": {
-   "class": "Antipsychotic"
+   "class": "Antipsychotic",
+   "aliases": [
+    "olanzapin"
+   ]
   },
   "olaparib": {
    "class": "Chemotherapy"
@@ -2017,10 +2507,29 @@
    "class": "Ophthalmic Agent"
   },
   "omeprazole": {
-   "class": "Proton Pump Inhibitor"
+   "class": "Proton Pump Inhibitor",
+   "aliases": [
+    "omeperazole",
+    "omepraole",
+    "omeprazol",
+    "omerprazole",
+    "omperazole",
+    "omprazole"
+   ]
   },
   "ondansetron": {
-   "class": "Antiemetic / Prokinetic"
+   "class": "Antiemetic / Prokinetic",
+   "aliases": [
+    "odansetron",
+    "ondanserton",
+    "ondansertron",
+    "ondansteron",
+    "ondansterone",
+    "ondasetron",
+    "ondensetron",
+    "ondensetrone",
+    "ondesteron"
+   ]
   },
   "orlistat": {
    "class": "Weight Management"
@@ -2036,7 +2545,11 @@
    ]
   },
   "orphenadrine": {
-   "class": "Muscle Relaxant"
+   "class": "Muscle Relaxant",
+   "aliases": [
+    "orphednadrine",
+    "orphenadine"
+   ]
   },
   "oseltamivir": {
    "class": "Antiviral"
@@ -2093,7 +2606,11 @@
    "class": "Non-NSAID Analgesic",
    "aliases": [
     "acetaminophen",
-    "paracetamole"
+    "paraacetamol",
+    "paracetamole",
+    "paracetmol",
+    "parcetamol",
+    "pracetamol"
    ]
   },
   "paroxetine": {
@@ -2121,7 +2638,11 @@
    "class": "ACE Inhibitor"
   },
   "permethrin": {
-   "class": "Antiparasitic"
+   "class": "Antiparasitic",
+   "aliases": [
+    "permetharin",
+    "permethrine"
+   ]
   },
   "pethidine": {
    "class": "Opioid Analgesic",
@@ -2135,6 +2656,7 @@
   "phenobarbital": {
    "class": "Antiepileptic",
    "aliases": [
+    "phenobarbiton",
     "phenobarbitone"
    ]
   },
@@ -2157,7 +2679,10 @@
    "class": "Antispasmodic"
   },
   "pholcodine": {
-   "class": "Mucolytic / Cough"
+   "class": "Mucolytic / Cough",
+   "aliases": [
+    "pholcodiene"
+   ]
   },
   "phytomenadione": {
    "class": "Haemostatic",
@@ -2180,10 +2705,19 @@
    "class": "Antibiotic (Other)"
   },
   "piperacillin": {
-   "class": "Penicillin / Beta-Lactam"
+   "class": "Penicillin / Beta-Lactam",
+   "aliases": [
+    "piperacililn",
+    "piperacilline",
+    "pipracillin",
+    "pirperacillin"
+   ]
   },
   "piperaquine": {
-   "class": "Antimalarial"
+   "class": "Antimalarial",
+   "aliases": [
+    "piperaquin"
+   ]
   },
   "piracetam": {
    "class": "Neurotropic / Cerebral Agent"
@@ -2216,6 +2750,9 @@
   "potassium citrate": {
    "class": "IV Fluid / Electrolyte"
   },
+  "potassium iodide": {
+   "class": "Thyroid Agent"
+  },
   "potassium phosphate": {
    "class": "IV Fluid / Electrolyte"
   },
@@ -2238,7 +2775,10 @@
    "class": "Vasodilator / Antihypertensive"
   },
   "prednisolone": {
-   "class": "Corticosteroid"
+   "class": "Corticosteroid",
+   "aliases": [
+    "prednisolone sodium phosphate"
+   ]
   },
   "prednisone": {
    "class": "Corticosteroid"
@@ -2268,7 +2808,10 @@
    "class": "Antiparkinsonian"
   },
   "progesterone": {
-   "class": "Hormone / Reproductive"
+   "class": "Hormone / Reproductive",
+   "aliases": [
+    "progestrone"
+   ]
   },
   "proguanil": {
    "class": "Antimalarial"
@@ -2283,7 +2826,10 @@
    "class": "Anaesthetic"
   },
   "propranolol": {
-   "class": "Beta-Blocker"
+   "class": "Beta-Blocker",
+   "aliases": [
+    "propranalol"
+   ]
   },
   "propylthiouracil": {
    "class": "Thyroid Agent"
@@ -2304,7 +2850,10 @@
    "class": "Antiparasitic"
   },
   "pyrazinamide": {
-   "class": "Antitubercular"
+   "class": "Antitubercular",
+   "aliases": [
+    "pyraziniamide"
+   ]
   },
   "pyridostigmine": {
    "class": "Neuromuscular Blocker"
@@ -2312,14 +2861,24 @@
   "pyridoxine": {
    "class": "Vitamin / Mineral",
    "aliases": [
+    "pyridoxone",
     "vitamin b6"
    ]
   },
   "pyrimethamine": {
-   "class": "Antimalarial"
+   "class": "Antimalarial",
+   "aliases": [
+    "pyremethamine",
+    "pyrimethamin"
+   ]
   },
   "quetiapine": {
-   "class": "Antipsychotic"
+   "class": "Antipsychotic",
+   "aliases": [
+    "quatiapine",
+    "quctiapinc",
+    "quctiapine"
+   ]
   },
   "quinapril": {
    "class": "ACE Inhibitor"
@@ -2337,7 +2896,11 @@
    "class": "ACE Inhibitor"
   },
   "ranitidine": {
-   "class": "H2 Blocker"
+   "class": "H2 Blocker",
+   "aliases": [
+    "ranitadine",
+    "rantidine"
+   ]
   },
   "ranolazine": {
    "class": "Nitrate / Antianginal"
@@ -2367,7 +2930,10 @@
    ]
   },
   "ribavirin": {
-   "class": "Antiviral"
+   "class": "Antiviral",
+   "aliases": [
+    "ribavarin"
+   ]
   },
   "riboflavin": {
    "class": "Vitamin / Mineral",
@@ -2381,6 +2947,7 @@
   "rifampicin": {
    "class": "Antitubercular",
    "aliases": [
+    "rifampacin",
     "rifampin"
    ]
   },
@@ -2395,16 +2962,27 @@
    ]
   },
   "risperidone": {
-   "class": "Antipsychotic"
+   "class": "Antipsychotic",
+   "aliases": [
+    "resperidone",
+    "risperidon"
+   ]
   },
   "ritonavir": {
-   "class": "Antiviral"
+   "class": "Antiviral",
+   "aliases": [
+    "rionavir",
+    "ritonavit"
+   ]
   },
   "rituximab": {
    "class": "Chemotherapy"
   },
   "rivaroxaban": {
-   "class": "Anticoagulant (DOAC)"
+   "class": "Anticoagulant (DOAC)",
+   "aliases": [
+    "rivaoxaban"
+   ]
   },
   "rivastigmine": {
    "class": "Dementia Agent"
@@ -2442,7 +3020,8 @@
   "salbutamol": {
    "class": "Bronchodilator",
    "aliases": [
-    "albuterol"
+    "albuterol",
+    "sulbutamol"
    ]
   },
   "salmeterol": {
@@ -2470,7 +3049,10 @@
    "class": "Hyperkalaemia / Renal Agent"
   },
   "sevoflurane": {
-   "class": "Anaesthetic"
+   "class": "Anaesthetic",
+   "aliases": [
+    "sevofluran"
+   ]
   },
   "sildenafil": {
    "class": "PDE5 Inhibitor"
@@ -2495,7 +3077,11 @@
    "class": "Antirheumatic / Immunomodulator"
   },
   "sitagliptin": {
-   "class": "DPP-4 Inhibitor"
+   "class": "DPP-4 Inhibitor",
+   "aliases": [
+    "sitgagliptin",
+    "sitgliptin"
+   ]
   },
   "sodium acetate": {
    "class": "IV Fluid / Electrolyte"
@@ -2513,7 +3099,11 @@
    ]
   },
   "sodium citrate": {
-   "class": "IV Fluid / Electrolyte"
+   "class": "IV Fluid / Electrolyte",
+   "aliases": [
+    "tri sodium citrate",
+    "trisodium citrate"
+   ]
   },
   "sodium hyaluronate": {
    "class": "Ophthalmic Agent",
@@ -2547,7 +3137,10 @@
    ]
   },
   "sofosbuvir": {
-   "class": "Antiviral"
+   "class": "Antiviral",
+   "aliases": [
+    "sofosbubir"
+   ]
   },
   "solifenacin": {
    "class": "Urological"
@@ -2592,18 +3185,28 @@
    "class": "Beta-Lactamase Inhibitor"
   },
   "sulfadiazine": {
-   "class": "Antibiotic (Other)"
+   "class": "Antibiotic (Other)",
+   "aliases": [
+    "sulphadiazin",
+    "sulphadiazine"
+   ]
   },
   "sulfadoxine": {
    "class": "Antimalarial",
    "aliases": [
-    "sulphadoxine"
+    "sulfadoxin",
+    "sulfodoxine",
+    "sulphadoxin",
+    "sulphadoxine",
+    "sulphadoxne"
    ]
   },
   "sulfamethoxazole": {
    "class": "Antibiotic (Other)",
    "aliases": [
-    "sulphamethoxazole"
+    "sulphamethaxazole",
+    "sulphamethoxazole",
+    "suphamethoxazole"
    ]
   },
   "sulfasalazine": {
@@ -2649,7 +3252,10 @@
    "class": "Opioid Analgesic"
   },
   "tazobactam": {
-   "class": "Beta-Lactamase Inhibitor"
+   "class": "Beta-Lactamase Inhibitor",
+   "aliases": [
+    "tazobactum"
+   ]
   },
   "teicoplanin": {
    "class": "Antibiotic (Other)"
@@ -2658,7 +3264,10 @@
    "class": "Antiviral"
   },
   "telmisartan": {
-   "class": "ARB"
+   "class": "ARB",
+   "aliases": [
+    "telmisartin"
+   ]
   },
   "temazepam": {
    "class": "Benzodiazepine / Hypnotic"
@@ -2675,9 +3284,11 @@
   "tenofovir": {
    "class": "Antiviral",
    "aliases": [
+    "tennofovir",
+    "tenofoviir",
+    "tenofovir alafenamide",
     "tenofovir disoproxil",
-    "tenofovir disoproxil fumarate",
-    "tenofovir alafenamide"
+    "tenofovir disoproxil fumarate"
    ]
   },
   "tenoxicam": {
@@ -2687,7 +3298,11 @@
    "class": "Vasodilator / Antihypertensive"
   },
   "terbinafine": {
-   "class": "Antifungal"
+   "class": "Antifungal",
+   "aliases": [
+    "terbenafine",
+    "terbinafin"
+   ]
   },
   "terbutaline": {
    "class": "Bronchodilator"
@@ -2755,7 +3370,10 @@
    "class": "Tetracycline"
   },
   "timolol": {
-   "class": "Beta-Blocker"
+   "class": "Beta-Blocker",
+   "aliases": [
+    "timolo"
+   ]
   },
   "tinidazole": {
    "class": "Antibiotic (Other)"
@@ -2769,11 +3387,17 @@
   "tirofiban": {
    "class": "Antiplatelet"
   },
+  "tirzepatide": {
+   "class": "GLP-1 Agonist"
+  },
   "tizanidine": {
    "class": "Muscle Relaxant"
   },
   "tobramycin": {
-   "class": "Aminoglycoside"
+   "class": "Aminoglycoside",
+   "aliases": [
+    "tobbramycin"
+   ]
   },
   "tocopherol": {
    "class": "Vitamin / Mineral",
@@ -2814,7 +3438,10 @@
    "class": "Haemostatic"
   },
   "trastuzumab": {
-   "class": "Chemotherapy"
+   "class": "Chemotherapy",
+   "aliases": [
+    "transtuzumab"
+   ]
   },
   "travoprost": {
    "class": "Ophthalmic Agent"
@@ -2829,7 +3456,10 @@
    ]
   },
   "triamcinolone": {
-   "class": "Corticosteroid"
+   "class": "Corticosteroid",
+   "aliases": [
+    "trimcinolone"
+   ]
   },
   "triamterene": {
    "class": "K-Sparing Diuretic"
@@ -2840,7 +3470,8 @@
   "trihexyphenidyl": {
    "class": "Antiparkinsonian",
    "aliases": [
-    "benzhexol"
+    "benzhexol",
+    "trihexhphenidyl"
    ]
   },
   "trimebutine": {
@@ -2850,7 +3481,11 @@
    "class": "Nitrate / Antianginal"
   },
   "trimethoprim": {
-   "class": "Antibiotic (Other)"
+   "class": "Antibiotic (Other)",
+   "aliases": [
+    "trimethaprim",
+    "trimethoprin"
+   ]
   },
   "triptorelin": {
    "class": "Chemotherapy"
@@ -2888,11 +3523,24 @@
   "valproic acid": {
    "class": "Antiepileptic",
    "aliases": [
-    "sodium valproate",
-    "valproate sodium",
-    "divalproex sodium",
+    "devalproex",
+    "devalproex sodium",
+    "divalporex",
+    "divalporex sodium",
     "divalproex",
-    "valproate"
+    "divalproex sodium",
+    "divalprox",
+    "divalprox sodium",
+    "sodium valporate",
+    "sodium valporoate",
+    "sodium valproate",
+    "valporate",
+    "valporate sodium",
+    "valporic acid",
+    "valporoate",
+    "valproate",
+    "valproate semisodium",
+    "valproate sodium"
    ]
   },
   "valsartan": {
@@ -2914,13 +3562,19 @@
    "class": "Neuromuscular Blocker"
   },
   "velpatasvir": {
-   "class": "Antiviral"
+   "class": "Antiviral",
+   "aliases": [
+    "valpatasvir"
+   ]
   },
   "venlafaxine": {
    "class": "SNRI / Antidepressant (Other)"
   },
   "verapamil": {
-   "class": "Calcium Channel Blocker"
+   "class": "Calcium Channel Blocker",
+   "aliases": [
+    "verpamil"
+   ]
   },
   "vigabatrin": {
    "class": "Antiepileptic"
@@ -2929,7 +3583,10 @@
    "class": "Bronchodilator"
   },
   "vildagliptin": {
-   "class": "DPP-4 Inhibitor"
+   "class": "DPP-4 Inhibitor",
+   "aliases": [
+    "vidagliptin"
+   ]
   },
   "vinblastine": {
    "class": "Chemotherapy"
@@ -2938,7 +3595,10 @@
    "class": "Chemotherapy"
   },
   "vinorelbine": {
-   "class": "Chemotherapy"
+   "class": "Chemotherapy",
+   "aliases": [
+    "vinorlbine"
+   ]
   },
   "vinpocetine": {
    "class": "Neurotropic / Cerebral Agent"
@@ -2950,7 +3610,10 @@
    "class": "Potassium-Competitive Acid Blocker"
   },
   "voriconazole": {
-   "class": "Antifungal"
+   "class": "Antifungal",
+   "aliases": [
+    "voriconazol"
+   ]
   },
   "vortioxetine": {
    "class": "SNRI / Antidepressant (Other)"
@@ -3039,34 +3702,49 @@
   ]
  },
  "salt_words": [
+  "accetate",
   "aceponate",
   "acetate",
+  "acetonide",
+  "acetyl",
   "alafenamide",
   "anhydrous",
+  "anhydruos",
+  "anydrous",
   "arginine",
   "axetil",
   "base",
+  "basylate",
   "benzoate",
   "besilate",
   "besylate",
+  "besylates",
   "bisulfate",
   "bisulphate",
   "bitartrate",
   "bromide",
+  "butylamine",
   "butyrate",
   "calcium",
   "camsylate",
+  "caproate",
   "chloride",
+  "choloride",
   "cilexetil",
   "citrate",
   "coated",
   "d",
   "decanoate",
+  "deconate",
+  "dehydrate",
   "diacetate",
   "dibasic",
+  "digluconate",
+  "dihydrae",
   "dihydrate",
   "dihydrochloride",
   "dihydrogen",
+  "dihydtate",
   "dimaleate",
   "dimesylate",
   "diphosphate",
@@ -3074,6 +3752,7 @@
   "dipropionate",
   "disodium",
   "disoproxil",
+  "disproxil",
   "dl",
   "edisylate",
   "embonate",
@@ -3082,10 +3761,14 @@
   "erbumine",
   "estolate",
   "esylate",
+  "etabonate",
   "etexilate",
   "ethanolate",
+  "ethyl",
   "ethylsuccinate",
   "fumarate",
+  "fumerate",
+  "fumurate",
   "furoate",
   "gluconate",
   "granules",
@@ -3094,7 +3777,9 @@
   "hcl",
   "hemiethanolate",
   "hemifumarate",
+  "hemifumerate",
   "hemihydrate",
+  "hemihydrates",
   "hemipentahydrate",
   "hemisulfate",
   "hemisulphate",
@@ -3110,50 +3795,73 @@
   "hydrogentartrate",
   "iodide",
   "isethionate",
+  "isocaproate",
   "l",
   "lactate",
+  "lactobionate",
   "lysine",
   "magnesium",
   "malate",
+  "maleat",
   "maleate",
   "medoxomil",
   "meglumine",
+  "meleate",
   "mesilate",
   "mesylate",
+  "methylsulfate",
+  "methylsulphate",
+  "metilsulfate",
   "micronised",
   "micronized",
   "mofetil",
   "monobasic",
+  "monohydrae",
   "monohydrate",
   "monohydrochloride",
   "napsylate",
   "nitrate",
+  "olamine",
   "orotate",
   "oxalate",
   "palmitate",
   "pamoate",
   "pellets",
   "pentahydrate",
+  "phenylpropionate",
+  "phospate",
   "phosphate",
   "pivoxil",
+  "pot",
+  "potasium",
   "potassium",
+  "propanediol",
   "propionate",
   "proxetil",
   "saccharate",
   "salt",
+  "scuuinate",
+  "semisodium",
   "sesquihydrate",
+  "sod",
   "sodium",
   "stearate",
   "succinate",
   "sulfate",
+  "sulphat",
   "sulphate",
   "tartrate",
+  "tert",
+  "tertbutylamine",
   "tosilate",
   "tosylate",
+  "trihdrate",
+  "trihyderate",
   "trihydrate",
   "trihydrochloride",
   "trometamol",
   "tromethamine",
+  "tryhydrate",
   "undecanoate",
   "valerate",
   "xinafoate",
@@ -3168,6 +3876,7 @@
   "actuation",
   "aerosol",
   "after",
+  "amber",
   "amp",
   "ampoule",
   "amps",
@@ -3179,54 +3888,89 @@
   "as",
   "average",
   "b",
+  "bacteriostatic",
   "base",
   "bd",
   "before",
+  "bi",
   "bilayer",
   "bilayered",
   "biosynthetic",
+  "blended",
+  "blister",
   "bottle",
   "bp",
+  "buffer",
+  "buffered",
   "by",
   "c",
+  "canister",
+  "caoted",
   "cap",
   "caps",
+  "capsul",
   "capsule",
   "capsules",
   "cartridge",
+  "chain",
   "chewable",
+  "chewabletablet",
   "claim",
   "claims",
+  "coantains",
+  "coatd",
+  "coate",
   "coated",
   "composition",
+  "conatains",
   "conatins",
   "concentrate",
   "concentrated",
+  "constituted",
+  "contaijns",
   "contain",
+  "containes",
   "containing",
   "contains",
+  "containss",
   "contais",
+  "contans",
   "content",
   "contents",
   "contians",
   "controlled",
+  "core",
+  "corresponds",
+  "correspondsto",
+  "cotains",
+  "coted",
   "cr",
   "cream",
+  "crystalline",
   "d",
   "delayed",
   "delivered",
   "delivers",
+  "diluent",
   "diluted",
   "directed",
+  "disintegrating",
+  "dispersable",
   "dispersible",
+  "dispersion",
+  "distilled",
   "dose",
   "doses",
+  "dpi",
   "dr",
   "drops",
   "dry",
   "ds",
   "e",
   "each",
+  "eacht",
+  "eatch",
+  "eavh",
   "ec",
   "effervescent",
   "elemental",
@@ -3234,6 +3978,7 @@
   "enteric",
   "eq",
   "eqt",
+  "equ",
   "equiv",
   "equivalent",
   "equivalents",
@@ -3241,10 +3986,19 @@
   "er",
   "eur",
   "extended",
+  "exteric",
   "f",
   "fc",
+  "fill",
   "filled",
   "film",
+  "filmtab",
+  "fim",
+  "flavor",
+  "flavored",
+  "flavour",
+  "flavoured",
+  "flim",
   "for",
   "form",
   "forms",
@@ -3254,16 +4008,21 @@
   "gel",
   "gelatin",
   "gelatine",
+  "glass",
   "gm",
   "gms",
+  "gram",
+  "grams",
   "granules",
   "h",
   "hard",
   "house",
+  "hpmc",
   "human",
   "i",
   "im",
   "immediate",
+  "immunizing",
   "in",
   "in-house",
   "infusion",
@@ -3276,9 +4035,12 @@
   "inn",
   "innovator",
   "innovators",
+  "innvoator",
+  "international",
   "intramuscular",
   "intravenous",
   "ip",
+  "ir",
   "is",
   "iu",
   "iv",
@@ -3288,21 +4050,35 @@
   "l",
   "la",
   "label",
+  "large",
   "layer",
   "layered",
+  "lecithin",
   "less",
+  "litre",
   "lozenge",
+  "lyophalized",
   "lyophilised",
   "lyophilized",
   "m",
   "manufacturer",
   "manufacturers",
+  "mask",
+  "masked",
   "mcg",
   "mean",
+  "medium",
   "meq",
   "metered",
   "mfg",
   "mg",
+  "mgbp",
+  "mgjp",
+  "mgusp",
+  "microgram",
+  "micrograms",
+  "micropellets",
+  "million",
   "miu",
   "ml",
   "mmol",
@@ -3310,6 +4086,7 @@
   "more",
   "mr",
   "mu",
+  "musp",
   "n",
   "nasal",
   "nebuliser",
@@ -3326,16 +4103,22 @@
   "ophthalmic",
   "or",
   "oral",
+  "orally",
+  "orange",
   "origin",
   "otic",
   "p",
   "pack",
   "packs",
+  "pallets",
   "pellets",
   "pen",
   "per",
   "pfs",
   "ph",
+  "pharmaceutical",
+  "pharmacopeia",
+  "pharmacopoeia",
   "potency",
   "powder",
   "pre",
@@ -3354,20 +4137,26 @@
   "quantity",
   "r",
   "rdna",
+  "ready",
   "recombinant",
   "reconstituted",
   "reconstitution",
+  "recostitution",
   "rectal",
   "release",
+  "released",
   "respirator",
   "rotacap",
   "rotacaps",
   "s",
   "sachet",
   "sc",
+  "secps",
   "single",
+  "small",
   "soft",
   "solution",
+  "solvent",
   "spces",
   "spec",
   "specification",
@@ -3379,8 +4168,12 @@
   "sterile",
   "sterilised",
   "sterilized",
+  "strawberry",
   "strength",
   "subcutaneous",
+  "substance",
+  "substence",
+  "sucrose",
   "sufficient",
   "sugar",
   "suspension",
@@ -3393,12 +4186,15 @@
   "tablet",
   "tablets",
   "tabs",
+  "taste",
   "teaspoonful",
   "than",
   "the",
   "to",
   "topical",
   "total",
+  "triglycerides",
+  "tube",
   "u",
   "ug",
   "uncoated",
@@ -3406,8 +4202,10 @@
   "units",
   "use",
   "usp",
+  "uspeq",
   "v",
   "vaginal",
+  "vail",
   "vial",
   "volume",
   "vv",
@@ -3423,23 +4221,39 @@
   "z"
  ],
  "ignore_phrases": [
-  "water for injection",
-  "water for injections",
+  "1 % hpmc dispersion",
+  "as 1 % hpmc",
+  "as 1 % hpmc dispersion",
+  "as per innovator",
+  "benzyl alcohol",
+  "blended with sodium bicarbonate",
+  "brand name change",
+  "buffered with sodium bicarbonate",
+  "co povidone",
+  "copovidone",
+  "element iron",
+  "elemental calcium",
+  "elemental iron",
+  "elemental magnesium",
+  "elemental zinc",
+  "eq to element iron",
+  "eq to elemental calcium",
+  "eq to elemental iron",
+  "eq to elemental zinc",
+  "equivalent to elemental calcium",
+  "equivalent to elemental iron",
+  "equivalent to elemental zinc",
+  "hpmc dispersion",
+  "in house",
+  "post registration approval",
+  "post registration variation",
+  "q s",
+  "sodium carbonate",
   "sterile water for injection",
   "water for inj",
-  "q s",
-  "as per innovator",
-  "in house",
-  "eq to elemental iron",
-  "equivalent to elemental iron",
-  "eq to elemental calcium",
-  "equivalent to elemental calcium",
-  "eq to elemental zinc",
-  "equivalent to elemental zinc",
-  "elemental iron",
-  "elemental calcium",
-  "elemental zinc",
-  "elemental magnesium"
+  "water for injection",
+  "water for injections",
+  "with l arginine"
  ],
  "dosage_forms": {
   "oral_solid": [

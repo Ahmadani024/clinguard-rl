@@ -400,11 +400,12 @@ def build(snapshot: Path, residue: int = 0) -> dict:
             f"filter (pip install english-words wordfreq): {exc}"
         ) from exc
     result = norm.build_formulary(header, records, vocab, baseline, norm.load_stopwords(), english,
-                                  norm.collect_corpus_lines())
+                                  norm.collect_corpus_lines(),
+                                  clinical_lines=norm.collect_corpus_lines(include_src=False))
     if residue:
         counts: dict[str, int] = {}
         for record in records:
-            parsed = norm.parse_composition(record["composition"], vocab)
+            parsed = norm.parse_composition(record["composition"], vocab, record["product_name"])
             for word in parsed.unexplained:
                 counts[word] = counts.get(word, 0) + 1
         top = sorted(counts.items(), key=lambda kv: -kv[1])[:residue]

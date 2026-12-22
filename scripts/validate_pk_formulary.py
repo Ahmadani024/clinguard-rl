@@ -122,8 +122,25 @@ def validate(rebuild: bool = False, runtime_path: Path = scrape.RUNTIME_FILE) ->
         english = None
         report.note("english-words / wordfreq are not installed: the general-dictionary part of the name "
                     "check was skipped (the stopword list, order vocabulary and shipped-text checks still ran)")
+    baseline_norm = {_normalize_for_match(k): k for k in baseline_doc}
+
+    def is_baseline_variant(key: str) -> bool:
+        # "cresar am" beside the benchmarked "cresar": kept so that the longer order is not read
+        # as the shorter brand; see build_formulary.
+        words = key.split(" ")
+        for size in range(len(words) - 1, 0, -1):
+            prefix = " ".join(words[:size])
+            if prefix in baseline_norm:
+                return norm.molecules_of(baseline_doc[baseline_norm[prefix]]["generics"]) != norm.molecules_of(added[key]["generics"])
+        return False
+
+    variants = {k for k in added if is_baseline_variant(k)}
+    if variants:
+        report.note(f"{len(variants)} added brands are longer forms of a benchmarked brand with other molecules "
+                    f"(for example {', '.join(sorted(variants)[:4])})")
     bad_names = {k: reason for k in added
-                 if (reason := norm.name_exclusion_reason(k, vocab, protected, stopwords, english))}
+                 if (reason := norm.name_exclusion_reason(k, vocab, protected, stopwords, english))
+                 and not (k in variants and "ordinary" in reason)}
     report.check(not bad_names, "added brands that fail the name collision filter",
                  [f"{k} ({r})" for k, r in bad_names.items()])
     if quarantine is not None:
@@ -143,7 +160,7 @@ def validate(rebuild: bool = False, runtime_path: Path = scrape.RUNTIME_FILE) ->
                     and entry.get("scraped_at") and entry.get("reg_numbers") and entry.get("composition_as_listed")):
                 incomplete.append(key)
                 continue
-            parsed = norm.parse_composition(entry["composition_as_listed"], vocab)
+            parsed = norm.parse_composition(entry["composition_as_listed"], vocab, entry.get("listed_under", ""))
             if key in added and (not parsed.ok or parsed.generics != added[key]["generics"]):
                 mismatch.append(key)
         report.check(not incomplete, "provenance entries without source, URL, time, registration or composition", incomplete)
@@ -155,6 +172,7 @@ def validate(rebuild: bool = False, runtime_path: Path = scrape.RUNTIME_FILE) ->
 
     # -- nothing shipped may match a new brand ---------------------------------
     corpus = norm.collect_corpus_lines()
+    clinical = set(norm.collect_corpus_lines(include_src=False))
     exact_hits, near_hits = {}, {}
     seen: set[str] = set()
     for line in corpus:
@@ -164,7 +182,7 @@ def validate(rebuild: bool = False, runtime_path: Path = scrape.RUNTIME_FILE) ->
         seen.add(text)
         spans = index.exact_spans(text)
         for _s, _e, brand in spans:
-            if brand in added:
+            if brand in added and (brand not in variants or line in clinical):
                 exact_hits.setdefault(brand, line[:70])
         for miss in index.scan_near_miss(text, tuple((s, e) for s, e, _b in spans)):
             if index.norm_brands.get(_normalize_for_match(miss["closest_brand"]), miss["closest_brand"]) in added:
@@ -191,7 +209,7 @@ def validate(rebuild: bool = False, runtime_path: Path = scrape.RUNTIME_FILE) ->
             name = norm.parse_product_name(record["product_name"], vocab)
             if not name.full_key:
                 continue
-            parsed = norm.parse_composition(record["composition"], vocab)
+            parsed = norm.parse_composition(record["composition"], vocab, record["product_name"])
             verdicts.setdefault(name.full_key, set()).add(tuple(parsed.generics) if parsed.ok else None)
         wrong = []
         for name, seen_compositions in verdicts.items():
@@ -210,7 +228,8 @@ def validate(rebuild: bool = False, runtime_path: Path = scrape.RUNTIME_FILE) ->
             if english is None:
                 report.check(False, "--rebuild needs english-words and wordfreq")
             else:
-                result = norm.build_formulary(header, records, vocab, baseline_doc, stopwords, english, corpus)
+                result = norm.build_formulary(header, records, vocab, baseline_doc, stopwords, english, corpus,
+                                              clinical_lines=norm.collect_corpus_lines(include_src=False))
                 report.check(result.runtime == runtime, "rebuilding from the snapshot gives a different formulary")
     else:
         report.note("no snapshot file: the product-name resolution check and --rebuild were skipped")
