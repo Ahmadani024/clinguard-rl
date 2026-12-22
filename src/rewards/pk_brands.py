@@ -59,6 +59,10 @@ def _load_formulary(path: Path = _DATA_FILE) -> tuple[dict, frozenset, dict, dic
             raise ValueError(f"cross-market collision {name!r} is incomplete")
         if entry["default_reading"] == "pakistan" and brands[name]["generics"] != list(other["generics"]):
             raise ValueError(f"cross-market collision {name!r} does not match its formulary entry")
+        if entry.get("hazard_rules") not in (None, "both") or (
+            entry.get("hazard_rules") == "both" and not entry.get("international", {}).get("generics")
+        ):
+            raise ValueError(f"cross-market collision {name!r} has an unusable hazard_rules setting")
         for reading in ("pakistan", "international"):
             block = entry.get(reading, {})
             if "route" in block and (
@@ -484,6 +488,11 @@ def resolve_pakistani_brands(text: str) -> dict:
             reading = _collision_reading(collision, norm, start, end)
             if reading != collision["default_reading"]:   # the order itself states the other product
                 meta = collision[reading]
+            if collision.get("hazard_rules") == "both":
+                # Reviewed decision: the brand is shown as the reading above, and the hazard
+                # rules also see the other register's molecules, so neither drug is missed.
+                other = "international" if reading == "pakistan" else "pakistan"
+                expanded_terms.extend(collision[other]["generics"])
         detected.append({
             "brand": brand.title(),
             "generics": meta["generics"],

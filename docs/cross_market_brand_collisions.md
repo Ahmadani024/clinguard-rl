@@ -37,7 +37,7 @@ Either side holds a molecule in a ClinGuard hazard class. The default reading ne
 
 | Brand | Pakistan: composition, maker, registration | US FDA: ingredients as printed | US FDA: product, labeler, NDC | Hazard-class molecule | Resolves to |
 |---|---|---|---|---|---|
-| Anacin | Ciprofloxacin; Zephyr Pharmatec (pvt) limited; DRAP 018781, 018782, 070748, 070749; printed as "Ciprofloxacin Hcl eq. to Ciprofloxacin … 500mg" | ASPIRIN, CAFFEINE | Anacin, Insight Pharmaceuticals LLC, NDC 63736-200 | aspirin (antiplatelet, FDA side) | Ciprofloxacin (DRAP listing) |
+| Anacin | Ciprofloxacin; Zephyr Pharmatec (pvt) limited; DRAP 018781, 018782, 070748, 070749; printed as "Ciprofloxacin Hcl eq. to Ciprofloxacin … 500mg" | ASPIRIN, CAFFEINE | Anacin, Insight Pharmaceuticals LLC, NDC 63736-200 | aspirin (antiplatelet, FDA side) | Ciprofloxacin (DRAP listing); the hazard rules for Aspirin + Caffeine are applied as well |
 | Lovenox | Levofloxacin; Don Valley; DRAP 069370, 069371 | ENOXAPARIN SODIUM | Lovenox, Sanofi-Aventis U.S. LLC, NDC 0075-0623 | enoxaparin (anticoagulant, FDA side) | Enoxaparin (benchmarked international reading); an oral order reads as Levofloxacin |
 | Qutenza | Quetiapine; Hiranis Pharmaceuticals Pvt. Ltd; DRAP 067133, 067134, 067135; printed as "Each film coated tablet contains: Quetiapine as Fumarate….25mg" | capsaicin (from the generic name line; the product is a kit) | Qutenza, Averitas Pharma Inc, NDC 72512-928 | quetiapine (qt_prolonging, Pakistan side) | Quetiapine (DRAP listing) |
 

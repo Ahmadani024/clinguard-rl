@@ -517,6 +517,8 @@ def load_reviewed_collisions(path: Path = COLLISIONS_FILE) -> dict[str, dict]:
             raise ValueError(f"collision entry {brand!r} has an unknown switch_route")
         if "caution" in entry and not str(entry["caution"]).strip():
             raise ValueError(f"collision entry {brand!r} has an empty caution text")
+        if entry.get("hazard_rules") not in (None, "both"):
+            raise ValueError(f"collision entry {brand!r} has an unknown hazard_rules value")
     return table
 
 

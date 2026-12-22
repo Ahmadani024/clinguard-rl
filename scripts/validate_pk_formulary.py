@@ -138,6 +138,10 @@ def validate(rebuild: bool = False, runtime_path: Path = scrape.RUNTIME_FILE) ->
     switching = sorted(k for k, v in collisions.items() if "route" in v["pakistan"] or "route" in v["international"])
     report.check(all(reviewed.get(k, {}).get("switch_route") for k in switching),
                  "a collision brand switches reading by route without a reviewed decision", switching)
+    both = sorted(k for k, v in collisions.items() if v.get("hazard_rules"))
+    report.check(all(collisions[k]["hazard_rules"] == "both" and reviewed.get(k, {}).get("hazard_rules") == "both"
+                     and collisions[k]["international"]["generics"] for k in both),
+                 "a collision brand applies both readings' hazard rules without a reviewed decision", both)
     report.check(all(str(v.get("caution", "")).strip() and v.get("tier") in (1, 2) for v in collisions.values()),
                  "a collision entry has no caution text or tier")
 

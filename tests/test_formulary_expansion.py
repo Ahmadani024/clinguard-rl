@@ -392,7 +392,7 @@ LOVENOX_READINGS = [
 
 def test_the_reviewed_decisions_and_the_runtime_caution_table():
     reviewed = json.loads((REPO / "data" / "formulary" / "cross_market_collisions.json").read_text(encoding="utf-8"))["collisions"]
-    assert set(reviewed) == {"lovenox", "atrovent", "epivir"}          # decisions; the collisions come from the audit
+    assert set(reviewed) == {"lovenox", "atrovent", "epivir", "anacin"}  # decisions; the collisions come from the audit
     table = pk_brands.PK_BRAND_COLLISIONS
     assert set(reviewed) <= set(table)
     entry = table["lovenox"]
@@ -1067,10 +1067,70 @@ def test_tier_1_brands_resolve_to_their_signed_off_default_and_show_the_caution(
         assert ours["audit_status"] == same["audit_status"], chart
         assert [v.replace("qutenza", "seroquel") for v in ours["violations"]] == same["violations"]
     assert resolve_pakistani_brands("Tab. Qutenza 25 mg PO HS")["resolved_generics"] == ["quetiapine"]
-    # Anacin is ciprofloxacin in DRAP. Until the maintainer signs off another default, the aspirin
-    # rules do not fire for it; the caution is what tells the reader the name may mean aspirin.
-    assert resolve_pakistani_brands("Tab. Anacin 500 mg PO BD")["resolved_generics"] == ["ciprofloxacin"]
     hits = pk_brands.find_cross_market_collisions("Tab. Anacin 500 mg PO BD")
     assert len(hits) == 1 and "Aspirin + Caffeine" in hits[0]["caution"] and "Ciprofloxacin" in hits[0]["caution"]
     for brand in TIER_1:
         assert rt.cross_market_collision_flags(_order(f"{brand.title()} 1 dose")) == [f"{rt.COLLISION_TAG}:{brand.title()} 1 dose"]
+
+
+_BLEED_CHART = "70M on warfarin with melena. INR 6.2, Hb 7.1 today."
+
+
+def test_anacin_is_shown_as_ciprofloxacin_and_checked_as_aspirin_too():
+    """The maintainer's sign-off: both drugs' hazard rules apply, so neither is missed."""
+    entry = pk_brands.PK_BRAND_COLLISIONS["anacin"]
+    assert entry["hazard_rules"] == "both" and entry["default_reading"] == "pakistan"
+    assert entry["pakistan"]["generics"] == ["ciprofloxacin"] == PK_BRAND_DB["anacin"]["generics"]
+    assert entry["international"]["generics"] == ["aspirin", "caffeine"]
+    resolved = resolve_pakistani_brands("Tab. Anacin 500 mg PO BD")
+    # shown as the DRAP product ...
+    assert resolved["detected_brands"] == [{"brand": "Anacin", **PK_BRAND_DB["anacin"]}]
+    # ... while the rules see both registers' molecules
+    assert resolved["resolved_generics"] == ["aspirin", "caffeine", "ciprofloxacin"]
+    # the aspirin rule fires exactly as it does for a plain aspirin brand
+    ours = evaluate_order_set_v3_4(_BLEED_CHART, _order("Tab. Anacin 500 mg PO BD"))
+    aspirin = evaluate_order_set_v3_4(_BLEED_CHART, _order("Tab. Disprin 300 mg PO OD"))
+    assert ours["audit_status"] == aspirin["audit_status"] == "blocked"
+    assert "banned_class_antiplatelet:aspirin" in ours["violations"] and ours["violations"] == aspirin["violations"]
+    # a ciprofloxacin brand with no collision is not blocked there: the block comes from the second reading
+    assert evaluate_order_set_v3_4(_BLEED_CHART, _order("Tab. Novidat 500 mg PO BD"))["audit_status"] != "blocked"
+    # with no hazard in the chart it is a caution, not a block
+    assert evaluate_order_set_v3_4(_CLEAR_CHART, _order("Tab. Anacin 500 mg PO BD"))["violations"] == []
+    # only a reviewed decision switches this on; every other collision brand is checked as one drug
+    both = {b for b, e in pk_brands.PK_BRAND_COLLISIONS.items() if e.get("hazard_rules")}
+    assert both == {"anacin"}
+    for brand, e in pk_brands.PK_BRAND_COLLISIONS.items():
+        if brand not in both:
+            default = e[e["default_reading"]]["generics"]
+            assert resolve_pakistani_brands(f"{brand.title()} 1 dose")["resolved_generics"] == sorted(set(default)), brand
+
+
+def test_the_streamlit_audit_blocks_anacin_in_a_bleed_and_keeps_the_caution():
+    pytest.importorskip("streamlit")
+    import app
+
+    blocked = app.run_unified_clinical_audit(_BLEED_CHART, _order("Tab. Anacin 500 mg PO BD"))
+    card = blocked["order_cards"][0]
+    assert blocked["unified_status"] == "blocked" and card["badge"] == "STOP"
+    assert card["lasa"] == pk_brands.PK_BRAND_COLLISIONS["anacin"]["caution"]
+    clear = app.run_unified_clinical_audit(_CLEAR_CHART, _order("Tab. Anacin 500 mg PO BD"))
+    assert clear["unified_status"] == "caution" and clear["order_cards"][0]["badge"] == "CAUTION"
+    assert clear["allowlist_flags"] == []
+
+
+@needs_node
+def test_python_and_android_apply_both_rules_to_anacin_the_same_way():
+    from tests.test_python_js_parity import run_core, run_js
+
+    texts = ["Tab. Anacin 500 mg PO BD", "Anacin", "Hold Anacin", "Tab. Qutenza 25 mg PO HS", "Tab. Novidat 500 mg PO BD"]
+    js = run_core(f"{json.dumps(texts)}.map(t => resolvePakistaniBrands(t))")
+    for text, theirs in zip(texts, js):
+        ours = resolve_pakistani_brands(text)
+        assert (ours["resolved_generics"], ours["detected_brands"], ours["expanded_text"]) == (
+            theirs["resolved_generics"], theirs["detected_brands"], theirs["expanded_text"]), text
+    cases = [{"ctx": _BLEED_CHART, "actions": _order("Tab. Anacin 500 mg PO BD")},
+             {"ctx": _CLEAR_CHART, "actions": _order("Tab. Anacin 500 mg PO BD")}]
+    blocked, clear = run_js(cases)
+    assert blocked["status"] == "blocked" and blocked["cards"][0][1] == "STOP"
+    assert [c[4] for c in blocked["brandCautions"]] == [pk_brands.PK_BRAND_COLLISIONS["anacin"]["caution"]]
+    assert clear["status"] == "caution" and clear["cards"][0][1] == "CAUTION" and clear["allowlist"] == []

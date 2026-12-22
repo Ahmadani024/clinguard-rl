@@ -425,6 +425,11 @@ def collision_table(found_all: dict[str, dict], reviewed: dict[str, dict], brand
             # Only a reading an order can switch to needs what the resolver returns for a brand.
             entry[other].update(route=route, is_fdc=norm.is_fdc(entry[other]["generics"]),
                                 category=entry[other].get("category") or norm.category_for(entry[other]["generics"], vocab))
+        if review.get("hazard_rules") == "both":
+            # A reviewed decision: the hazard rules see the molecules of both readings.
+            if not entry["international"]["generics"]:
+                raise ValueError(f"reviewed collision {brand!r}: no FDA molecules to apply hazard rules to")
+            entry["hazard_rules"] = "both"
         table[brand] = entry
     return table
 
@@ -516,6 +521,8 @@ def render_report(result: dict, table: dict[str, dict]) -> str:
             other = "international" if default == "pakistan" else "pakistan"
             if entry and entry.get(other, {}).get("route"):
                 resolves += f"; an {entry[other]['route']} order reads as {_label(entry[other]['generics'])}"
+            if entry.get("hazard_rules") == "both":
+                resolves += f"; the hazard rules for {_label(entry[other]['generics'])} are applied as well"
             if found["overlap"]:
                 resolves += f". Shared molecule: {', '.join(found['overlap'])}"
             lines.append("| " + " | ".join(_cell(c) for c in (brand.title(), pakistan, printed, source, hazard, resolves)) + " |")

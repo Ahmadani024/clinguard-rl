@@ -179,7 +179,11 @@ brand name in the formulary is now compared with the FDA's National Drug Code di
   Streamlit and the Android app. The sentence is assembled from the two registers' own strings
   (DRAP molecules and maker, FDA molecules and labeler); Lovenox keeps the maintainer's
   sentence. Each resolves to the DRAP listing, except Lovenox (benchmarked as enoxaparin) and
-  the inhaled Atrovent. `data/formulary/cross_market_collisions.json` now holds only the
+  the inhaled Atrovent.
+- **Anacin, by the maintainer's sign-off, is checked as both drugs.** It is shown as
+  ciprofloxacin, as DRAP lists it, and the hazard rules also see the FDA-listed aspirin +
+  caffeine, so an aspirin contraindication (for example active bleeding) blocks it exactly as it
+  blocks a plain aspirin brand. `data/formulary/cross_market_collisions.json` now holds only the
   reviewed decisions; the build refuses a decision the two registers do not bear out.
 - **Limits.** The directory lists US-marketed products only. A collision with a brand sold
   elsewhere but not in the US is not found, 6,625 names are not in the directory at all, only
@@ -320,8 +324,7 @@ and a trainer run.
 1. **Allowlist.** Which of the newly seen molecules the hospital allowlist and the rule engine
    should cover; until then their brands carry the "no safety rules" line.
 2. **More sources.** Brands outside DRAP's price index need a second source and its terms checked.
-3. **Tier 1 defaults.** Anacin (ciprofloxacin in DRAP, aspirin + caffeine in the FDA directory)
-   and Qutenza (quetiapine in DRAP, capsaicin in the FDA directory) resolve to the DRAP listing
-   until the maintainer signs off a default. For Anacin that means the aspirin rules do not fire.
+3. **Qutenza.** Quetiapine in DRAP, capsaicin in the FDA directory. It resolves to quetiapine, the
+   side with the hazard-class molecule; the maintainer has not yet said otherwise.
 4. **Other markets.** The audit covers the US only. A second register (for example the UK or
    the EU) would catch names the FDA directory does not hold.

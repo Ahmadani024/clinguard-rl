@@ -1736,6 +1736,11 @@
             const alt = collision[reading];
             meta = { generics: alt.generics, manufacturer: alt.manufacturer, is_fdc: alt.is_fdc, category: alt.category };
           }
+          if (collision.hazard_rules === "both") {
+            // Reviewed decision: shown as the reading above, and the hazard rules also see the
+            // other register's molecules, so neither drug is missed.
+            expandedTerms.push(...collision[reading === "pakistan" ? "international" : "pakistan"].generics);
+          }
         }
         detected.push({ brand: titleCase(brand), ...meta });
         expandedTerms.push(...meta.generics);
