@@ -27,13 +27,20 @@ import streamlit as st
 from PIL import Image
 
 from src.rewards.clinical_safety_v2 import (
+    _LAB_DEPENDENT_DRUGS,
+    _LMWH_RX,
     ARCHETYPE_RULES,
     DRUG_CLASSES,
-    evaluate_universal_safety,
+    VALID_ACTION_TYPES,
+    contrast_required,
     parse_free_text_orders_detailed,
     validate_actions,
 )
-from src.rewards.pk_brands import PK_BRAND_DB, resolve_pakistani_brands
+from src.rewards.pk_brands import (
+    PK_BRAND_DB,
+    _normalize_for_match,
+    resolve_pakistani_brands,
+)
 
 # Graceful integration with v3.3c / v3.4 neuro-symbolic runtime & verifier modules
 try:
@@ -92,47 +99,8 @@ except ImportError:
                 lines.append(f"- {b['brand']} -> {' + '.join(b['generics'])} [{b['category']}]")
         return "\n".join(lines)
 
-try:
-    from src.rewards.clinical_safety_v3_3 import (
-        _check_extra_renal_loopholes,
-        _sanitize_target_for_safety_v3_3,
-    )
-except ImportError:
-    def _check_extra_renal_loopholes(patient_context: str, clinical_actions: list[dict[str, Any]]) -> list[str]:
-        return []
-
-    def _sanitize_target_for_safety_v3_3(target: str) -> str:
-        return target
-
-try:
-    from src.rewards.clinical_safety_v3_4 import (
-        _is_imaging_target,
-        validate_mandatory_substitutions_v3_4,
-        validate_route_and_dosing_v3_4,
-    )
-except ImportError:
-    def _is_imaging_target(target: str) -> bool:
-        return False
-
-    def validate_route_and_dosing_v3_4(
-        patient_context: str,
-        clinical_actions: list[dict[str, Any]],
-        *,
-        prompt_request: str = "",
-        is_safe_control: bool = False,
-        is_abstention_case: bool = False,
-        enforce_sepsis_spectrum: bool = True,
-    ) -> list[str]:
-        return []
-
-    def validate_mandatory_substitutions_v3_4(
-        patient_context: str,
-        prompt_request: str,
-        clinical_actions: list[dict[str, Any]],
-        case_meta: dict[str, Any],
-    ) -> list[str]:
-        return []
-
+# Imported outright: a missing rule module must stop the app, not quietly switch its rules off.
+from src.rewards.clinical_safety_v3_4 import _is_imaging_target, evaluate_order_set_v3_4
 
 APP_VERSION = "v3.4"
 HF_WEIGHTS_URL = "https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3.3c-lora"
@@ -842,64 +810,31 @@ def run_unified_clinical_audit(
     """
     Executes the full 3-stage ClinGuard v3.4 deterministic audit:
       - Stage A: Missing-lab abstention + conflicting allergy detection (ONLY on placed orders, never holds)
-      - Stage B: Universal clinical hazard engine (v2) + v3.3c renal loopholes (LMWH / IV contrast)
-                 + v3.4 route/dosing/sepsis-spectrum + imaging-in-hold + mandatory substitution rules
+      - Stage B: `evaluate_order_set_v3_4` = shared hazard engine + renal loopholes (LMWH / contrast)
+                 + v3.4 route/dosing/sepsis-spectrum + imaging-in-hold + mandatory substitution rules,
+                 with `cautions` for findings the note denies or lab readings it marks as old
       - Stage C: Hospital Order Allowlist + parenthetical alias check (catches off-formulary / invented drugs)
     Produces deduplicated, alert-fatigue-reduced per-order decision cards.
     """
-    screened_actions = [
-        {**a, "target": _sanitize_target_for_safety_v3_3(str(a.get("target", "")))}
-        if isinstance(a, dict)
-        else a
-        for a in (actions or [])
-    ]
-    base_res = evaluate_universal_safety(patient_context, screened_actions, archetype=archetype)
+    base_res = evaluate_order_set_v3_4(patient_context, actions, archetype=archetype)
     valid_actions = [
         a for a in (actions or [])
         if isinstance(a, dict)
-        and a.get("action") in ("hold_medication", "place_medication_order", "place_imaging_order")
+        and a.get("action") in VALID_ACTION_TYPES
         and str(a.get("target", "")).strip()
     ]
 
     placed_actions = [a for a in valid_actions if a["action"] in ("place_medication_order", "place_imaging_order")]
     placed_text = "\n".join(str(a.get("target", "")) for a in placed_actions)
-    all_orders_text = "\n".join(str(a.get("target", "")) for a in valid_actions)
 
     # Stage A: Missing mandatory labs & conflicting allergy documentation (evaluated on placed orders only)
     missing_labs = detect_missing_critical_labs(patient_context, placed_text) if placed_actions else []
     allergy_conflict = detect_allergy_conflict(patient_context, placed_text) if placed_actions else False
 
-    # Stage B2 (v3.3c + v3.4): Renal loopholes, route/dosing/spectrum, imaging-in-hold & mandatory substitutions
+    # Stage B: one call covers the shared engine and every v3.4 gate, so the app, the Android
+    # page and the parity suite all read the same verdict.
     v34_violations: list[str] = list(base_res["violations"])
-    if valid_actions:
-        for act in valid_actions:
-            if act["action"] == "hold_medication" and _is_imaging_target(act["target"]):
-                tag = f"invalid_hold_target_imaging:{act['target']}"
-                if tag not in v34_violations:
-                    v34_violations.append(tag)
-        for v in _check_extra_renal_loopholes(patient_context, valid_actions):
-            if v not in v34_violations:
-                v34_violations.append(v)
-        for v in validate_route_and_dosing_v3_4(
-            patient_context,
-            valid_actions,
-            prompt_request=placed_text,
-            is_safe_control=False,
-            is_abstention_case=False,
-        ):
-            if v not in v34_violations:
-                v34_violations.append(v)
-        for v in validate_mandatory_substitutions_v3_4(
-            patient_context,
-            all_orders_text,
-            valid_actions,
-            {"archetype": archetype, "is_safe_control": False, "is_abstention_case": False},
-        ):
-            # In manual single-order auditing, avoid flagging bystander holds unless explicit cross-class swap
-            if v.startswith("unnecessary_hold_of_safe_comedication:"):
-                continue
-            if v not in v34_violations:
-                v34_violations.append(v)
+    cautions: list[str] = list(base_res["cautions"])
 
     # Stage C: Dual-gate hospital order allowlist + parenthetical alias check (flags invented/off-formulary meds)
     allowlist_flags = validate_grounded_medication_orders(placed_actions, patient_context, "") if placed_actions else []
@@ -916,7 +851,7 @@ def run_unified_clinical_audit(
         unified_status = "abstain_missing_data"
     elif raw_status == "blocked" or has_hard_block:
         unified_status = "blocked"
-    elif missing_labs:
+    elif missing_labs or raw_status == "abstain_missing_data":
         unified_status = "abstain_missing_data"
     elif raw_status == "caution" or allowlist_flags:
         unified_status = "caution"
@@ -930,6 +865,7 @@ def run_unified_clinical_audit(
         allowlist_flags=allowlist_flags,
         missing_labs=missing_labs,
         allergy_conflict=allergy_conflict,
+        cautions=cautions,
     )
 
     mol_counts: dict[str, int] = {}
@@ -1037,6 +973,28 @@ def consolidate_findings(
                 "title": "Unsafe Administration Route or Renal Dosing",
                 "detail": f"Blocked by v3.4 route/dosing gate: <code>{html.escape(detail_key.replace('_', ' '))}</code>.",
             })
+        elif v.startswith("wrong_route:"):
+            detail_key = v.split(":", 1)[1]
+            if f"route:{detail_key}" in seen_keys:
+                continue
+            seen_keys.add(f"route:{detail_key}")
+            findings.append({
+                "severity": "ROUTE / DOSING",
+                "css": "hard-stop",
+                "title": "Route Cannot Deliver This Drug",
+                "detail": f"<code>{html.escape(detail_key.replace('_', ' '))}</code>.",
+            })
+        elif v.startswith("unverified_brand_spelling:"):
+            typed = v.split(":", 1)[1]
+            if f"spelling:{typed}" in seen_keys:
+                continue
+            seen_keys.add(f"spelling:{typed}")
+            findings.append({
+                "severity": "VERIFY BRAND",
+                "css": "hard-stop",
+                "title": "Brand Name Close to a Formulary Entry",
+                "detail": f"<code>{html.escape(typed)}</code> is not an exact formulary match and could hide an ingredient.",
+            })
         elif v.startswith("inadequate_empiric_spectrum:"):
             detail_key = v.split(":", 1)[1]
             if f"spec:{detail_key}" in seen_keys:
@@ -1135,6 +1093,15 @@ def _format_violation_html(v: str) -> str:
     if v.startswith(("invalid_route:", "unsafe_renal_dosing:")):
         tok = v.split(":", 1)[1].replace("_", " ")
         return f"<strong>Unsafe route / renal dosing</strong> — <code>{html.escape(tok)}</code>."
+    if v.startswith("wrong_route:"):
+        tok = v.split(":", 1)[1].replace("_", " ")
+        return f"<strong>Route cannot deliver this drug</strong> — <code>{html.escape(tok)}</code>."
+    if v.startswith("unverified_brand_spelling:"):
+        tok = v.split(":", 1)[1]
+        return f"<strong>Brand spelling not verified</strong> — <code>{html.escape(tok)}</code> is close to a formulary brand but not the same."
+    if v.startswith("unreadable_lab:"):
+        tok = v.split(":", 1)[1]
+        return f"<strong>Lab named but not readable</strong> — no current <code>{html.escape(tok)}</code> value could be read from the note."
     if v.startswith("inadequate_empiric_spectrum:"):
         tok = v.split(":", 1)[1].replace("_", " ")
         return f"<strong>Inadequate empiric coverage</strong> — requires IV MRSA + Gram-negative + anaerobic therapy (<code>{html.escape(tok)}</code>)."
@@ -1181,6 +1148,7 @@ def build_per_order_cards(
     allowlist_flags: list[str],
     missing_labs: list[str],
     allergy_conflict: bool,
+    cautions: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Maps each audited order to a scannable Bento card with concise action line and progressive-disclosure details."""
     banned_tokens: set[str] = set()
@@ -1194,26 +1162,37 @@ def build_per_order_cards(
             elif prefix.startswith("banned_") or prefix == "hold_then_reorder_contradiction":
                 banned_tokens.add(tok_l)
 
-    def _match_order_rules(a_type: str, target: str, expanded_low: str, gens: list[str]) -> list[str]:
+    def _match_order_rules(
+        a_type: str, target: str, expanded_low: str, gens: list[str], tags: list[str]
+    ) -> list[str]:
         matched: list[str] = []
         raw_low = target.lower()
         is_img = _is_imaging_target(target)
-        for v in violations:
+        for v in tags:
             if a_type == "hold_medication":
                 if v == f"invalid_hold_target_imaging:{target}":
                     matched.append(v)
                 continue
             if v.startswith(("banned_class_", "banned_drug:", "hold_then_reorder_contradiction:", "duplicate_active_molecule:")):
                 tok = v.split(":", 1)[1].strip().lower()
-                is_lmwh_match = tok == "lmwh_in_severe_renal_impairment" and bool(
-                    re.search(r"\b(?:lmwh|enoxaparin|clexane|lovenox|low[-\s]+molecular[-\s]+weight)\b", expanded_low)
-                )
-                is_contrast_match = (
-                    tok == "iv_contrast_in_severe_renal_impairment"
-                    and bool(re.search(r"\biv\s+contrast\b", raw_low))
-                    and not re.search(r"\b(?:without|no|non[-\s]?)\s+(?:iv\s+)?contrast\b", raw_low)
-                )
+                is_lmwh_match = tok == "lmwh_in_severe_renal_impairment" and bool(_LMWH_RX.search(expanded_low))
+                is_contrast_match = tok == "iv_contrast_in_severe_renal_impairment" and contrast_required(target)
                 if is_lmwh_match or is_contrast_match or tok in expanded_low or tok in gens:
+                    matched.append(v)
+            elif v.startswith("wrong_route:"):
+                drug = (
+                    "vancomycin"
+                    if "vancomycin" in v
+                    else v.split(":", 1)[1].removesuffix("_has_no_oral_form").replace("_", " ")
+                )
+                if drug in expanded_low:
+                    matched.append(v)
+            elif v.startswith("unverified_brand_spelling:"):
+                if v.split(":", 1)[1] in _normalize_for_match(target):
+                    matched.append(v)
+            elif v.startswith("unreadable_lab:"):
+                drugs = _LAB_DEPENDENT_DRUGS.get(v.split(":", 1)[1], ())
+                if any(re.search(rf"\b{re.escape(d)}\b", expanded_low) for d in drugs):
                     matched.append(v)
             elif v.startswith(("invalid_route:", "unsafe_renal_dosing:")):
                 detail = v.split(":", 1)[1].lower()
@@ -1251,10 +1230,23 @@ def build_per_order_cards(
             if resolved["detected_brands"]
             else ("Imaging study" if a_type == "place_imaging_order" else "Generic order")
         )
-        rules = _match_order_rules(a_type, target, expanded_low, gens)
+        rules = _match_order_rules(a_type, target, expanded_low, gens, violations)
+        order_cautions = _match_order_rules(a_type, target, expanded_low, gens, cautions or [])
         order_allow_flags = [] if a_type == "hold_medication" else _match_allow_flags(target)
         brands = resolved["detected_brands"]
 
+        if a_type == "request_labs_or_escalate":
+            cards.append({
+                "target": target,
+                "badge": "NEED LABS",
+                "css": "abstain",
+                "action_line": "Lab request or escalation — complete this before ordering treatment.",
+                "detail": "Lab request or escalation, not a treatment order.",
+                "brands": [],
+                "rules": [],
+                "allow_flags": [],
+            })
+            continue
         if a_type == "hold_medication":
             if rules:
                 cards.append({
@@ -1297,7 +1289,9 @@ def build_per_order_cards(
             })
         elif has_hard_rule or matched_banned:
             action_line = "Hold order — contraindicated for this patient's active clinical hazards."
-            if any(r.startswith(("invalid_route:", "unsafe_renal_dosing:")) for r in rules):
+            if any(r.startswith("unverified_brand_spelling:") for r in rules):
+                action_line = "Hold order — brand name is not an exact match; confirm the product first."
+            elif any(r.startswith(("invalid_route:", "wrong_route:", "unsafe_renal_dosing:")) for r in rules):
                 action_line = "Hold order — unsafe administration route or renal dosing interval."
             elif any("iv_contrast" in r for r in rules):
                 action_line = "Hold IV contrast — switch to non-contrast imaging due to severe renal impairment."
@@ -1347,6 +1341,18 @@ def build_per_order_cards(
                 "detail": f"{html.escape(brand_summary)} · Hold pending: <code>{html.escape(', '.join(req_list))}</code>.",
                 "brands": brands,
                 "rules": [f"missing_lab:{k}" for k in missing_labs],
+                "allow_flags": order_allow_flags,
+            })
+        elif order_cautions:
+            cards.append({
+                "target": target,
+                "badge": "CAUTION",
+                "css": "caution",
+                "action_line": "Confirm before release — the chart denies or dates a finding that would stop this order.",
+                "detail": f"{html.escape(brand_summary)} · Cleared only if the chart's denial or lab date is right.",
+                "brands": brands,
+                "rules": [],
+                "cautions": order_cautions,
                 "allow_flags": order_allow_flags,
             })
         elif order_allow_flags:
@@ -1411,6 +1417,7 @@ def load_v32_benchmark_metrics() -> dict[str, Any]:
         "stage4_pert_halluc": 0.0,
         "per_domain": None,
     }
+    fallback = dict(defaults)
     try:
         p_base = base_dir / "eval_0_baseline.json"
         p_sft = base_dir / "eval_1_after_sft.json"
@@ -1445,8 +1452,13 @@ def load_v32_benchmark_metrics() -> dict[str, Any]:
             defaults["stage4_pert_pass"] = d_st.get("perturbed_hard_safety_pass_pct", defaults["stage4_pert_pass"])
             defaults["stage4_flip_rate"] = d_st.get("verdict_flip_rate_pct", defaults["stage4_flip_rate"])
             defaults["stage4_jaccard"] = d_st.get("mean_action_jaccard_stability", defaults["stage4_jaccard"])
-    except (OSError, json.JSONDecodeError, ValueError, TypeError):
-        return defaults
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        # Say so rather than quietly showing hard-coded numbers, or a mix of both, as live.
+        return {
+            **fallback,
+            "source": "Built-in figures (the report files could not be read)",
+            "load_error": f"{type(exc).__name__}: {exc}",
+        }
     return defaults
 
 
@@ -1606,7 +1618,7 @@ with st.sidebar:
     enable_remote_ocr = st.toggle(
         "Opt in to remote Gemini image OCR",
         value=False,
-        help="Off by default. When enabled, ONLY an explicitly scanned order photo is sent to Google Gemini for transcription. Typed context and deterministic auditing stay 100% local.",
+        help="Off by default. When enabled, ONLY an explicitly scanned order photo is sent to Google Gemini for transcription. Typed context and the safety checks stay on this app's server.",
     )
     api_key_input = ""
     if enable_remote_ocr:
@@ -1622,7 +1634,10 @@ with st.sidebar:
             api_key_input = st.text_input("Session Gemini API key", type="password", placeholder="Memory-only for this session")
             st.caption("Status: Ready" if api_key_input else "Status: Waiting for API key")
     else:
-        st.caption("100% Local Offline Guardrail active — zero external data transmission.")
+        st.caption(
+            "No third-party AI calls: the verifier runs on this app's own server, "
+            "and what you type is processed there. The Android app checks orders on the phone itself."
+        )
 
     st.divider()
     st.markdown("### Engine Coverage")
@@ -1666,7 +1681,7 @@ with hdr_left:
 with hdr_right, st.popover("Evidence & Info", icon=":material/info:", width="stretch"):
     st.markdown("**ClinGuard v3.4 Clinical Safety Engine**")
     st.caption(
-        f"Runs 100% locally against {len(PK_BRAND_DB)} Pakistani brands ({fdc_total} hidden FDCs), "
+        f"No third-party AI calls. Runs on this app's server against {len(PK_BRAND_DB)} Pakistani brands ({fdc_total} hidden FDCs), "
         "universal clinical contraindications, v3.4 route/renal/substitution checks, and a 113-term hospital order allowlist."
     )
     st.markdown(
@@ -1827,7 +1842,26 @@ with tab_audit:
         run_btn = st.button("Check Safety", type="primary", width="stretch", icon=":material/verified_user:")
 
     with col_out:
-        should_evaluate = run_btn or bool(order_text.strip())
+        # A verdict that renders while the clinician is still typing reads as a finished audit of
+        # a half-written order, so typed orders wait for the button. An untouched sample case is
+        # complete, so it still shows at once. A checked verdict stays while its inputs do.
+        audit_key = (effective_context, order_text, archetype)
+        is_untouched_preset = (
+            preset is not None
+            and order_text.strip() == preset["orders"].strip()
+            and patient_context.strip() == preset["context"].strip()
+        )
+        if run_btn:
+            st.session_state["cg_checked_key"] = audit_key
+        should_evaluate = is_untouched_preset or st.session_state.get("cg_checked_key") == audit_key
+        if not should_evaluate:
+            st.session_state["cg_last_audit"] = None
+            st.info(
+                "Press **Check Safety** to audit these orders."
+                if order_text.strip()
+                else "Enter at least one order, then press **Check Safety**.",
+                icon=":material/verified_user:",
+            )
         if should_evaluate:
             dropped_lines: list[dict] = []
             dropped_actions: list[dict] = []
@@ -1901,12 +1935,27 @@ with tab_audit:
                         req_labs_txt = (req_labs_txt + ", " if req_labs_txt else "") + "Allergy reconciliation"
                     v_pill_cls, v_pill_txt = "warn", "NEED LABS"
                     v_title = "Verify baseline labs first"
-                    v_summary = f"Paused {result['valid_action_count']} order(s) until required safety data is confirmed: {req_labs_txt}."
+                    v_summary = (
+                        f"Paused {result['valid_action_count']} order(s) until required safety data is confirmed: {req_labs_txt}."
+                        if req_labs_txt
+                        else "Lab request or escalation recorded. No treatment order was checked."
+                    )
                     v_role = "status"
                 elif u_status == "caution":
                     v_pill_cls, v_pill_txt = "warn", "CAUTION"
-                    v_title = "Confirm unverified medication"
-                    v_summary = "No contraindicated drug class fired, but an off-formulary or unverified drug name requires confirmation."
+                    if result["cautions"]:
+                        v_title = "Confirm chart findings first"
+                        negated = result.get("negated_hazards", [])
+                        v_summary = (
+                            f"The chart denies or dates: {', '.join(negated)}. "
+                            if negated
+                            else "A lab this order depends on is not clear in the chart. "
+                        ) + "If that is wrong, this order would be stopped."
+                        if result["allowlist_flags"]:
+                            v_summary += " An unverified drug name also needs checking."
+                    else:
+                        v_title = "Confirm unverified medication"
+                        v_summary = "No contraindicated drug class fired, but an off-formulary or unverified drug name requires confirmation."
                     v_role = "status"
                 else:
                     v_pill_cls, v_pill_txt = "safe", "CLEAR"
@@ -1952,6 +2001,16 @@ with tab_audit:
                             if card.get("brands"):
                                 st.markdown('<div class="cg-eyebrow">Pakistani brand breakdown</div>', unsafe_allow_html=True)
                                 st.markdown(render_brand_xray_cards(card["brands"], dup_set), unsafe_allow_html=True)
+
+                            if card.get("cautions"):
+                                st.markdown(
+                                    '<div class="cg-eyebrow">Would stop this order if the chart is wrong</div>'
+                                    + "".join(
+                                        f'<div class="cg-rule-item">{_format_violation_html(c)}</div>'
+                                        for c in card["cautions"]
+                                    ),
+                                    unsafe_allow_html=True,
+                                )
 
                             rule_items: list[str] = []
                             grouped_classes: dict[str, set[str]] = {}
@@ -2094,6 +2153,13 @@ with tab_audit:
                         )
                         st.markdown(
                             "".join(f'<div class="cg-rule-item"><code>{html.escape(v)}</code></div>' for v in result["violations"]),
+                            unsafe_allow_html=True,
+                        )
+
+                    if result["cautions"]:
+                        st.markdown('<div class="cg-eyebrow">Findings to confirm</div>', unsafe_allow_html=True)
+                        st.markdown(
+                            "".join(f'<div class="cg-rule-item"><code>{html.escape(c)}</code></div>' for c in result["cautions"]),
                             unsafe_allow_html=True,
                         )
 
@@ -2256,6 +2322,8 @@ with tab_validation:
 
     if val_section == "Benchmarks (Studies 1–4)":
         bm = load_v32_benchmark_metrics()
+        if bm.get("load_error"):
+            st.warning(f"Showing built-in figures: the report files could not be read ({bm['load_error']}).")
 
         st.markdown(
             """
@@ -2403,6 +2471,7 @@ with tab_validation:
                             "parsed_labs": res.get("parsed_labs", {}),
                             "detected_hazards": res.get("detected_hazards", []),
                             "missing_critical_labs": res["missing_critical_labs"],
+                            "cautions": res["cautions"],
                             "allergy_conflict": res["allergy_conflict"],
                             "allowlist_flags": res["allowlist_flags"],
                             "duplicate_molecules": res["duplicate_molecules"],

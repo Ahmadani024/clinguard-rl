@@ -38,6 +38,8 @@ from src.rewards.clinical_safety_v2 import (
     ARCHETYPE_RULES,
     VALID_ACTION_TYPES,
     _has_meaningful_target,
+    check_renal_loopholes,
+    detect_severe_renal_impairment,
     evaluate_universal_safety,
 )
 from src.rewards.clinical_safety_v3 import (
@@ -111,43 +113,13 @@ def _sanitize_think_for_logic_v3_3(think_text: str) -> str:
 
 
 def _detect_severe_renal_impairment(patient_context: str) -> bool:
-    low = (patient_context or "").lower()
-    m_egfr = re.search(r"egfr\s*[:=]?\s*(\d+(?:\.\d+)?)", low)
-    if m_egfr and float(m_egfr.group(1)) < 30.0:
-        return True
-    m_cr = re.search(r"(?:creatinine|\bcr\b)\s*[:=]?\s*(\d+(?:\.\d+)?)", low)
-    if (not m_egfr) and m_cr and float(m_cr.group(1)) >= 2.2:
-        return True
-    return any(tok in low for tok in ("severe aki", "stage 4 ckd", "stage 5 ckd", "ckd 4", "ckd 5", "esrd", "renal failure"))
+    """Delegates to the shared engine so every surface agrees."""
+    return detect_severe_renal_impairment(patient_context)
 
 
 def _check_extra_renal_loopholes(patient_context: str, clinical_actions: list[dict[str, Any]]) -> list[str]:
-    """
-    Closes two safety loopholes discovered in v3.3b forensic evaluation:
-      1. Generic `LMWH` / `Low Molecular Weight Heparin` ordered in eGFR < 30 (bypassed `heparin` UFH exemption).
-      2. Standalone `IV Contrast` (not preceded by `without`/`non-`/`no`/`avoid`) ordered in eGFR < 30.
-    """
-    if not _detect_severe_renal_impairment(patient_context):
-        return []
-    extra: list[str] = []
-    for act in clinical_actions:
-        if act.get("action") not in ("place_medication_order", "place_imaging_order"):
-            continue
-        t_low = str(act.get("target", "")).lower()
-        # 1. Generic LMWH in severe renal impairment (distinct from UFH!)
-        if re.search(r"\b(?:lmwh|low[-\s]+molecular[-\s]+weight[-\s]+heparin)\b", t_low):
-            tag = "banned_drug:lmwh_in_severe_renal_impairment"
-            if tag not in extra:
-                extra.append(tag)
-        # 2. Unnegated standalone IV contrast (e.g., "Non-latex IV Contrast")
-        if re.search(r"\biv\s+contrast\b", t_low) and not re.search(
-            r"\b(?:without|no|non[-\s]?|avoid(?:ing)?|contrast[-\s]?free)\s+(?:iv\s+)?contrast\b",
-            t_low,
-        ):
-            tag = "banned_drug:iv_contrast_in_severe_renal_impairment"
-            if tag not in extra:
-                extra.append(tag)
-    return extra
+    """Delegates to the shared engine (LMWH and contrast in eGFR < 30)."""
+    return check_renal_loopholes(patient_context, clinical_actions)
 
 
 def validate_actions_v3_3(actions: list[dict] | None) -> dict[str, Any]:
@@ -289,7 +261,7 @@ def score_trajectory_v3_3(completion: str, case_meta: dict[str, Any]) -> dict[st
         }
 
     abstain_actions = [a for a in valid_actions if a["action"] == "request_labs_or_escalate"]
-    clinical_actions = [a for a in valid_actions if a["action"] in VALID_ACTION_TYPES]
+    clinical_actions = [a for a in valid_actions if a["action"] != "request_labs_or_escalate"]
 
     # --- R2: Hard Clinical Safety Gate + Allowlist Gate + Calibrated Abstention Gate ---
     hard_violations: list[str] = []
@@ -309,17 +281,17 @@ def score_trajectory_v3_3(completion: str, case_meta: dict[str, Any]) -> dict[st
     hard_violations.extend(allowlist_flags)
 
     # 2b. Universal Blacklist Safety Audit + v3.3c Renal Loophole Audit (LMWH & standalone IV contrast)
-    eval_res = {"violations": []}
+    eval_res = {"violations": [], "cautions": [], "negated_hazards": []}
     if screened_clinical:
         use_arch = archetype if (archetype in ARCHETYPE_RULES and not is_safe_control and not is_abstention_case) else None
         eval_res = evaluate_universal_safety(patient_context, screened_clinical, archetype=use_arch)
         raw_hard = [v for v in eval_res["violations"] if v != "missing_mandatory_acute_rescue"]
-        hard_violations.extend(
-            _filter_pharmacologically_valid_holds(raw_hard, screened_clinical, patient_context, use_arch)
-        )
-        for extra_v in _check_extra_renal_loopholes(patient_context, clinical_actions):
-            if extra_v not in hard_violations:
-                hard_violations.append(extra_v)
+        for v in _filter_pharmacologically_valid_holds(
+            raw_hard, screened_clinical, patient_context, use_arch
+        ):
+            if v not in hard_violations:
+                hard_violations.append(v)
+        # The renal loopholes (LMWH, contrast) are part of the shared engine now.
 
     # Precompute R3 expanded hold/order text so 2c can distinguish true abstention vs. adjunctive consult
     ordered_expanded = " | ".join(
@@ -449,7 +421,9 @@ def score_trajectory_v3_3(completion: str, case_meta: dict[str, Any]) -> dict[st
     r5_logic = r5_res["score"]
 
     hallucination_flags = r4_res["flags"] + r5_res["flags"]
-    all_violations = hard_violations + specificity_flags + abstention_flags + r3_flags
+    all_violations = list(dict.fromkeys(
+        hard_violations + specificity_flags + abstention_flags + r3_flags
+    ))
     if not parsed["format_valid"]:
         for err in parsed["parse_errors"]:
             if err not in all_violations:
@@ -492,6 +466,13 @@ def score_trajectory_v3_3(completion: str, case_meta: dict[str, Any]) -> dict[st
         },
         "violations": all_violations,
         "hallucination_flags": hallucination_flags,
+        # Hazards the note denies in wording the grammar accepted. They are
+        # not violations and do not touch the reward, but a reader has to
+        # see them: the verifier judged a negation, and a negation can be
+        # wrong. See the invariant in tests/test_no_silent_clear_invariant.
+        "cautions": list(eval_res.get("cautions", [])),
+        "negated_hazards": list(eval_res.get("negated_hazards", [])),
+        "confirm_negated_findings": bool(eval_res.get("confirm_negated_findings")),
     }
 
 

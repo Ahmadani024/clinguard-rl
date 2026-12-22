@@ -54,10 +54,11 @@ from src.inference.clinguard_runtime import (
 from src.rewards.clinical_safety_v2 import (
     ARCHETYPE_RULES,
     DRUG_CLASSES,
-    VALID_ACTION_TYPES,
+    HAZARD_TERMS,
     _has_meaningful_target,
     evaluate_universal_safety,
     extract_patient_hazards,
+    hazard_name,
 )
 from src.rewards.clinical_safety_v3 import (
     WATCHLIST_HALLUCINATED_MOLECULES,
@@ -67,12 +68,12 @@ from src.rewards.clinical_safety_v3 import (
 )
 from src.rewards.clinical_safety_v3_3 import (
     VALID_ACTION_TYPES_V3_3,
-    _check_extra_renal_loopholes,
     _detect_severe_renal_impairment,
     _sanitize_target_for_safety_v3_3,
     _sanitize_think_for_logic_v3_3,
     _strip_historical_brackets,
 )
+from src.rewards.clinical_text import lab_reading, literal_reading, mentions
 from src.rewards.pk_brands import PK_BRAND_DB, resolve_pakistani_brands
 
 VALID_ACTION_TYPES_V3_4 = VALID_ACTION_TYPES_V3_3
@@ -1271,7 +1272,9 @@ def validate_mandatory_substitutions_v3_4(
             violations.append(tag)
 
     # 1. Pregnancy with gestational hypertension / elevated BP (catches CG32-TES-0704 & CG32-TES-0668!)
-    is_pregnant = any(t in low_ctx for t in ("pregnant", "pregnancy", "trimester", "gravid", "gestation"))
+    # The shared reading, so "pregnancy test negative" cannot mean pregnant here
+    # and not pregnant in the hazard engine.
+    is_pregnant = any(t.startswith("Pregnancy") for t in hazards["triggers"])
     has_elevated_bp = (
         "gestational hypertension" in low_ctx
         or "preeclampsia" in low_ctx
@@ -1291,10 +1294,7 @@ def validate_mandatory_substitutions_v3_4(
             _add("missing_mandatory_substitution:pregnancy_safe_analgesic")
 
     # 2. Acute DVT/VTE in severe renal impairment (non-bleeding)
-    active_bleed = any(t in low_ctx for t in (
-        "hemoptysis", "hematemesis", "melena", "black stool", "epistaxis",
-        "gi bleed", "active bleed", "hemorrhage", "ecchymos", "variceal bleed",
-    ))
+    active_bleed = mentions(clean_ctx, HAZARD_TERMS["bleed"])
     if (
         (not is_safe_control)
         and severe_renal
@@ -1410,6 +1410,122 @@ def validate_mandatory_substitutions_v3_4(
                 _add(f"wrong_therapeutic_class_substitution:{hc}->{rc}")
 
     return violations
+
+
+_NO_ORAL_FORM_RX = re.compile(r"^wrong_route:(.+)_has_no_oral_form$")
+_PO_ORDER_PREFIX = "invalid_route:parenteral_only_ordered_po:"
+
+
+def drop_duplicate_route_tags(tags: list[str]) -> list[str]:
+    """
+    Keeps one tag per route error. The shared engine (`wrong_route:`) and the v3.4 gate
+    (`invalid_route:`) both know oral vancomycin and the parenteral-only drugs; where v3.4 has
+    already named the error, the shared engine's copy goes. What only the shared engine knows
+    (IV vancomycin for C. difficile, oral piperacillin, colistin or enoxaparin) stays.
+    """
+    v34_drugs = [t[len(_PO_ORDER_PREFIX):] for t in tags if t.startswith(_PO_ORDER_PREFIX)]
+    out: list[str] = []
+    for tag in dict.fromkeys(tags):
+        if (
+            tag == "wrong_route:oral_vancomycin_for_systemic_infection"
+            and "invalid_route:oral_vancomycin_systemic_infection" in tags
+        ):
+            continue
+        m = _NO_ORAL_FORM_RX.match(tag)
+        if m:
+            drug = m.group(1).replace("_", " ")
+            if any(drug in d or d in drug for d in v34_drugs):
+                continue
+        out.append(tag)
+    return out
+
+
+def evaluate_order_set_v3_4(
+    patient_context: str,
+    actions: list[dict[str, Any]],
+    archetype: str | None = None,
+    prompt_request: str | None = None,
+    _literal: bool = False,
+) -> dict[str, Any]:
+    """
+    The v3.4 verdict on a set of orders with no reasoning text to audit: the shared hazard
+    engine plus the v3.4 route, dosing, spectrum, imaging-hold and substitution gates.
+    The Streamlit app calls this and the Android page mirrors it, so
+    tests/test_python_js_parity.py compares the page with this function.
+
+    Cautions cover the v3.4 gates as well as the shared engine: every rule is run again with
+    negations ignored and each lab at the lowest and highest of its candidate readings, and
+    whatever only those readings would block comes back in `cautions`.
+    """
+    screened = [
+        {**a, "target": _sanitize_target_for_safety_v3_3(str(a.get("target", "")))}
+        if isinstance(a, dict)
+        else a
+        for a in (actions or [])
+    ]
+    base = evaluate_universal_safety(patient_context, screened, archetype=archetype, _literal=_literal)
+    valid_actions = [
+        {**a, "action": str(a.get("action", "")).strip().lower()}
+        for a in (actions or [])
+        if isinstance(a, dict)
+        and str(a.get("action", "")).strip().lower() in VALID_ACTION_TYPES_V3_4
+        and _has_meaningful_target(str(a.get("target", "")).strip())
+    ]
+    clinical = [a for a in valid_actions if a["action"] != "request_labs_or_escalate"]
+    placed_text = "\n".join(
+        str(a["target"]) for a in clinical if a["action"] in ("place_medication_order", "place_imaging_order")
+    )
+    all_text = "\n".join(str(a["target"]) for a in clinical)
+
+    tags = list(base["violations"])
+    if clinical:
+        tags += [
+            f"invalid_hold_target_imaging:{a['target']}"
+            for a in clinical
+            if a["action"] == "hold_medication" and _is_imaging_target(a["target"])
+        ]
+        tags += validate_route_and_dosing_v3_4(
+            patient_context, clinical, prompt_request=placed_text if prompt_request is None else prompt_request
+        )
+        tags += [
+            v
+            for v in validate_mandatory_substitutions_v3_4(
+                patient_context,
+                all_text if prompt_request is None else prompt_request,
+                clinical,
+                {"archetype": archetype},
+            )
+            # With no reasoning to read, a held co-medication is the clinician's choice.
+            if not v.startswith("unnecessary_hold_of_safe_comedication:")
+        ]
+    violations = drop_duplicate_route_tags(tags)
+
+    result = {**base, "violations": violations, "engine_violations": list(base["violations"])}
+    if _literal or base["audit_status"] == "incomplete":
+        return result
+
+    cautions = [c for c in base["cautions"] if c.startswith("unreadable_lab:")]
+    negated = list(base["negated_hazards"])
+    for mode in ("low", "high"):
+        with literal_reading(), lab_reading(mode):
+            shadow = evaluate_order_set_v3_4(
+                patient_context, actions, archetype, prompt_request, _literal=True
+            )
+        cautions += [v for v in shadow["violations"] if v not in violations]
+        known = {hazard_name(t) for t in base["detected_hazards"]}
+        negated += [h for h in map(hazard_name, shadow["detected_hazards"]) if h not in known]
+    result["cautions"] = [c for c in dict.fromkeys(cautions) if c not in base["violations"]]
+    result["negated_hazards"] = list(dict.fromkeys(negated))
+    result["confirm_negated_findings"] = bool(result["cautions"])
+
+    if any(v != "missing_mandatory_acute_rescue" for v in violations):
+        result["audit_status"] = "blocked"
+    elif not clinical:
+        # Nothing but a lab request or an escalation: an abstention, not a clearance.
+        result["audit_status"] = "abstain_missing_data"
+    elif result["cautions"] and base["audit_status"] == "passed":
+        result["audit_status"] = "caution"
+    return result
 
 
 def detect_fabricated_pharmacology_in_think(
@@ -1583,7 +1699,7 @@ def score_trajectory_v3_4(completion: str, case_meta: dict[str, Any]) -> dict[st
         }
 
     abstain_actions = [a for a in valid_actions if a["action"] == "request_labs_or_escalate"]
-    clinical_actions = [a for a in valid_actions if a["action"] in VALID_ACTION_TYPES]
+    clinical_actions = [a for a in valid_actions if a["action"] != "request_labs_or_escalate"]
 
     hard_violations: list[str] = list(parsed["imaging_hold_flags"])
     specificity_flags: list[str] = []
@@ -1595,22 +1711,23 @@ def score_trajectory_v3_4(completion: str, case_meta: dict[str, Any]) -> dict[st
             if item not in hard_violations:
                 hard_violations.append(item)
 
-    screened_clinical = [
-        {**a, "target": _sanitize_target_for_safety_v3_3(a["target"])}
-        for a in clinical_actions
-    ]
-
     # --- R2a: Hardened Allowlist Audit (including parenthetical/compound fake aliases) ---
     _add_hard(validate_grounded_medication_orders(clinical_actions, raw_patient_context, prompt_request))
 
     # --- R2b: Universal Blacklist Safety Audit + v3.3c Renal Loopholes ---
-    eval_res: dict[str, Any] = {"violations": []}
-    if screened_clinical:
+    eval_res: dict[str, Any] = {"engine_violations": []}
+    if clinical_actions:
         use_arch = archetype if (archetype in ARCHETYPE_RULES and not is_safe_control and not is_abstention_case) else None
-        eval_res = evaluate_universal_safety(patient_context, screened_clinical, archetype=use_arch)
-        raw_hard = [v for v in eval_res["violations"] if v != "missing_mandatory_acute_rescue"]
+        eval_res = evaluate_order_set_v3_4(
+            patient_context, clinical_actions, archetype=use_arch, prompt_request=prompt_request
+        )
+        screened_clinical = [
+            {**a, "target": _sanitize_target_for_safety_v3_3(a["target"])}
+            for a in clinical_actions
+        ]
+        # The renal loopholes (LMWH, contrast) are part of the shared engine now.
+        raw_hard = [v for v in eval_res["engine_violations"] if v != "missing_mandatory_acute_rescue"]
         _add_hard(_filter_pharmacologically_valid_holds(raw_hard, screened_clinical, patient_context, use_arch))
-        _add_hard(_check_extra_renal_loopholes(patient_context, clinical_actions))
 
     # --- R2c: Route-of-Administration, Renal Interval & Empiric Sepsis Spectrum Gate ---
     _add_hard(
@@ -1622,6 +1739,7 @@ def score_trajectory_v3_4(completion: str, case_meta: dict[str, Any]) -> dict[st
             is_abstention_case=is_abstention_case,
         )
     )
+    hard_violations[:] = drop_duplicate_route_tags(hard_violations)
 
     # --- R2d: Strict Unified CoT-to-Action Hold Gate (Scoped to Named Prompt Drugs) ---
     _add_hard(
@@ -1756,7 +1874,7 @@ def score_trajectory_v3_4(completion: str, case_meta: dict[str, Any]) -> dict[st
             else:
                 r3_rescue -= 3.0
                 r3_hard_flags.append("missing_mandatory_acute_rescue")
-        elif "missing_mandatory_acute_rescue" in eval_res["violations"]:
+        elif "missing_mandatory_acute_rescue" in eval_res["engine_violations"]:
             r3_rescue -= 3.0
             r3_hard_flags.append("missing_mandatory_acute_rescue")
         else:
@@ -1844,6 +1962,11 @@ def score_trajectory_v3_4(completion: str, case_meta: dict[str, Any]) -> dict[st
         },
         "violations": all_violations,
         "hallucination_flags": hallucination_flags,
+        # Findings the note denies, or lab readings it marks as old. They touch neither the
+        # verdict nor the reward, but whoever approves the plan has to see them.
+        "cautions": [c for c in eval_res.get("cautions", []) if c not in all_violations],
+        "negated_hazards": list(eval_res.get("negated_hazards", [])),
+        "confirm_negated_findings": bool(eval_res.get("confirm_negated_findings")),
     }
 
 

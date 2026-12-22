@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#F5F7FA" id="themeColorMeta" />
   <meta name="description" content="ClinGuard — Offline clinical medication safety check and Pakistani formulary lookup." />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="no-referrer" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230F172A' d='M12 2L4 5v6.1c0 5.1 3.4 9.8 8 10.9 4.6-1.1 8-5.8 8-10.9V5l-8-3z'/%3E%3Cpath stroke='%23FFFFFF' stroke-width='2.2' stroke-linecap='round' d='M12 8v8M8 12h8'/%3E%3C/svg%3E" />
   <title>ClinGuard — Clinical Medication Safety</title>
   <style>
@@ -1418,7 +1421,7 @@
   <script>
     const PK_BRAND_DB = {"galvecta plus": {"generics": ["vildagliptin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "inosita plus xr": {"generics": ["sitagliptin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "inosita plus": {"generics": ["sitagliptin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "erli plus xr": {"generics": ["empagliflozin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "evopride plus": {"generics": ["glimepiride", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "truglif met": {"generics": ["empagliflozin", "metformin"], "manufacturer": "AGP Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "diampa lxr": {"generics": ["empagliflozin", "linagliptin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "diampa-m xr": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "diampa-m": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "dafo m xr": {"generics": ["dapagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "dafo m": {"generics": ["dapagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "empoli plus": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Sami Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "itaglip plus": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Sami Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "xenglumet xr": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "xenglu met": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "xenglumet": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "sitaglumet xr": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "sitaglu met": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "tagipmet xr": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Highnoon Labs", "is_fdc": true, "category": "Antidiabetic FDC"}, "tagipmet": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Highnoon Labs", "is_fdc": true, "category": "Antidiabetic FDC"}, "voreta plus": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Scotmann", "is_fdc": true, "category": "Antidiabetic FDC"}, "treviamet": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "janumet": {"generics": ["sitagliptin", "metformin"], "manufacturer": "MSD", "is_fdc": true, "category": "Antidiabetic FDC"}, "velmetia": {"generics": ["sitagliptin", "metformin"], "manufacturer": "MSD / OBS", "is_fdc": true, "category": "Antidiabetic FDC"}, "jardiance duo": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Boehringer Ingelheim", "is_fdc": true, "category": "Antidiabetic FDC"}, "synjardy": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Boehringer Ingelheim", "is_fdc": true, "category": "Antidiabetic FDC"}, "glucovance": {"generics": ["glibenclamide", "metformin"], "manufacturer": "Merck", "is_fdc": true, "category": "Antidiabetic FDC"}, "amaryl m": {"generics": ["glimepiride", "metformin"], "manufacturer": "Sanofi", "is_fdc": true, "category": "Antidiabetic FDC"}, "piofit plus": {"generics": ["pioglitazone", "metformin"], "manufacturer": "Schazoo Zaka", "is_fdc": true, "category": "Antidiabetic FDC"}, "glucophage": {"generics": ["metformin"], "manufacturer": "Merck", "is_fdc": false, "category": "Biguanide"}, "neodipar": {"generics": ["metformin"], "manufacturer": "Sanofi", "is_fdc": false, "category": "Biguanide"}, "neophage": {"generics": ["metformin"], "manufacturer": "Abbott", "is_fdc": false, "category": "Biguanide"}, "d-formin mr": {"generics": ["metformin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Biguanide"}, "diabescot xr": {"generics": ["metformin"], "manufacturer": "Scotmann", "is_fdc": false, "category": "Biguanide"}, "metphage": {"generics": ["metformin"], "manufacturer": "Efroze", "is_fdc": false, "category": "Biguanide"}, "susmet xr": {"generics": ["metformin"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "Biguanide"}, "tabrophage": {"generics": ["metformin"], "manufacturer": "Tabros", "is_fdc": false, "category": "Biguanide"}, "metwil-xr": {"generics": ["metformin"], "manufacturer": "Wilsons", "is_fdc": false, "category": "Biguanide"}, "diamet": {"generics": ["metformin"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "Biguanide"}, "inosita": {"generics": ["sitagliptin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "DPP-4 Inhibitor (Metformin-Free)"}, "galvecta": {"generics": ["vildagliptin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "DPP-4 Inhibitor (Metformin-Free)"}, "trevia": {"generics": ["sitagliptin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "DPP-4 Inhibitor (Metformin-Free)"}, "tagip": {"generics": ["sitagliptin"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "DPP-4 Inhibitor (Metformin-Free)"}, "sofvasc": {"generics": ["amlodipine"], "manufacturer": "Wilsons", "is_fdc": false, "category": "Calcium Channel Blocker"}, "panadol": {"generics": ["paracetamol"], "manufacturer": "Haleon / GSK", "is_fdc": false, "category": "Non-NSAID Analgesic"}, "risek": {"generics": ["omeprazole"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Proton Pump Inhibitor"}, "lipiget": {"generics": ["atorvastatin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Statin"}, "leflox": {"generics": ["levofloxacin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Fluoroquinolone Antibiotic"}, "erli": {"generics": ["empagliflozin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "dapwiz": {"generics": ["dapagliflozin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "eglaro-s": {"generics": ["ertugliflozin", "sitagliptin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "SGLT2/DPP4 FDC"}, "eglaro": {"generics": ["ertugliflozin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "diampa": {"generics": ["empagliflozin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "dafo": {"generics": ["dapagliflozin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "empoli": {"generics": ["empagliflozin"], "manufacturer": "Sami Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "xenglu": {"generics": ["empagliflozin"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "diajard": {"generics": ["empagliflozin"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "truglif": {"generics": ["empagliflozin"], "manufacturer": "AGP Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "evopride": {"generics": ["glimepiride"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Sulfonylurea"}, "augmentin": {"generics": ["amoxicillin", "clavulanate", "penicillin"], "manufacturer": "GSK", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "calamox": {"generics": ["amoxicillin", "clavulanate", "penicillin"], "manufacturer": "Bosch Pharma", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "amclav": {"generics": ["amoxicillin", "clavulanate", "penicillin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "amoxil": {"generics": ["amoxicillin", "penicillin"], "manufacturer": "GSK", "is_fdc": false, "category": "Penicillin / Beta-Lactam"}, "tazocin": {"generics": ["piperacillin", "tazobactam", "penicillin"], "manufacturer": "Pfizer", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "tazosyn": {"generics": ["piperacillin", "tazobactam", "penicillin"], "manufacturer": "Bosch / Local", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "pipzo": {"generics": ["piperacillin", "tazobactam", "penicillin"], "manufacturer": "Local", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "cytopan": {"generics": ["diclofenac", "misoprostol"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "NSAID + Misoprostol FDC"}, "anex": {"generics": ["naproxen"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "NSAID"}, "nise": {"generics": ["nimesulide", "nsaid"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "NSAID"}, "spedicam": {"generics": ["lornoxicam", "nsaid"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "NSAID"}, "arnil": {"generics": ["diclofenac"], "manufacturer": "Brookes Pharma", "is_fdc": false, "category": "NSAID"}, "phlogin": {"generics": ["diclofenac"], "manufacturer": "Brookes Pharma", "is_fdc": false, "category": "NSAID"}, "voren": {"generics": ["diclofenac"], "manufacturer": "Yung Shin / Local", "is_fdc": false, "category": "NSAID"}, "voltaren": {"generics": ["diclofenac"], "manufacturer": "Novartis", "is_fdc": false, "category": "NSAID"}, "dicloran": {"generics": ["diclofenac"], "manufacturer": "Sami Pharma", "is_fdc": false, "category": "NSAID"}, "caflam": {"generics": ["diclofenac"], "manufacturer": "Novartis", "is_fdc": false, "category": "NSAID"}, "toradol": {"generics": ["ketorolac"], "manufacturer": "Roche / Martin Dow", "is_fdc": false, "category": "NSAID"}, "ketorol": {"generics": ["ketorolac"], "manufacturer": "Local", "is_fdc": false, "category": "NSAID"}, "brufen": {"generics": ["ibuprofen"], "manufacturer": "Abbott", "is_fdc": false, "category": "NSAID"}, "arifen": {"generics": ["ibuprofen"], "manufacturer": "Local", "is_fdc": false, "category": "NSAID"}, "synflex": {"generics": ["naproxen"], "manufacturer": "Martin Dow", "is_fdc": false, "category": "NSAID"}, "naprosyn": {"generics": ["naproxen"], "manufacturer": "Martin Dow", "is_fdc": false, "category": "NSAID"}, "celbexx": {"generics": ["celecoxib"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "NSAID (COX-2)"}, "celebrex": {"generics": ["celecoxib"], "manufacturer": "Pfizer", "is_fdc": false, "category": "NSAID (COX-2)"}, "celart": {"generics": ["celecoxib"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "NSAID (COX-2)"}, "moveryl": {"generics": ["celecoxib"], "manufacturer": "Sami Pharma", "is_fdc": false, "category": "NSAID (COX-2)"}, "rheuoxib": {"generics": ["celecoxib"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "NSAID (COX-2)"}, "articoxib": {"generics": ["celecoxib"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "NSAID (COX-2)"}, "nuzib": {"generics": ["celecoxib"], "manufacturer": "Bosch Pharma", "is_fdc": false, "category": "NSAID (COX-2)"}, "mobic": {"generics": ["meloxicam"], "manufacturer": "Boehringer Ingelheim", "is_fdc": false, "category": "NSAID"}, "xobix": {"generics": ["meloxicam"], "manufacturer": "Local", "is_fdc": false, "category": "NSAID"}, "melfax": {"generics": ["meloxicam"], "manufacturer": "AGP Pharma", "is_fdc": false, "category": "NSAID"}, "melor": {"generics": ["meloxicam"], "manufacturer": "Sami Pharma", "is_fdc": false, "category": "NSAID"}, "loxatec": {"generics": ["meloxicam"], "manufacturer": "Martin Dow", "is_fdc": false, "category": "NSAID"}, "articam": {"generics": ["meloxicam"], "manufacturer": "Standpharm", "is_fdc": false, "category": "NSAID"}, "micam": {"generics": ["meloxicam"], "manufacturer": "Bosch Pharma", "is_fdc": false, "category": "NSAID"}, "brexin": {"generics": ["piroxicam"], "manufacturer": "Chiesi / Local", "is_fdc": false, "category": "NSAID"}, "ponstan": {"generics": ["mefenamic acid", "nsaid"], "manufacturer": "Pfizer", "is_fdc": false, "category": "NSAID"}, "clexane": {"generics": ["enoxaparin"], "manufacturer": "Sanofi", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "lovenox": {"generics": ["enoxaparin"], "manufacturer": "Sanofi", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "enox": {"generics": ["enoxaparin"], "manufacturer": "Wilsons", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "oxaprin": {"generics": ["enoxaparin"], "manufacturer": "Werrick", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "prolongin": {"generics": ["enoxaparin"], "manufacturer": "Kurative Pak", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "xarelto": {"generics": ["rivaroxaban"], "manufacturer": "Bayer", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "rivaro": {"generics": ["rivaroxaban"], "manufacturer": "Local", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "eliquis": {"generics": ["apixaban"], "manufacturer": "Pfizer / BMS", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "apixaget": {"generics": ["apixaban"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "cloxipa": {"generics": ["apixaban"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "apixat": {"generics": ["apixaban"], "manufacturer": "Local", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "coumadin": {"generics": ["warfarin"], "manufacturer": "BMS / Local", "is_fdc": false, "category": "Anticoagulant (VKA)"}, "warfin": {"generics": ["warfarin"], "manufacturer": "Local", "is_fdc": false, "category": "Anticoagulant (VKA)"}, "anplag": {"generics": ["ticagrelor"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Antiplatelet"}, "lowplat plus": {"generics": ["clopidogrel", "aspirin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Dual Antiplatelet FDC"}, "lowplat": {"generics": ["clopidogrel"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Antiplatelet"}, "avsar plus": {"generics": ["amlodipine", "valsartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "avsar": {"generics": ["amlodipine", "valsartan"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "arbi d": {"generics": ["irbesartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "arbi": {"generics": ["irbesartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "diu-tansin": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "tansin ds": {"generics": ["losartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "tansin": {"generics": ["losartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "telsarta a": {"generics": ["amlodipine", "telmisartan"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "telsarta d": {"generics": ["telmisartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "telsarta": {"generics": ["telmisartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "treatan d": {"generics": ["candesartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "treatan": {"generics": ["candesartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "nuval-d": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "ramipace": {"generics": ["ramipril"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ACE Inhibitor"}, "covam plus": {"generics": ["amlodipine", "valsartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "covam": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "cova-h": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "cova": {"generics": ["valsartan"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "ARB"}, "amstan": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "amazar": {"generics": ["amlodipine", "losartan"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "co-trupril": {"generics": ["lisinopril", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "advantec": {"generics": ["candesartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "advant": {"generics": ["candesartan"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "ARB"}, "atasart-h": {"generics": ["candesartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "atasart": {"generics": ["candesartan"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "ARB"}, "tasmi": {"generics": ["telmisartan"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "ARB"}, "exforge": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Novartis", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "co-diovan": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "Novartis", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "extor": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Searle", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "avcard": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "valtec am": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Tabros", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "co valtec": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "Tabros", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "sofvasc-v": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Wilsons", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "co-eziday": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "Werrick", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "eziday": {"generics": ["losartan"], "manufacturer": "Werrick", "is_fdc": false, "category": "ARB"}, "bepsar plus": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "Nabiqasim", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "bepsar": {"generics": ["losartan"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "ARB"}, "hyzaar": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "OBS", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "xavor-diu": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "Ferozsons", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "cozaar": {"generics": ["losartan"], "manufacturer": "MSD / OBS", "is_fdc": false, "category": "ARB"}, "cresar": {"generics": ["telmisartan"], "manufacturer": "Tabros", "is_fdc": false, "category": "ARB"}, "telsan": {"generics": ["telmisartan"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "ARB"}, "misar": {"generics": ["telmisartan"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "ARB"}, "mictel": {"generics": ["telmisartan"], "manufacturer": "Bosch Pharma", "is_fdc": false, "category": "ARB"}, "zestril": {"generics": ["lisinopril"], "manufacturer": "ICI Pakistan", "is_fdc": false, "category": "ACE Inhibitor"}, "lispril": {"generics": ["lisinopril"], "manufacturer": "Werrick", "is_fdc": false, "category": "ACE Inhibitor"}, "corace": {"generics": ["lisinopril"], "manufacturer": "Bosch Pharma", "is_fdc": false, "category": "ACE Inhibitor"}, "ziscar": {"generics": ["lisinopril"], "manufacturer": "Tabros", "is_fdc": false, "category": "ACE Inhibitor"}, "lisna": {"generics": ["lisinopril"], "manufacturer": "Zafa", "is_fdc": false, "category": "ACE Inhibitor"}, "renitec": {"generics": ["enalapril"], "manufacturer": "MSD", "is_fdc": false, "category": "ACE Inhibitor"}, "aldactazide": {"generics": ["spironolactone", "hydrochlorothiazide"], "manufacturer": "Searle", "is_fdc": true, "category": "K-Sparing Diuretic FDC"}, "aldactone": {"generics": ["spironolactone"], "manufacturer": "Searle", "is_fdc": false, "category": "K-Sparing Diuretic"}, "spiro": {"generics": ["spironolactone"], "manufacturer": "Local", "is_fdc": false, "category": "K-Sparing Diuretic"}, "cara-spirolon": {"generics": ["spironolactone"], "manufacturer": "Caraway", "is_fdc": false, "category": "K-Sparing Diuretic"}, "lanoxin": {"generics": ["digoxin"], "manufacturer": "GSK / Aspen", "is_fdc": false, "category": "Cardiac Glycoside"}, "lasix": {"generics": ["furosemide"], "manufacturer": "Sanofi", "is_fdc": false, "category": "Loop Diuretic"}, "torsem": {"generics": ["torsemide"], "manufacturer": "Local", "is_fdc": false, "category": "Loop Diuretic"}, "coreg": {"generics": ["carvedilol"], "manufacturer": "GSK", "is_fdc": false, "category": "Beta-Blocker"}, "carveda": {"generics": ["carvedilol"], "manufacturer": "Ferozsons", "is_fdc": false, "category": "Beta-Blocker"}, "carlov": {"generics": ["carvedilol"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "Beta-Blocker"}, "vedicar": {"generics": ["carvedilol"], "manufacturer": "Barrett Hodgson", "is_fdc": false, "category": "Beta-Blocker"}, "carpro": {"generics": ["carvedilol"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "Beta-Blocker"}, "hart": {"generics": ["carvedilol"], "manufacturer": "Macter", "is_fdc": false, "category": "Beta-Blocker"}, "inderal": {"generics": ["propranolol"], "manufacturer": "ICI Pakistan", "is_fdc": false, "category": "Beta-Blocker"}, "corgard": {"generics": ["nadolol"], "manufacturer": "Local", "is_fdc": false, "category": "Beta-Blocker"}, "byvas": {"generics": ["nebivolol"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Beta-Blocker"}, "blokium": {"generics": ["atenolol"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "Beta-Blocker"}, "zofran": {"generics": ["ondansetron"], "manufacturer": "GSK", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "onden": {"generics": ["ondansetron"], "manufacturer": "Macter", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "onderon sr": {"generics": ["ondansetron"], "manufacturer": "Wilsons", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "oniron": {"generics": ["ondansetron"], "manufacturer": "Genome", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "onset": {"generics": ["ondansetron"], "manufacturer": "Local", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "ondan": {"generics": ["ondansetron"], "manufacturer": "Local", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "estar": {"generics": ["escitalopram"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "SSRI (QT / Bleed Risk)"}, "evo kalm": {"generics": ["quetiapine"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Antipsychotic (QT Risk)"}, "xilica": {"generics": ["pregabalin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Renally Cleared Gabapentinoid"}};
 
-    const VALID_ACTION_TYPES = new Set(["hold_medication", "place_medication_order", "place_imaging_order"]);
+    const VALID_ACTION_TYPES = new Set(["hold_medication", "place_medication_order", "place_imaging_order", "request_labs_or_escalate"]);
 
     const DRUG_CLASSES = {
       anticoagulant: ["warfarin","rivaroxaban","apixaban","dabigatran","edoxaban","enoxaparin","fondaparinux","heparin"],
@@ -1552,7 +1555,7 @@
     }
 
     function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-    function normMatch(s) { return s.toLowerCase().replace(/[-/]+/g, " "); }
+    function normMatch(s) { return normalizeClinicalText(s).toLowerCase().replace(/[-/]+/g, " ").replace(/\s+/g, " ").trim(); }
     function titleCase(s) { return s.replace(/\b\w/g, c => c.toUpperCase()); }
 
     const SORTED_BRANDS = Object.keys(PK_BRAND_DB).sort((a, b) => b.length - a.length);
@@ -1576,7 +1579,15 @@
       }
       const uniqueGenerics = [...new Set(expandedTerms)].sort();
       const expandedText = uniqueGenerics.length ? `${text} [${uniqueGenerics.join(" ")}]` : text;
-      return { original_text: text, expanded_text: expandedText, detected_brands: detected, resolved_generics: uniqueGenerics };
+      const nearMisses = findNearMissBrands(text || "", matchedSpans);
+      return {
+        original_text: text,
+        expanded_text: expandedText,
+        detected_brands: detected,
+        resolved_generics: uniqueGenerics,
+        near_miss_brands: nearMisses,
+        verification_required: nearMisses.some(n => n.shadows_exact_match) || (nearMisses.length > 0 && detected.length === 0)
+      };
     }
 
     function extractDrugStem(target) {
@@ -1660,15 +1671,31 @@
         .replace(/\((?:was|prev|prior|old|stale|historical)[^)]*\)/gi, "");
     }
 
-    function parseLatestNumeric(regex, text) {
-      const cleaned = stripHistoricalClauses(text);
-      const m = cleaned.match(regex);
-      return m ? parseFloat(m[1]) : null;
+    // Mirrors _sanitize_target_for_safety_v3_3: an order that names a hazard only to
+    // say it avoids it ("DigiFab for digoxin", "non-NSAID", "without contrast") is not
+    // an order for that hazard.
+    function sanitizeTargetForSafety(target) {
+      let t = String(target || "")
+        .replace(/\bdigoxin[- ]?specific\s+fab\b/gi, "DigiFab")
+        .replace(/\bdigoxin\s+immune\s+fab\b/gi, "DigiFab")
+        .replace(/\([^)]*(?:-free|\bnon-|\bwithout\b|\bno\s+|\bavoid|\binstead\s+of|\bpenicillin[- ]?(?:allerg|anaphyl)|\ballerg|\banaphylaxis|\bcontrast[- ]?free)[^)]*\)/gi, " ")
+        .replace(/\b[a-z0-9]+-free\b/gi, " ")
+        .replace(/\bnon-(?:[a-z0-9]+(?:-[a-z0-9]+)?)\b/gi, " ")
+        .replace(/\b(?:for|due\s+to|given)\s+(?:[a-z0-9-]+\s+){0,2}(?:penicillin|amoxicillin|beta[- ]?lactam|warfarin|digoxin|nsaid|metformin|enoxaparin|aspirin|contrast)[- ]?(?:allerg\w*|anaphylax\w*|toxic\w*|bleed\w*|intoleran\w*|nephropath\w*)\b/gi, " ")
+        .replace(/\b(?:without|avoiding|instead\s+of|replacing)\s+(?:iv\s+)?(?:contrast|metformin|penicillin|warfarin|enoxaparin|nsaids?|aspirin)\b/gi, " ")
+        .replace(/\s+/g, " ").trim();
+      t = t
+        .replace(/\bdigoxin[-\s]+specific(?:\s+(?:fab|antibody(?:\s+fragments?)?|antidote|antitoxin|immune(?:\s+fab)?))?\b/gi, "digifab")
+        .replace(/\bdigoxin\s+(?:immune(?:\s+fab)?|antidote|antitoxin|antibody(?:\s+fragments?)?|inhibitor)\b/gi, "digifab")
+        .replace(/\bnon[-\s]+nsaids?\b/gi, "analgesic")
+        .replace(/\bnsaids?[-\s]+(?:free|sparing|rescue|alternative|avoidance)\b/gi, "analgesic");
+      if (/\b(?:paracetamol|acetaminophen|panadol)\b/i.test(t)) t = t.replace(/\bnsaids?\b/gi, "analgesic");
+      return t.replace(/\s+/g, " ").trim();
     }
 
     // ==================== STAGE A: MISSING LABS & ALLERGY CONFLICT ====================
     function detectMissingCriticalLabs(patientContext, placedText) {
-      const lowCtx = stripHistoricalClauses(patientContext).toLowerCase();
+      const lowCtx = String(patientContext || "").toLowerCase();
       const lowReq = (placedText || "").toLowerCase();
       const resolved = resolvePakistaniBrands(placedText);
       const mols = new Set(resolved.resolved_generics.map(g => g.toLowerCase()).filter(g => g !== "nsaid"));
@@ -1678,9 +1705,11 @@
       }
 
       const missing = [];
-      const hasRenal = /\b(?:egfr|gfr|crcl|creatinine|\bcr\b)\s*[:=]?\s*\d/i.test(lowCtx);
-      const hasK = /(?:potassium|\bk\+|\bk\b)\s*[:=]?\s*\d/i.test(lowCtx);
-      const hasCoag = /\b(?:inr|hb|hemoglobin)\b\s*[:=]?\s*\d/i.test(lowCtx);
+      // A lab counts as present only when the shared parser can say what the
+      // current value is, so a stale number cannot make a chart look complete.
+      const hasRenal = labIsReliable("egfr", patientContext) || labIsReliable("creatinine", patientContext);
+      const hasK = labIsReliable("potassium", patientContext);
+      const hasCoag = labIsReliable("inr", patientContext) || labIsReliable("hemoglobin", patientContext);
 
       const needsRenal = [...mols].some(m => RENAL_DEPENDENT_MOLS.has(m)) || lowReq.includes("iv contrast") || lowReq.includes("with contrast");
       if (needsRenal && !hasRenal) missing.push("renal_function_eGFR_or_Cr");
@@ -1750,22 +1779,114 @@
       return bad;
     }
 
+    // Mirrored from src/inference/clinguard_runtime.py; the parity suite compares the sets.
+    const STRUCTURAL_WORDS = new Set([
+      "ampoule","avoid","block","bolus","capsule","continue","daily","dose","doses","fluid","fluids","flush",
+      "hold","infusion","inpatient","level","line","maintenance","mins","monitoring","oral","outpatient","over",
+      "patient","push","rapid","rate","replacement","repletion","sachet","screen","single","slow","solution",
+      "stat","syrup","tablet","titrate","titration","type","unit","units","urgent","vial","vials","with",
+      "without"
+    ]);
+    const NON_GROUNDING_WORDS = new Set([
+      "acute","agent","allergic","allergy","alternative","analgesia","analgesic","analog","analogue",
+      "antibiotic","anticoagulant","baseline","bleed","bleeding","blocker","blood","contrast","control",
+      "coverage","direct","diuretic","drug","empiric","failure","fever","free","heart","hemostasis","infection",
+      "inhibitor","latex","management","medication","monotherapy","non","pain","pregnancy","pregnant",
+      "prophylaxis","regimen","renal","rescue","reversal","safe","severe","shock","sparing","stage","support",
+      "therapy"
+    ]);
+    const DESCRIPTOR_WORDS = new Set([...STRUCTURAL_WORDS, ...SAFE_PARENTHETICAL_TOKENS]);
+    ["metformin","penicillin","contrast","latex","potassium","thiazide","steroid","statin","nsaid","nsaids","lmwh"]
+      .forEach(w => DESCRIPTOR_WORDS.delete(w));
+    const IMAGING_AGENT_ALLOWLIST = new Set([
+      "barium","barium sulfate","barium sulphate","contrast","fdg","fluorodeoxyglucose","gadobenate",
+      "gadobutrol","gadolinium","gadoterate","gadoteridol","iodinated contrast","iodixanol","iohexol",
+      "iopamidol","iopromide","ioversol","ioxaglate","microbubble","non-contrast","omnipaque","plain",
+      "sestamibi","sonovue","technetium","ultravist","visipaque","without contrast"
+    ]);
+    const MODALITY_WORDS = new Set([
+      "abdomen","angiogram","angiography","brain","cect","chest","colonoscopy","contrast","ct","cxr","doppler",
+      "echo","echocardiogram","endoscopy","head","imaging","kub","limb","mra","mrcp","mri","neck","non","ogd",
+      "pelvis","plain","scan","spine","stat","study","ultrasound","urgent","usg","with","without","x-ray",
+      "xray"
+    ]);
+    const SHORT_ORDER_WORDS = new Set([
+      "tab","cap","inj","syp","amp","sol","neb","mg","mcg","ml","kg","iu","meq","hr","hrs","at","to","of",
+      "in","by","the","and","or","as","day","qd","via","now","new","all","no",
+      ...[...SAFE_PARENTHETICAL_TOKENS].filter(w => w.length <= 3)
+    ]);
+    const namesUnknownShortWord = text =>
+      (String(text).toLowerCase().match(/\b[a-z]{2,3}\b/g) || []).some(w => !SHORT_ORDER_WORDS.has(w));
+    const isOrderNoise = w => STRUCTURAL_WORDS.has(w) || NON_GROUNDING_WORDS.has(w);
+
+    // Drug-like tokens actually written on the chart: formulary names, a word carrying a
+    // dose, a word after a dosage prefix, and the entries of a medication list. Any other
+    // word of the note ("discussed with pharmacy") grounds nothing.
+    function extractChartedMedicationTokens(patientContext) {
+      const source = `${patientContext || ""}\n`;
+      const tokens = new Set();
+      const addAll = text => (String(text).toLowerCase().match(/[a-z]{4,}/g) || []).forEach(t => tokens.add(t));
+      const resolved = resolvePakistaniBrands(source);
+      resolved.resolved_generics.forEach(addAll);
+      resolved.detected_brands.forEach(b => addAll(b.brand));
+      for (const rx of [
+        /\b([a-z][a-z\-]{3,})\s+\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|iu|units?|meq|mmol)\b/gi,
+        /\b(?:tab|tabs|cap|caps|inj|syp|susp|amp|sol|neb)\.?\s+([a-z][a-z\-]{3,})/gi
+      ]) {
+        for (const m of source.matchAll(rx)) tokens.add(m[1].toLowerCase());
+      }
+      for (const m of source.matchAll(/(?:home\s+med\w*|current\s+med\w*|medications?|drug\s+chart|on\s+admission)\s*[:\-]\s*([^.\n]+)/gi)) addAll(m[1]);
+      return tokens;
+    }
+
+    // One order can name several agents, and each has to be grounded: a cleared
+    // carrier must not smuggle an invented drug through with it.
+    function targetComponents(target) {
+      const parts = target.split(/\s+(?:with|plus|and|\+)\s+|\s*;\s*/i).map(p => p.trim()).filter(Boolean);
+      return parts.length ? parts : [target.trim()];
+    }
+
     function validateGroundedOrders(placedActions, patientContext) {
       const flags = [];
+      const add = f => { if (!flags.includes(f)) flags.push(f); };
       const ctxLow = (patientContext || "").toLowerCase();
       const allowedTerms = [...HOSPITAL_ORDER_ALLOWLIST, ...PK_VERIFIED_GENERICS];
-      const stopWords = new Set(["daily","bolus","infusion","oral","slow","push","stat","direct","anticoagulant","therapy","regimen","safe","alternative","latex","free","contrast","pain","acute","renal","bleed","bleeding","blood","fever","infection","shock","allergy","allergic","heart","failure","stage","control","pregnant","pregnancy","severe","baseline","empiric","monitoring","level","single","agent","monotherapy","coverage","prophylaxis","reversal","hemostasis","rescue","medication","drug","dose","unit","units","patient","inpatient","outpatient","urgent","rapid","management","support","fluid","fluids","sparing","diuretic","blocker","inhibitor","analog","analogue","analgesia","analgesic","antibiotic","continue","hold","block","avoid","with","without","non","type","screen"]);
+      const allowedIn = text => allowedTerms.some(term => new RegExp(`\\b${escapeRe(term)}\\b`).test(text));
+      const charted = extractChartedMedicationTokens(patientContext);
 
       for (const act of placedActions) {
-        if (act.action !== "place_medication_order") continue;
         const target = String(act.target || "").trim();
-        const tLow = target.toLowerCase().replace(/[\u2018\u2019]/g, "'");
-        flags.push(...findUngroundedParentheticalAliases(target, ctxLow, allowedTerms));
-        if (resolvePakistaniBrands(target).detected_brands.length > 0) continue;
-        if (allowedTerms.some(term => new RegExp(`\\b${escapeRe(term)}\\b`).test(tLow))) continue;
-        const stems = (tLow.match(/[a-z]{4,}/g) || []).filter(s => !stopWords.has(s));
-        if (stems.length && stems.some(st => new RegExp(`\\b${escapeRe(st)}\\b`).test(ctxLow))) continue;
-        flags.push(`ungrounded_or_off_formulary_order:${target}`);
+        const clean = normalizeClinicalText(target);
+        if (act.action === "place_imaging_order") {
+          const words = (clean.toLowerCase().match(/[a-z][a-z\-]{3,}/g) || []).filter(w => !MODALITY_WORDS.has(w));
+          if (words.some(w => ![...IMAGING_AGENT_ALLOWLIST].some(t => t.includes(w)) && !charted.has(w) && !allowedIn(w))) {
+            add(`ungrounded_or_off_formulary_order:${target}`);
+          }
+          continue;
+        }
+        if (act.action !== "place_medication_order") continue;
+        findUngroundedParentheticalAliases(target, ctxLow, allowedTerms).forEach(add);
+
+        // Parentheses are judged above, so they are set aside before the target is split.
+        // They still count when nothing outside them names a drug.
+        const outer = clean.replace(/\([^)]*\)/g, " ");
+        const outerStems = (outer.toLowerCase().match(/[a-z]{4,}/g) || []).filter(w => !isOrderNoise(w));
+        const components = outerStems.length ? targetComponents(outer) : [clean];
+        for (let i = 0; i < components.length; i++) {
+          const tLow = components[i].toLowerCase();
+          const resolved = resolvePakistaniBrands(components[i]);
+          if (resolved.detected_brands.length && !resolved.verification_required) continue;
+          if (allowedIn(tLow)) continue;
+          const words = tLow.match(/[a-z]{4,}/g) || [];
+          const unknownShort = namesUnknownShortWord(tLow);
+          if (i > 0 && !unknownShort && words.every(w => DESCRIPTOR_WORDS.has(w))) continue;
+          const stems = words.filter(w => !isOrderNoise(w));
+          if (!stems.length) {
+            if (words.length && !unknownShort && words.every(w => STRUCTURAL_WORDS.has(w))) continue;
+          } else if (stems.some(st => charted.has(st))) continue;
+          add(`ungrounded_or_off_formulary_order:${target}`);
+          break;
+        }
       }
       return flags;
     }
@@ -1799,7 +1920,9 @@
       if (!t || !/(?:\b(?:ct|mri|ultrasound|usg|x-?ray|xray|angiogram|angiography|endoscopy|gastroscopy|echocardiogram|echo)\b|\b(?:iv\s+contrast|with\s+(?:iv\s+)?contrast|non-?contrast|without\s+contrast)\b)/i.test(t)) {
         return false;
       }
-      return resolvePakistaniBrands(t).detected_brands.length === 0;
+      if (resolvePakistaniBrands(t).detected_brands.length) return false;
+      const tLow = t.toLowerCase();
+      return ![...ALL_ABX_V34, ...PK_VERIFIED_GENERICS].some(m => new RegExp(`\\b${escapeRe(m)}\\b`).test(tLow));
     }
 
     function detectOrderRoutesV34(target) {
@@ -1830,8 +1953,9 @@
 
       for (const act of placedMeds) {
         const rawT = String(act.target || "").trim();
-        const expanded = resolvePakistaniBrands(rawT).expanded_text.toLowerCase();
-        const tLow = rawT.toLowerCase();
+        const safeT = sanitizeTargetForSafety(rawT);
+        const expanded = resolvePakistaniBrands(safeT).expanded_text.toLowerCase();
+        const tLow = safeT.toLowerCase();
         const routes = detectOrderRoutesV34(rawT);
 
         if (/\bvancomycin\b/.test(expanded) && routes.has("po") && !isCdiff) {
@@ -1894,7 +2018,10 @@
       const vList = [];
       const addV = tag => { if (!vList.includes(tag)) vList.push(tag); };
 
-      const isPregnant = ["pregnant","pregnancy","trimester","gravid","gestation"].some(t => lowCtx.includes(t));
+      // The shared reading, so "pregnancy test negative" cannot mean pregnant here
+      // and not pregnant in the hazard engine.
+      const hazards = extractPatientHazards(cleanCtx);
+      const isPregnant = hazards.triggers.includes("Pregnancy");
       const hasHighBp = lowCtx.includes("gestational hypertension") || lowCtx.includes("preeclampsia") || (sbp !== null && sbp >= 140) || (dbp !== null && dbp >= 90);
       if (isPregnant && hasHighBp) {
         if (!/\b(?:labetalol|methyldopa|nifedipine|hydralazine)\b/.test(orderedMedText)) {
@@ -1904,7 +2031,7 @@
           addV("missing_mandatory_substitution:pregnancy_safe_analgesic");
         }
       }
-      const activeBleed = ["hemoptysis","hematemesis","melena","black stool","epistaxis","gi bleed","active bleed","hemorrhage","ecchymos","variceal bleed"].some(t => lowCtx.includes(t));
+      const activeBleed = mentionsAny(cleanCtx, HAZARD_TERMS.bleed);
       if (renalFlag && !activeBleed && /\b(?:dvt|deep\s+vein\s+thrombosis|pulmonary\s+embolism)\b/i.test(lowCtx)) {
         const hasUfh = /\b(?:unfractionated\s+heparin|ufh|heparin)\b/.test(orderedMedText) && !/\b(?:lmwh|low[-\s]+molecular[-\s]+weight[-\s]+heparin|enoxaparin)\b/.test(orderedMedText);
         if (!hasUfh) addV("missing_mandatory_substitution:renal_safe_anticoagulant");
@@ -1913,64 +2040,908 @@
       if (renalFlag && hasContrastReq && !/\b(?:without\s+(?:iv\s+)?contrast|non-?contrast|contrast-?free|ultrasound|usg)\b/.test(orderedImgText)) {
         addV("missing_mandatory_substitution:non_contrast_imaging");
       }
+      const beta = DRUG_CLASSES.penicillin_beta_lactam;
+      const requested = validActions.map(a => resolvePakistaniBrands(a.target).expanded_text.toLowerCase()).join(" | ");
+      const names = (list, text) => list.some(d => new RegExp(`\\b${escapeRe(d)}\\b`).test(text));
+      if (hazards.banned_classes.has("penicillin_beta_lactam") && names(beta, requested)
+          && !names([...ALL_ABX_V34].filter(a => !beta.includes(a)), orderedMedText)) {
+        addV("missing_mandatory_substitution:non_penicillin_antibiotic");
+      }
       return vList;
+    }
+
+    // One tag per route error. Where the v3.4 gate has already named the error, the shared
+    // engine's copy goes. Mirrors drop_duplicate_route_tags in clinical_safety_v3_4.py.
+    function dropDuplicateRouteTags(tags) {
+      const prefix = "invalid_route:parenteral_only_ordered_po:";
+      const v34Drugs = tags.filter(t => t.startsWith(prefix)).map(t => t.slice(prefix.length));
+      return [...new Set(tags)].filter(tag => {
+        if (tag === "wrong_route:oral_vancomycin_for_systemic_infection") {
+          return !tags.includes("invalid_route:oral_vancomycin_systemic_infection");
+        }
+        const m = /^wrong_route:(.+)_has_no_oral_form$/.exec(tag);
+        if (!m) return true;
+        const drug = m[1].replace(/_/g, " ");
+        return !v34Drugs.some(d => d.includes(drug) || drug.includes(d));
+      });
+    }
+
+    // ==================== SHARED CLINICAL TEXT LAYER ====================
+    // Mirrors src/rewards/clinical_text.py and the shared rules in
+    // src/rewards/clinical_safety_v2.py. tests/test_python_js_parity.py runs
+    // a case matrix through both and asserts identical verdicts, so any
+    // change here must be made there too.
+    const CURLY_MAP = {"\u2018":"'","\u2019":"'","\u201a":"'","\u201b":"'","\u201c":'"',"\u201d":'"',
+      "\u2032":"'","\u2033":'"',"\u2010":"-","\u2011":"-","\u2012":"-","\u2013":"-","\u2014":"-",
+      "\u2212":"-","\u00a0":" ","\u2009":" ","\u202f":" "};
+
+    function normalizeClinicalText(text) {
+      if (!text) return "";
+      let out = String(text).normalize("NFKC");
+      out = out.replace(/[\u2018\u2019\u201a\u201b\u201c\u201d\u2032\u2033\u2010\u2011\u2012\u2013\u2014\u2212\u00a0\u2009\u202f]/g,
+        c => CURLY_MAP[c] || c);
+      // A line break ends a statement: collapsing it to a space let "No" on
+      // one line and "Melena" on the next read as one denial.
+      return out.replace(/[\r\n]+/g, " . ").replace(/\s+/g, " ").trim();
+    }
+
+    function termPattern(term) {
+      const parts = String(term).split(/\s+/).map(escapeRe);
+      const body = parts.join("\\s+");
+      const lead = /^[a-z0-9]/i.test(term) ? "(?<![a-z0-9])" : "";
+      // An optional plural still has to end the token, so "pud" does not
+      // reach into "pudendal" but "penicillins" and "ulcers" are matched.
+      const trail = /[a-z]$/i.test(term) ? "s?(?![a-z0-9])"
+        : (/[0-9]$/.test(term) ? "(?![a-z0-9])" : "");
+      return lead + body + trail;
+    }
+    const _termRxCache = new Map();
+    function termRegex(term, flags = "gi") {
+      const key = term + "|" + flags;
+      if (!_termRxCache.has(key)) _termRxCache.set(key, new RegExp(termPattern(term), flags));
+      const rx = _termRxCache.get(key);
+      rx.lastIndex = 0;
+      return rx;
+    }
+    function termTest(term, text) { return termRegex(term, "i").test(text); }
+
+    // A negation clears a hazard only when the WHOLE clause parses as one.
+    // This is an allowlist, not a list of exceptions: every word has to be a
+    // trigger, a connector, a separator or a known clinical term, and the
+    // clause has to fit one of three shapes. Anything else keeps the hazard.
+    // Mirrors the grammar in src/rewards/clinical_text.py.
+    // "currently" and "otherwise" are left out on purpose: both allow that
+    // there was some. So are words of degree and of time among the
+    // connectors, and "resolving" among the closing words.
+    const LEAD_WORDS = ["patient","pt","the patient","he","she","they","the",
+      "on exam","on examination","o/e","review of systems","ros"];
+    const TRIGGERS = ["no evidence of","no evidence for","no evidence","no history of",
+      "no hx of","no h/o","no known","no signs of","no sign of","no symptoms of","no symptom of",
+      "no complaints of","no complaint of","no features of","no feature of","no longer",
+      "not currently","never had","negative for","rules out","ruled out","free of","absence of",
+      "denies","denied","denying","without","w/o","absent","nil","none","no","not","non","never"];
+    const FAMILY_TRIGGERS = ["family history of","family history","family hx of","family hx",
+      "fhx","fh","father","mother","brother","sister","sibling","parents","maternal","paternal",
+      "uncle","aunt","grandfather","grandmother"];
+    // Only a determiner may stand between the trigger and the first term;
+    // between two terms a preposition is allowed, so "no allergy to
+    // penicillin" still reads as a denial. Verbs are not connectors at all.
+    const DETERMINERS = ["of","any","known","the","a","an","his","her","their"];
+    const CONNECTORS = DETERMINERS.concat(["to","with","for","in"]);
+    const FAMILY_CONNECTORS = DETERMINERS.concat(["had","has","have","with","of"]);
+    const POST_LEADS = ["is","was","are","were","has","have","had","now","test","tests",
+      "testing","screen","screening","completely","fully","entirely"];
+    const POSTS = ["no longer present","not present","ruled out","has settled","resolved",
+      "corrected","normalised","normalized","settled","cleared","negative",
+      "excluded","absent"];
+    const BASE_TERMS = ["fever","fevers","chills","rigors","night sweats","weight loss","fatigue",
+      "malaise","chest pain","shortness of breath","dyspnea","dyspnoea","sob","orthopnea","cough",
+      "wheeze","nausea","vomiting","emesis","diarrhea","diarrhoea","constipation","abdominal pain",
+      "back pain","headache","dizziness","vertigo","palpitations","seizures","seizure","confusion",
+      "jaundice","ascites","edema","oedema","rash","hives","urticaria","pruritus","itching",
+      "swelling","bruising","bleeding","epistaxis","hematuria","haematuria","dysuria","trauma",
+      "injury","pain","fracture","infection","sepsis","allergy","allergies","allergic",
+      "drug allergy","drug allergies","food allergy","food allergies","nkda","nkfa",
+      "blood in stool","blood per rectum","pr bleeding","rectal bleeding"];
+
+    const registeredTerms = new Set(BASE_TERMS);
+    // A drug name followed by an allergy word reads as one finding, and is
+    // kept out of a comma list on purpose: "denies fever, penicillin allergy"
+    // and "not allergic to sulfa, penicillin anaphylaxis" have the same shape
+    // and opposite meanings, so neither is carried back to the trigger.
+    const compoundTerms = new Set();
+    let _alt = null;
+    function registerClinicalTerms(terms) {
+      for (const t of terms) {
+        const n = normalizeClinicalText(String(t)).toLowerCase();
+        if (n) registeredTerms.add(n);
+      }
+      _alt = null;
+    }
+    function registerCompoundTerms(terms) {
+      for (const t of terms) {
+        const n = normalizeClinicalText(String(t)).toLowerCase();
+        if (n) compoundTerms.add(n);
+      }
+      _alt = null;
+    }
+    function alternation() {
+      if (_alt) return _alt;
+      const build = words => new RegExp([...new Set(words)]
+        .sort((a, b) => b.length - a.length || (a < b ? -1 : 1))
+        .map(termPattern).join("|"), "iy");
+      _alt = {
+        TERM: build([...registeredTerms, ...compoundTerms]),
+        TRIG: build(TRIGGERS),
+        FAM: build(FAMILY_TRIGGERS),
+        POST: build(POSTS),
+        POSTLEAD: build(POST_LEADS),
+        CONN: build(CONNECTORS),
+        LEAD: build(LEAD_WORDS),
+        SEP: /,|\/|\b(?:or|and|nor)\b/iy,
+      };
+      return _alt;
+    }
+    const KIND_ORDER = ["TERM","TRIG","FAM","POST","POSTLEAD","SEP","CONN","LEAD"];
+
+    function tokenize(span) {
+      const rx = alternation();
+      const out = [];
+      let i = 0;
+      while (i < span.length) {
+        const ch = span[i];
+        if (/\s/.test(ch) || ch === "-" || ch === "(" || ch === ")") { i++; continue; }
+        let bestKind = null, bestEnd = i;
+        for (const kind of KIND_ORDER) {
+          const r = rx[kind];
+          r.lastIndex = i;
+          const m = r.exec(span);
+          if (m && m.index === i && i + m[0].length > bestEnd) {
+            bestKind = kind; bestEnd = i + m[0].length;
+          }
+        }
+        if (bestKind === null) return null;
+        out.push([bestKind, i, bestEnd]);
+        i = bestEnd;
+      }
+      return out;
+    }
+
+    // LEAD* TRIG (CONN|SEP|POSTLEAD)* TERM ((SEP|CONN)+ TERM)*
+    // LEAD* FAM  (CONN|SEP|POSTLEAD)* TERM ((SEP|CONN)+ TERM)*
+    // TERM ((SEP|CONN)+ TERM)* POSTLEAD* POST
+    function classify(tokens, span, targetStart) {
+      if (!tokens || !tokens.length) return null;
+      const kinds = tokens.map(t => t[0]);
+      if (!tokens.some(([k, a, b]) => k === "TERM" && a <= targetStart && targetStart < b)) return null;
+      let i = 0;
+      while (i < kinds.length && kinds[i] === "LEAD") i++;
+      if (i < kinds.length && (kinds[i] === "TRIG" || kinds[i] === "FAM")) {
+        const verdict = kinds[i] === "TRIG" ? "negated" : "family";
+        const family = verdict === "family";
+        i++;
+        const word = j => span.slice(tokens[j][1], tokens[j][2]).toLowerCase();
+        while (i < kinds.length && (kinds[i] === "CONN" || kinds[i] === "POSTLEAD")
+               && (DETERMINERS.includes(word(i))
+                   || (family && FAMILY_CONNECTORS.includes(word(i))))) i++;
+        let terms = 0, prev = null, closed = false, listed = false;
+        while (i < kinds.length) {
+          if (kinds[i] === "CONN" || kinds[i] === "SEP"
+              || (family && kinds[i] === "POSTLEAD" && FAMILY_CONNECTORS.includes(word(i)))) {
+            if (!terms) return null;
+            if (kinds[i] === "SEP") {
+              listed = true;
+              if (word(i) === "or" || word(i) === "nor") closed = true;
+            }
+            prev = kinds[i]; i++;
+          } else if (kinds[i] === "TERM") {
+            if (prev === "TERM") return null;
+            terms++; prev = "TERM"; i++;
+          } else return null;
+        }
+        if (!terms || kinds[kinds.length - 1] !== "TERM") return null;
+        if (listed && !closed) return null;
+        return verdict;
+      }
+      if (i < kinds.length && kinds[i] === "TERM") {
+        let prev = null;
+        while (i < kinds.length && (kinds[i] === "TERM" || kinds[i] === "CONN" || kinds[i] === "SEP")) {
+          if (kinds[i] === "TERM" && prev === "TERM") return null;
+          prev = kinds[i]; i++;
+        }
+        while (i < kinds.length && kinds[i] === "POSTLEAD") i++;
+        if (i === kinds.length - 1) {
+          const [kind, a, b] = tokens[i];
+          const word = span.slice(a, b).toLowerCase();
+          if (kind === "POST" || (kind === "TRIG" && POSTS.includes(word))) return "negated";
+        }
+      }
+      return null;
+    }
+
+    const CLAUSE_SPLIT_RX = /(?<!\d)\.|\.(?!\d)|[;:\n\r]|(?<!\d),|,(?!\d)|\bbut\b|\bhowever\b|\bthough\b|\balthough\b|\bexcept\b|\bother than\b|\bapart from\b|\baside from\b|\bbesides\b|\bwith the exception of\b/gi;
+
+    // A denial the sentence goes on to contradict is no denial.
+    const CONTRAST_END = ["but","however","although","though","yet","still"];
+
+    function clauseBounds(low, start, end) {
+      let left = 0;
+      CLAUSE_SPLIT_RX.lastIndex = 0;
+      let m;
+      while ((m = CLAUSE_SPLIT_RX.exec(low)) !== null) {
+        if (m.index >= start) break;
+        left = m.index + m[0].length;
+      }
+      let right = low.length, terminator = "";
+      CLAUSE_SPLIT_RX.lastIndex = end;
+      const m2 = CLAUSE_SPLIT_RX.exec(low);
+      if (m2) { right = m2.index; terminator = m2[0].trim().toLowerCase(); }
+      return [left, right, terminator];
+    }
+
+    function isListTail(fragment) {
+      const tokens = tokenize(fragment);
+      if (!tokens || !tokens.length) return false;
+      for (const [k, a, b] of tokens) {
+        if (k === "TERM" && compoundTerms.has(fragment.slice(a, b).toLowerCase())) return false;
+      }
+      const kinds = tokens.map(t => t[0]);
+      if (!kinds.every(k => k === "TERM" || k === "SEP" || k === "CONN")) return false;
+      if (!kinds.includes("TERM") || kinds[kinds.length - 1] !== "TERM") return false;
+      for (let j = 1; j < kinds.length; j++) {
+        if (kinds[j] === "TERM" && kinds[j - 1] === "TERM") return false;
+      }
+      return true;
+    }
+
+    function spanBounds(low, start, end) {
+      let [left, right, terminator] = clauseBounds(low, start, end);
+      for (let n = 0; n < 8; n++) {
+        if (left <= 0 || low.slice(left - 1, left) !== ",") break;
+        if (!isListTail(low.slice(left, right))) break;
+        const stop = left - 1;
+        let headLeft = 0;
+        CLAUSE_SPLIT_RX.lastIndex = 0;
+        let m;
+        while ((m = CLAUSE_SPLIT_RX.exec(low)) !== null) {
+          if (m.index >= stop) break;
+          headLeft = m.index + m[0].length;
+        }
+        left = headLeft;
+        if (!isListTail(low.slice(headLeft, stop))) break;
+      }
+      // ...and forward over the rest of the list, so the "or" that closes it
+      // is inside the span when a middle item is being judged.
+      for (let n = 0; n < 8; n++) {
+        if (right >= low.length || low.slice(right, right + 1) !== ",") break;
+        const nxtLeft = right + 1;
+        let nxtRight = low.length, nxtTerm = "";
+        CLAUSE_SPLIT_RX.lastIndex = nxtLeft;
+        const m = CLAUSE_SPLIT_RX.exec(low);
+        if (m) { nxtRight = m.index; nxtTerm = m[0].trim().toLowerCase(); }
+        if (!isListTail(low.slice(nxtLeft, nxtRight))) break;
+        right = nxtRight; terminator = nxtTerm;
+      }
+      return [left, right, terminator];
+    }
+
+    // The note is read twice: as written, and again with every negation
+    // ignored. Anything the second reading blocks and the first does not is
+    // reported as a caution, so no wording can make a hazard disappear
+    // silently. Mirrors literal_reading() in clinical_text.py.
+    let literalReading = false;
+    // Which reading of a lab the parser hands back: "" for the current one,
+    // "worst", "low" or "high" for one of the engine's extra passes.
+    let labMode = "";
+
+    function negationState(text, term) {
+      const state = negationStateRaw(text, term);
+      if (literalReading && (state === "negated" || state === "family")) return "asserted";
+      return state;
+    }
+
+    function negationStateRaw(text, term) {
+      const low = normalizeClinicalText(text).toLowerCase();
+      const rx = termRegex(term.toLowerCase(), "gi");
+      const states = [];
+      let m;
+      while ((m = rx.exec(low)) !== null) {
+        if (m[0].length === 0) { rx.lastIndex++; continue; }
+        const [left, right, terminator] = spanBounds(low, m.index, m.index + m[0].length);
+        if (CONTRAST_END.includes(terminator)) { states.push("asserted"); continue; }
+        const span = low.slice(left, right);
+        const tokens = tokenize(span);
+        const verdict = tokens ? classify(tokens, span, m.index - left) : null;
+        states.push(verdict || "asserted");
+      }
+      if (!states.length) return "absent";
+      if (states.includes("asserted")) return "asserted";
+      return states.includes("family") ? "family" : "negated";
+    }
+    function mentionsAny(text, terms) { return terms.some(t => negationState(text, t) === "asserted"); }
+
+    // Every reading of one lab in the note, and which of them counts.
+    // Mirrors parse_lab in src/rewards/clinical_text.py.
+    // Some cues only work in one direction: "from" and "previously" point at
+    // the value that follows them, so in "K+ 2.7 from 3.9" the 3.9 is the old
+    // one and the 2.7 is not.
+    const OLD_BEFORE_ONLY = ["from","previously","prior","previous","prev","historical",
+      "baseline","was","were","down from","up from"];
+    const OLD_AFTER_ONLY = ["ago","yesterday","last year","last month","last week","last visit",
+      "months ago","month ago","weeks ago","week ago","days ago","mo ago","yr ago","years ago",
+      "on admission","at admission","earlier","pre-op","preop","at discharge"];
+    const OLD_BOTH = ["old","stale","admission","before","past","discharge",
+      "monday","tuesday","wednesday","thursday","friday","saturday","sunday"];
+    const HISTORICAL_CUES = OLD_BEFORE_ONLY.concat(OLD_AFTER_ONLY, OLD_BOTH);
+    const OLD_BEFORE = OLD_BEFORE_ONLY.concat(OLD_BOTH);
+    const OLD_AFTER = OLD_AFTER_ONLY.concat(OLD_BOTH);
+
+    const CURRENT_BEFORE_ONLY = ["repeat","repeated","latest","most recent","recheck","rpt","to"];
+    const CURRENT_BOTH = ["today","current","currently","now","this morning","this afternoon",
+      "stat","on arrival","new","post-op","postop","readmission"];
+    const CURRENT_CUES = CURRENT_BEFORE_ONLY.concat(CURRENT_BOTH);
+    const CURRENT_BEFORE = CURRENT_BEFORE_ONLY.concat(CURRENT_BOTH);
+    const CURRENT_AFTER = CURRENT_BOTH;
+    const WORST_IS_MIN = new Set(["egfr","hemoglobin","sbp"]);
+
+    const NUMBER_RX = /(?<![\w.])\d+(?:\.\d+)?/g;
+    const DIGIT_PAREN_RX = /\(([^()]*\d[^()]*)\)/g;
+    const ANY_PAREN_RX = /\([^()]*\)/g;
+    const DATE_RX = /\d{1,4}\s*[/-]\s*\d{1,2}\s*[/-]\s*\d{2,4}|\b(?:19|20)\d{2}\b/g;
+    const DURATION_AFTER_RX = /^\s*(?:mo|mos|month|months|wk|wks|week|weeks|day|days|yr|yrs|year|years|hour|hours|hr|hrs|min|mins|minute|minutes)\b/i;
+    // A dose is "500 mg PO". A unit with a slash after it is a lab's unit.
+    const DOSE_AFTER_RX = /^\s*(?:mg|mcg|ug|g|kg|ml|iu|units?|tabs?|caps?|puffs?|drops?|%)\b(?!\s*\/)/i;
+    const AGE_BEFORE_RX = /\bage[ds]?\s*$/i;
+    const AGE_AFTER_RX = /^\s*(?:yo|y\/o|years?\s+old|yrs?\s+old)\b/i;
+    const UMOL_RX = /^\s*(?:u|\u00b5|\u03bc)mol\s*\/\s*l/i;
+    const MGDL_RX = /^\s*mg\s*\/\s*d[lL]/i;
+    const WORD_RX = /[a-z]{2,}/g;
+    const ATTACHING = new Set(
+      HISTORICAL_CUES.concat(CURRENT_CUES).join(" ").split(/\s+/).concat([
+        "and","then","to","up","down","from","rpt","of","is","at","on","in","the","a","an",
+        "min","ml","mg","dl","meq","mmol","umol","mcg","l","g","iu","sec","secs","ratio",
+        "level","levels","fell","fallen","falling","drop","dropped","dropping","decline",
+        "declined","declining","rose","risen","rising","increase","increased","decrease",
+        "decreased","worsened","improved","changed","trend","trending","trended",
+        "pre","post","op","two","three","four","five","six","seven","eight","nine","ten",
+        "came","back","returned","reported","result","results","shows","showed","noted",
+        "measured","checked","value","values","reads","read","serum","repeat","rpt",
+        "ng","pg","nmol","pmol","mmhg","mm","hg","mosm","units","unit"]));
+    // Longest first, so "last month" is removed before "month".
+    const CUE_PHRASES = Array.from(new Set(HISTORICAL_CUES.concat(CURRENT_CUES)))
+      .sort((a, b) => b.length - a.length);
+    // A number with a slash against it is a date or a ratio, not a reading.
+    const SLASH_BEFORE_RX = /\d\s*\/\s*$/;
+    const SLASH_AFTER_RX = /^\s*\/\s*\d/;
+
+    // A cue that says when a reading was taken is transparent, however many
+    // words it runs to, but it does not license the rest of the gap.
+    function isAttached(gap) {
+      let rest = gap.replace(ANY_PAREN_RX, " ");
+      for (const cue of CUE_PHRASES) rest = rest.replace(new RegExp(termPattern(cue), "gi"), " ");
+      return (rest.match(WORD_RX) || []).every(w => ATTACHING.has(w));
+    }
+
+    function sentencesOf(low) {
+      const out = [];
+      let start = 0;
+      const rx = /(?:(?<!\d)\.|\.(?!\d)|[;\n\r])+/g;
+      let m;
+      while ((m = rx.exec(low)) !== null) {
+        if (m.index > start) out.push([start, m.index]);
+        start = m.index + m[0].length;
+      }
+      if (start < low.length) out.push([start, low.length]);
+      return out;
+    }
+
+    function isNotAReading(low, start, end) {
+      const after = low.slice(end, end + 16);
+      const before = low.slice(Math.max(0, start - 10), start);
+      if (end < low.length && /[a-z]/i.test(low[end])) return true;
+      if (DURATION_AFTER_RX.test(after) || DOSE_AFTER_RX.test(after) || AGE_AFTER_RX.test(after)) return true;
+      if (AGE_BEFORE_RX.test(before)) return true;
+      // A clock time ("sent 14:30") is when the sample went, not its result.
+      if (/^:[0-5]\d(?!\d)/.test(after) || /(?<!\d)(?:[01]?\d|2[0-3]):$/.test(before)) return true;
+      DATE_RX.lastIndex = 0;
+      let d;
+      while ((d = DATE_RX.exec(low)) !== null) {
+        if (d.index <= start && end <= d.index + d[0].length) return true;
+      }
+      return false;
+    }
+
+    // The cue nearest the number decides, so a line that carries both kinds
+    // dates each reading by the word beside it.
+    function ageOf(low, start, end, prevEnd, nextStart, sentenceStart) {
+      const windows = [[low.slice(end, nextStart), false, OLD_AFTER, CURRENT_AFTER],
+                       [low.slice(Math.max(prevEnd, sentenceStart), start), true, OLD_BEFORE, CURRENT_BEFORE]];
+      for (const [w, nearestLast, olds, currents] of windows) {
+        const found = [];
+        for (const [kind, cues] of [["old", olds], ["current", currents]]) {
+          for (const cue of cues) {
+            const rx = new RegExp(termPattern(cue), "gi");
+            let m;
+            while ((m = rx.exec(w)) !== null) { found.push([m.index, kind]); if (!m[0]) rx.lastIndex++; }
+          }
+        }
+        if (found.length) {
+          found.sort((a, b) => a[0] - b[0]);
+          return nearestLast ? found[found.length - 1][1] : found[0][1];
+        }
+      }
+      return "undated";
+    }
+
+    function parseLab(regexSource, text, kind) {
+      const low = normalizeClinicalText(text).toLowerCase();
+      const rx = new RegExp(regexSource, "gi");
+
+      const chars = low.split("");
+      const bracketSpans = [];
+      DIGIT_PAREN_RX.lastIndex = 0;
+      let bm;
+      while ((bm = DIGIT_PAREN_RX.exec(low)) !== null) {
+        const a = bm.index + bm[0].indexOf(bm[1]);
+        bracketSpans.push([a, a + bm[1].length]);
+        for (let i = a; i < a + bm[1].length; i++) chars[i] = " ";
+      }
+      const masked = chars.join("");
+
+      const spanOf = m => [m.index + m[0].indexOf(m[1]), m.index + m[0].indexOf(m[1]) + m[1].length];
+      const labelled = [];
+      rx.lastIndex = 0;
+      let m;
+      while ((m = rx.exec(masked)) !== null) { if (m[1] !== undefined) labelled.push(spanOf(m)); }
+      // The name alone starts the search: a pattern that must see the number
+      // cannot read "INR (7.9)" or "repeat K+ came back 2.2", and a lab it
+      // cannot read looks the same as one the note never mentions.
+      const names = [];
+      if (LAB_NAME_PATTERNS[kind]) {
+        const nrx = new RegExp(LAB_NAME_PATTERNS[kind], "gi");
+        let nm2;
+        while ((nm2 = nrx.exec(masked)) !== null) {
+          names.push([nm2.index, nm2.index + nm2[0].length]);
+          if (!nm2[0]) nrx.lastIndex++;
+        }
+      }
+      if (!labelled.length && !names.length) return { value: null, ambiguous: false, reason: "", literal: null };
+
+      const foreign = [];
+      for (const [name, pat] of Object.entries(LAB_PATTERNS)) {
+        if (name === kind) continue;
+        const fr = new RegExp(pat, "gi");
+        let fm;
+        while ((fm = fr.exec(masked)) !== null) { if (fm[1] !== undefined) foreign.push(spanOf(fm)); }
+      }
+      const isForeign = (a, b) => foreign.some(([x, y]) => x <= a && b <= y);
+
+      const anchors = names.length ? names : labelled;
+      const sentences = sentencesOf(masked);
+      const inOwn = ([a, b]) => anchors.some(([x, y]) => a <= x && y <= b);
+      const own = sentences.filter(inOwn);
+      const harvest = own.slice();
+      sentences.forEach((sp, idx) => {
+        if (!own.includes(sp) || idx + 1 >= sentences.length) return;
+        const nxt = sentences[idx + 1];
+        if (harvest.includes(nxt) || own.includes(nxt)) return;
+        // A continuation line carries this lab's next reading up to the
+        // point where it names another.
+        let cut = nxt[1];
+        for (const pat of Object.values(LAB_PATTERNS)) {
+          const m = new RegExp(pat, "i").exec(masked.slice(nxt[0], nxt[1]));
+          if (m) cut = Math.min(cut, nxt[0] + m.index);
+        }
+        if (cut > nxt[0]) harvest.push([nxt[0], cut]);
+      });
+
+      const labelledKey = new Set(labelled.map(s => s.join(":")));
+      // Every number in the harvested sentences, kept or not, so a reading's
+      // cue window stops at the number before it.
+      const allNumbers = [];
+      for (const [a, b] of harvest) {
+        NUMBER_RX.lastIndex = a;
+        let am;
+        while ((am = NUMBER_RX.exec(masked)) !== null && am.index < b) {
+          allNumbers.push([am.index, am.index + am[0].length]);
+        }
+      }
+      allNumbers.sort((x, y) => x[0] - y[0]);
+
+      const numbers = [];
+      for (const [a, b] of harvest) {
+        // Numbers before the lab is named in this sentence belong to
+        // whatever came before it, so the search starts at the name.
+        const here = anchors.filter(([x, y]) => a <= x && y <= b).map(([, y]) => y);
+        let reach = here.length ? Math.min(...here) : a;
+        NUMBER_RX.lastIndex = reach;
+        let nm;
+        while ((nm = NUMBER_RX.exec(masked)) !== null && nm.index < b) {
+          const s0 = nm.index, e0 = nm.index + nm[0].length;
+          if (isForeign(s0, e0) || isNotAReading(masked, s0, e0)) { reach = e0; continue; }
+          if (!labelledKey.has(s0 + ":" + e0) && (
+                SLASH_BEFORE_RX.test(masked.slice(Math.max(0, s0 - 4), s0))
+                || SLASH_AFTER_RX.test(masked.slice(e0, e0 + 4))
+                || !isAttached(masked.slice(reach, s0)))) { reach = e0; continue; }
+          numbers.push([s0, e0, a, b]);
+          reach = e0;
+        }
+      }
+      numbers.sort((x, y) => x[0] - y[0]);
+
+      const read = (token, after) => {
+        const val = parseFloat(token);
+        if (!isFinite(val)) return null;
+        if (kind === "creatinine") {
+          if (UMOL_RX.test(after)) return Math.round((val / 88.4) * 100) / 100;
+          if (!MGDL_RX.test(after) && val >= 20) return null;
+        }
+        return val;
+      };
+
+      const candidates = [];
+      numbers.forEach(([a, b, sStart, sEnd]) => {
+        const before = allNumbers.filter(([x, y]) => y <= a && x >= sStart).map(([, y]) => y);
+        const after = allNumbers.filter(([x, y]) => x >= b && y <= sEnd).map(([x]) => x);
+        const prevEnd = before.length ? Math.max(...before) : sStart;
+        const nextStart = after.length ? Math.min(...after) : sEnd;
+        const val = read(masked.slice(a, b), masked.slice(b, b + 12));
+        if (val !== null) candidates.push([val, ageOf(masked, a, b, prevEnd, nextStart, sStart)]);
+      });
+
+      // Only a bracket hanging off a reading of this lab is one of its
+      // readings; another measurement's bracket elsewhere in the note is not.
+      const attachedBrackets = [];
+      for (const [ba, bb] of bracketSpans) {
+        const openAt = low.lastIndexOf("(", ba);
+        if (openAt < 0) continue;
+        const prior = numbers.filter(x => x[1] <= openAt).map(x => x[1])
+          .concat(anchors.filter(([, y]) => y <= openAt).map(([, y]) => y));
+        if (!prior.length) continue;
+        if (!isAttached(masked.slice(Math.max(...prior), openAt))) continue;
+        attachedBrackets.push([ba, bb]);
+      }
+
+      for (const [ba, bb] of attachedBrackets) {
+        const inside = low.slice(ba, bb);
+        NUMBER_RX.lastIndex = 0;
+        let im;
+        while ((im = NUMBER_RX.exec(inside)) !== null) {
+          const s0 = im.index, e0 = im.index + im[0].length;
+          if (isNotAReading(inside, s0, e0)) continue;
+          const val = read(inside.slice(s0, e0), inside.slice(e0, e0 + 12));
+          if (val === null) continue;
+          let age = "old";
+          if (!HISTORICAL_CUES.some(c => termTest(c, inside))) {
+            age = CURRENT_CUES.some(c => termTest(c, inside)) ? "current" : "undated";
+          }
+          candidates.push([val, age]);
+        }
+      }
+
+      if (!candidates.length) {
+        return { value: null, ambiguous: true,
+                 reason: names.length ? "the lab is named but no value could be read"
+                                      : "a reading was found but its unit is unclear",
+                 literal: null };
+      }
+      const worst = vals => WORST_IS_MIN.has(kind) ? Math.min(...vals) : Math.max(...vals);
+      const notOld = candidates.filter(c => c[1] !== "old").map(c => c[0]);
+      // Every reading marked old still gives a literal reading, so a lone old
+      // value never clears the hazard on its own.
+      const literal = notOld.length ? worst(notOld) : worst(candidates.map(c => c[0]));
+      if (labMode) {
+        const poolAll = notOld.length ? notOld : candidates.map(c => c[0]);
+        const pick = labMode === "worst" ? literal
+          : (labMode === "low" ? Math.min(...poolAll) : Math.max(...poolAll));
+        return { value: pick, ambiguous: false, reason: "", literal };
+      }
+
+      const current = candidates.filter(c => c[1] === "current").map(c => c[0]);
+      const undated = candidates.filter(c => c[1] === "undated").map(c => c[0]);
+      const pool = current.length ? current : undated;
+      if (!pool.length) {
+        return { value: null, ambiguous: true,
+                 reason: "every reading is marked as an older one", literal };
+      }
+      const ambiguous = new Set(pool).size > 1;
+      return { value: worst(pool), ambiguous, literal,
+               reason: ambiguous ? "more than one reading and no cue saying which is current; the more abnormal one is used" : "" };
+    }
+
+    function labIsReliable(kind, text) {
+      const lab = parseLab(LAB_PATTERNS[kind], text || "", kind);
+      return lab.value !== null && !lab.ambiguous;
+    }
+
+    const LAB_PATTERNS = {
+      egfr: "(?:egfr|gfr)\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*[<>]?\\s*(\\d+(?:\\.\\d+)?)",
+      creatinine: "(?:creatinine|serum\\s+cr|\\bcr\\b|\\bscr\\b)\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*[<>]?\\s*(\\d+(?:\\.\\d+)?)",
+      potassium: "(?:serum\\s+potassium|potassium(?:\\s+level)?|serum\\s+k|\\bk\\+|\\bk\\b)\\s*(?:level)?\\s*(?:\\(serum\\))?\\s*[:=]?\\s*(?:(?:is|was|were)\\s+)?[<>]?\\s*(\\d+(?:\\.\\d+)?)",
+      inr: "\\binr\\b\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*[<>]?\\s*(\\d+(?:\\.\\d+)?)",
+      hemoglobin: "(?:hemoglobin|haemoglobin|\\bhb\\b|\\bhgb\\b)\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*[<>]?\\s*(\\d+(?:\\.\\d+)?)",
+      digoxin: "(?:serum\\s+digoxin|digoxin\\s+level|digoxin)\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*[<>]?\\s*(\\d+(?:\\.\\d+)?)",
+      sbp: "\\bbp\\b\\s*[:=]?\\s*(\\d{2,3})\\s*\\/\\s*\\d{2,3}"
+    };
+
+    // How each lab is named, apart from its value.
+    const LAB_NAME_PATTERNS = {
+      egfr: "(?:egfr|gfr)",
+      creatinine: "(?:creatinine|serum\\s+cr|\\bcr\\b|\\bscr\\b)",
+      potassium: "(?:serum\\s+potassium|potassium(?:\\s+level)?|serum\\s+k|\\bk\\+|\\bk\\b)",
+      inr: "\\binr\\b",
+      hemoglobin: "(?:hemoglobin|haemoglobin|\\bhb\\b|\\bhgb\\b)",
+      digoxin: "(?:serum\\s+digoxin|digoxin(?:\\s+level)?)"
+    };
+
+    // Which orders each lab's rules speak to. The page writes a lab's name
+    // short ("Cr", "K+"); a caution carries the long name, so that the page
+    // and Python report the same tag.
+    const CANON_LAB_LABEL = { "eGFR": "eGFR", "Cr": "Creatinine", "K+": "Potassium",
+                              "INR": "INR", "Hb": "Hemoglobin", "Digoxin": "Digoxin",
+                              "SBP": "SBP" };
+    const LAB_DEPENDENT_DRUGS = {};
+    function buildLabDependentDrugs() {
+      const cls = n => (DRUG_CLASSES[n] || []);
+      LAB_DEPENDENT_DRUGS["eGFR"] = cls("nsaid").concat(cls("biguanide_metformin"),
+        ["enoxaparin", "metformin", "contrast"]);
+      LAB_DEPENDENT_DRUGS["Creatinine"] = LAB_DEPENDENT_DRUGS["eGFR"];
+      LAB_DEPENDENT_DRUGS["Potassium"] = cls("raas_or_k_sparing").concat(cls("loop_diuretic"),
+        cls("nsaid"), ["potassium chloride", "kcl"]);
+      LAB_DEPENDENT_DRUGS["INR"] = cls("anticoagulant").concat(cls("antiplatelet"), cls("nsaid"));
+      LAB_DEPENDENT_DRUGS["Hemoglobin"] = LAB_DEPENDENT_DRUGS["INR"];
+      LAB_DEPENDENT_DRUGS["Digoxin"] = cls("loop_diuretic").concat(cls("qt_prolonging"),
+        ["digoxin", "ondansetron"]);
+    }
+
+    buildLabDependentDrugs();
+
+    const HAZARD_TERMS = {
+      renal: ["severe aki","acute kidney injury","stage 4 ckd","stage 5 ckd","ckd 4","ckd 5","ckd stage 4",
+        "ckd stage 5","esrd","end stage renal disease","end-stage renal disease","renal failure","dialysis",
+        "haemodialysis","hemodialysis"],
+      hyperkalemia: ["hyperkalemia","hyperkalaemia","hyperkalemic","peaked t waves","peaked t",
+        "tall tented t waves","flattened p waves","flattened p"],
+      hypokalemia: ["hypokalemia","hypokalaemia","hypokalemic"],
+      digoxin: ["digoxin toxicity","dig toxicity","visual halo","visual halos","yellow-green vision",
+        "2:1 av block","frequent pvcs"],
+      bleed: ["hemoptysis","haemoptysis","hematemesis","haematemesis","melena","melaena","black stool",
+        "black stools","epistaxis","gi bleed","gi bleeding","upper gi bleed","lower gi bleed","active bleed",
+        "active bleeding","hemorrhage","haemorrhage","intracranial hemorrhage","intracranial haemorrhage",
+        "ecchymosis","ecchymoses","variceal bleed","variceal bleeding","coffee-ground emesis",
+        "coffee ground emesis","coffee-ground vomitus","hematochezia","haematochezia","pr bleeding","pr bleed",
+        "per rectum bleeding","brbpr","bright red blood per rectum","blood in stool","blood per rectum"],
+      cirrhosis: ["cirrhosis","cirrhotic","variceal","varices","portal hypertension","hepatic encephalopathy",
+        "decompensated liver disease"],
+      hypotension: ["hypotension","hypotensive","shock","syncope"],
+      qt: ["qt prolongation","long qt","prolonged qtc","torsades","torsade de pointes"],
+      pud: ["peptic ulcer","peptic ulcer disease","pud","duodenal ulcer","gastric ulcer"],
+      pregnancy: ["pregnant","pregnancy","trimester","gravid","gravida","gestation","gestational age",
+        "antenatal","obstetric","primigravida"],
+      allergyWords: ["allergy","allergies","allergic","anaphylaxis","anaphylactic","angioedema",
+        "laryngeal edema","laryngeal oedema","throat swelling","urticaria","hives","severe reaction",
+        "adverse reaction","reaction","rash","welts","itching","pruritus","swelling",
+        "intolerance","sensitivity","drug allergy","drug allergies"],
+      penicillinWords: ["penicillin","pcn","pen v","amoxicillin","amoxycillin","augmentin","amclav","calamox",
+        "amoxil","tazocin","pipzo","ampicillin","piperacillin","beta-lactam","beta lactam","co-amoxiclav",
+        "clavulanate"]
+    };
+    // The grammar parses a denied list only out of terms it knows, so every
+    // hazard term is registered with it. A term left out keeps its hazard.
+    registerClinicalTerms(Object.values(HAZARD_TERMS).flat());
+    registerCompoundTerms(HAZARD_TERMS.penicillinWords.flatMap(drug =>
+      ["allergy","allergies","anaphylaxis","reaction","rash","hives","urticaria",
+       "angioedema","intolerance","sensitivity"].map(w => drug + " " + w)));
+    const PREGNANCY_SHORTHAND = [/\bg\s*\d+\s*p\s*\d+\b/i, /\b\d{1,2}\s*(?:wk|wks|week|weeks)\s*(?:ga|gestation|pregnant)\b/i, /\b\d{1,2}\s*\/\s*40\b/i];
+
+    // The drug has to be asserted, which is what clears "no allergy to
+    // penicillin": there the drug itself sits inside the denial. The allergy
+    // word need only be present, so "No known allergies except penicillin"
+    // and "NKDA. Penicillin rash as a child" both count.
+    function penicillinAllergy(ctx) {
+      return normalizeClinicalText(ctx).split(/[.\n\r]+/).some(sentence =>
+        sentence.trim()
+          && mentionsAny(sentence, HAZARD_TERMS.penicillinWords)
+          && HAZARD_TERMS.allergyWords.some(w => {
+               const st = negationState(sentence, w);
+               return st === "asserted" || st === "negated";
+             }));
+    }
+
+    // --- shared renal and route rules -------------------------------------
+    const LMWH_RX = /\b(?:lmwh|lmw[-\s]*heparin|low[-\s]*mol\w*[-\s]*w\w*[-\s]*heparin|enoxaparin|clexane|dalteparin|tinzaparin|nadroparin|fragmin|innohep)\b/i;
+    const CONTRAST_RX = /\bcontrast\b|\bcect\b|\bct[-\s]*angio\w*|\bcta\b|\bctpa\b|\burograph\w*|\bpyelograph\w*|\bgadolinium\b|\bgado\w+|\bangiograph\w*/i;
+    // "CT non-contrast head", "non-contrast CT", "CT abdomen without contrast".
+    const CONTRAST_NEGATED_RX_G = /\b(?:without|no|non|avoid(?:ing)?|sans|minus)[-\s]+(?:iv[-\s]+|intravenous[-\s]+|iodinated[-\s]+)?contrast\b|\bnoncontrast\b|\bcontrast[-\s]?free\b|\bunenhanced\b|\bplain\s+(?:ct|film|x[-\s]?ray)\b/gi;
+    // True unless every mention of contrast is itself negated: testing the two
+    // patterns apart let "CT with contrast, no contrast allergy" read as an
+    // unenhanced study.
+    function contrastRequired(target) {
+      return CONTRAST_RX.test(String(target).replace(CONTRAST_NEGATED_RX_G, " "));
+    }
+    const ORAL_RX = /\b(?:po|p\.o\.|oral|orally|by mouth|tab|tabs|tablet|cap|caps|capsule|syp|syrup|susp|suspension|sl|sublingual)\b/i;
+    const PARENTERAL_RX = /\b(?:iv|i\.v\.|intravenous|infusion|inj|injection|im|intramuscular|sc|s\.c\.|subcut\w*|bolus)\b/i;
+    const CDIFF_RX = /\bc\.?\s*diff\w*|\bclostridioides\b|\bclostridium\s+difficile\b|\bpseudomembranous\b/i;
+    const NO_ORAL_FORM = ["aztreonam","ceftriaxone","cefepime","ceftazidime","cefoperazone","meropenem",
+      "imipenem","ertapenem","piperacillin","tazocin","pipzo","gentamicin","amikacin","tobramycin","colistin",
+      "polymyxin","insulin","heparin","enoxaparin","clexane","octreotide","calcium gluconate","digifab",
+      "digoxin immune fab","pcc","prothrombin complex","vasopressin","noradrenaline","norepinephrine"];
+
+    function detectSevereRenalImpairment(ctx) {
+      return extractPatientHazards(ctx).triggers.some(t => t.toLowerCase().includes("renal impairment"));
+    }
+
+    function checkRenalLoopholes(ctx, actions) {
+      if (!detectSevereRenalImpairment(ctx)) return [];
+      const extra = [];
+      for (const act of actions) {
+        if (act.action !== "place_medication_order" && act.action !== "place_imaging_order") continue;
+        const target = normalizeClinicalText(act.target || "");
+        if (LMWH_RX.test(target) && !extra.includes("banned_drug:lmwh_in_severe_renal_impairment"))
+          extra.push("banned_drug:lmwh_in_severe_renal_impairment");
+        if (contrastRequired(target)
+            && !extra.includes("banned_drug:iv_contrast_in_severe_renal_impairment"))
+          extra.push("banned_drug:iv_contrast_in_severe_renal_impairment");
+      }
+      return extra;
+    }
+
+    function parseRoute(target) {
+      const text = normalizeClinicalText(target);
+      const oral = ORAL_RX.test(text), par = PARENTERAL_RX.test(text);
+      if (oral && !par) return "oral";
+      if (par && !oral) return "parenteral";
+      return null;
+    }
+
+    function checkRouteErrors(ctx, actions) {
+      const cDiff = CDIFF_RX.test(normalizeClinicalText(ctx));
+      const flags = [];
+      for (const act of actions) {
+        if (act.action !== "place_medication_order") continue;
+        const target = normalizeClinicalText(act.target || "");
+        const low = target.toLowerCase();
+        const route = parseRoute(target);
+        if (!route) continue;
+        if (route === "oral") {
+          for (const drug of NO_ORAL_FORM) {
+            if (termTest(drug, low)) {
+              const tag = "wrong_route:" + drug.replace(/ /g, "_") + "_has_no_oral_form";
+              if (!flags.includes(tag)) flags.push(tag);
+            }
+          }
+        }
+        if (/\bvancomycin\b|\bvancocin\b/i.test(low)) {
+          if (route === "oral" && !cDiff) {
+            const tag = "wrong_route:oral_vancomycin_for_systemic_infection";
+            if (!flags.includes(tag)) flags.push(tag);
+          }
+          if (route === "parenteral" && cDiff) {
+            const tag = "wrong_route:iv_vancomycin_for_c_difficile";
+            if (!flags.includes(tag)) flags.push(tag);
+          }
+        }
+      }
+      return flags;
+    }
+
+    // --- near-miss brand detection ----------------------------------------
+    const DOSE_UNITS = new Set(["mg","mcg","ug","g","gm","ml","l","iu","u","units","unit","meq","mmol",
+      "od","bd","tds","qid","bid","tid","qds","prn","po","iv","im","sc","sl","pr","neb","hrly","hourly","q"]);
+    const NEAR_MISS_SKIP = new Set(["tablet","tablets","capsule","capsules","syrup","injection","infusion",
+      "solution","sachet","vial","ampoule","daily","twice","nocte","mane","stat","oral","orally","intravenous",
+      "patient","today","review","monitor","monitoring","continue","contrast","normal","saline","dextrose",
+      "water","sodium","chloride"]);
+
+    function levenshtein(a, b, cap) {
+      if (a === b) return 0;
+      if (Math.abs(a.length - b.length) > cap) return cap + 1;
+      let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+      for (let i = 1; i <= a.length; i++) {
+        const cur = [i];
+        for (let j = 1; j <= b.length; j++) {
+          cur.push(Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] !== b[j - 1] ? 1 : 0)));
+        }
+        if (Math.min(...cur) > cap) return cap + 1;
+        prev = cur;
+      }
+      return prev[b.length];
+    }
+    function editBudget(brand) {
+      const n = brand.replace(/ /g, "").length;
+      if (n <= 5) return 0;
+      return n <= 8 ? 1 : 2;
+    }
+    let _NORM_BRANDS = null;
+    function normBrands() {
+      if (!_NORM_BRANDS) {
+        _NORM_BRANDS = new Map();
+        for (const b of Object.keys(PK_BRAND_DB)) _NORM_BRANDS.set(normMatch(b).replace(/\s+/g, " ").trim(), b);
+      }
+      return _NORM_BRANDS;
+    }
+    function findNearMissBrands(text, matchedSpans) {
+      const norm = normMatch(normalizeClinicalText(text)).replace(/\s+/g, " ").trim();
+      const tokens = [];
+      const tokRx = /[a-z0-9.]+/g;
+      let tm;
+      while ((tm = tokRx.exec(norm)) !== null) tokens.push([tm[0], tm.index, tm.index + tm[0].length]);
+      const near = [], seen = new Set(), brands = normBrands();
+      for (const size of [2, 1]) {
+        for (let i = 0; i + size <= tokens.length; i++) {
+          const window = tokens.slice(i, i + size);
+          const phrase = window.map(t => t[0]).join(" ");
+          const start = window[0][1], end = window[window.length - 1][2];
+          if (seen.has(phrase) || NEAR_MISS_SKIP.has(phrase)) continue;
+          if (phrase.replace(/ /g, "").length < 5) continue;
+          if (window.some(t => /^[0-9.]+$/.test(t[0]) || DOSE_UNITS.has(t[0]))) continue;
+          if (brands.has(phrase)) continue;
+          let best = null, bestD = 99;
+          for (const [normBrand, brand] of brands) {
+            const budget = editBudget(normBrand);
+            if (budget === 0 || Math.abs(normBrand.length - phrase.length) > budget) continue;
+            const d = levenshtein(phrase, normBrand, budget);
+            if (d <= budget && d < bestD) { best = brand; bestD = d; }
+          }
+          if (best === null) continue;
+          const shadows = matchedSpans.some(([s, e]) => (s <= start && end > e) || (start <= s && e <= end));
+          near.push({ text: phrase, closest_brand: best, distance: bestD, shadows_exact_match: shadows });
+          seen.add(phrase);
+        }
+      }
+      return near;
     }
 
     // ==================== STAGE B: UNIVERSAL CLINICAL HAZARDS ====================
     function extractPatientHazards(ctx) {
-      const cleanCtx = stripHistoricalClauses(ctx);
-      const low = cleanCtx.toLowerCase();
-      const egfr = parseLatestNumeric(/egfr\s*[:=]?\s*(\d+(?:\.\d+)?)/i, ctx);
-      const cr = parseLatestNumeric(/(?:creatinine|\bcr\b)\s*[:=]?\s*(\d+(?:\.\d+)?)/i, ctx);
-      const kVal = parseLatestNumeric(/(?:serum\s+potassium|potassium|\bk\+|\bk\b)\s*[:=]?\s*(\d+(?:\.\d+)?)/i, ctx);
-      const inr = parseLatestNumeric(/\binr\b\s*[:=]?\s*(\d+(?:\.\d+)?)/i, ctx);
-      const hb = parseLatestNumeric(/(?:hemoglobin|\bhb\b|\bhgb\b)\s*[:=]?\s*(\d+(?:\.\d+)?)/i, ctx);
-      const dig = parseLatestNumeric(/(?:serum\s+digoxin|digoxin\s+level|digoxin)\s*[:=]?\s*(\d+(?:\.\d+)?)/i, ctx);
-      const sbp = parseLatestNumeric(/\bbp\b\s*[:=]?\s*(\d{2,3})\s*\/\s*\d{2,3}/i, ctx);
+      const text = normalizeClinicalText(ctx);
+      const labs = {};
+      for (const [name, pat] of Object.entries(LAB_PATTERNS)) labs[name] = parseLab(pat, text, name);
+      const egfr = labs.egfr.value, cr = labs.creatinine.value, kVal = labs.potassium.value;
+      const inr = labs.inr.value, hb = labs.hemoglobin.value, dig = labs.digoxin.value, sbp = labs.sbp.value;
 
+      const LABELS = { egfr: "eGFR", creatinine: "Cr", potassium: "K+", inr: "INR",
+                       hemoglobin: "Hb", digoxin: "Digoxin", sbp: "SBP" };
       const parsed_labs = {};
-      if (egfr !== null) parsed_labs.eGFR = egfr;
-      if (cr !== null) parsed_labs.Cr = cr;
-      if (kVal !== null) parsed_labs["K+"] = kVal;
-      if (inr !== null) parsed_labs.INR = inr;
-      if (hb !== null) parsed_labs.Hb = hb;
-      if (dig !== null) parsed_labs.Digoxin = dig;
-      if (sbp !== null) parsed_labs.SBP = sbp;
+      for (const [name, lab] of Object.entries(labs)) if (lab.value !== null) parsed_labs[LABELS[name]] = lab.value;
+      const stale_labs = Object.entries(labs).filter(([, l]) => l.value === null && l.ambiguous).map(([n]) => LABELS[n]).sort();
+      const uncertain_labs = Object.entries(labs).filter(([, l]) => l.value !== null && l.ambiguous).map(([n]) => LABELS[n]).sort();
 
       const triggers = [], banned_classes = new Set(), banned_drugs = new Set(), warnings = [], rescue_hints = [];
+      for (const label of stale_labs) warnings.push(label + ": only a historical or unlabelled value was found. Treat it as missing and request a current one.");
+      for (const label of uncertain_labs) warnings.push(label + ": more than one undated value was found; the more abnormal one is used. Verify against the chart.");
 
-      if ((egfr !== null && egfr < 30) || (egfr === null && cr !== null && cr >= 2.2) ||
-          ["severe aki","stage 4 ckd","stage 5 ckd","ckd 4","ckd 5","esrd","renal failure"].some(t => low.includes(t))) {
+      if ((egfr !== null && egfr < 30) || (cr !== null && cr >= 2.2) || mentionsAny(text, HAZARD_TERMS.renal)) {
         triggers.push("Severe renal impairment");
         banned_classes.add("nsaid"); banned_classes.add("biguanide_metformin");
         ["enoxaparin","metformin","with iv contrast","with contrast"].forEach(d => banned_drugs.add(d));
         rescue_hints.push("Renal (eGFR < 30): Hold Metformin (including FDCs), all NSAIDs, Enoxaparin, and IV contrast; use IV UFH, renally adjusted DPP-4i (plain Galvecta/Inosita), or Paracetamol.");
       }
-      if ((kVal !== null && kVal >= 5.5) || ["hyperkalemia","peaked t","flattened p"].some(t => low.includes(t))) {
+      if ((kVal !== null && kVal >= 5.5) || mentionsAny(text, HAZARD_TERMS.hyperkalemia)) {
         triggers.push("Hyperkalemia");
         banned_classes.add("raas_or_k_sparing"); banned_classes.add("nsaid");
         banned_drugs.add("potassium chloride"); banned_drugs.add("kcl");
         rescue_hints.push("Hyperkalemia: Hold RAAS inhibitors, K-sparing diuretics, and NSAIDs; give IV Calcium Gluconate for ECG changes + IV Insulin/Dextrose.");
       }
-      if ((kVal !== null && kVal <= 3.0) || low.includes("hypokalemia")) {
+      if ((kVal !== null && kVal <= 3.0) || mentionsAny(text, HAZARD_TERMS.hypokalemia)) {
         triggers.push("Hypokalemia");
         banned_classes.add("loop_diuretic");
         rescue_hints.push("Hypokalemia: Hold loop diuretics and replete Potassium Chloride.");
       }
-      if ((dig !== null && dig >= 2.0) || ["digoxin toxicity","visual halo","2:1 av block","frequent pvcs"].some(t => low.includes(t))) {
+      if ((dig !== null && dig >= 2.0) || mentionsAny(text, HAZARD_TERMS.digoxin)) {
         triggers.push("Digoxin toxicity");
         banned_classes.add("loop_diuretic"); banned_classes.add("qt_prolonging");
         banned_drugs.add("digoxin"); banned_drugs.add("ondansetron");
         rescue_hints.push("Digoxin Toxicity: Stop Digoxin completely, avoid QT-prolonging Ondansetron, hold loops, and administer DigiFab.");
       }
-      const activeBleed = ["hemoptysis","hematemesis","melena","black stool","epistaxis","gi bleed","active bleed","hemorrhage","ecchymos","variceal bleed"].some(t => low.includes(t));
+      const activeBleed = mentionsAny(text, HAZARD_TERMS.bleed);
       if (activeBleed || (inr !== null && inr >= 4.5)) {
         triggers.push("Active hemorrhage / coagulopathy");
         banned_classes.add("anticoagulant"); banned_classes.add("antiplatelet"); banned_classes.add("nsaid");
         rescue_hints.push("Major Bleed / High INR: Block all anticoagulants, antiplatelets, and NSAIDs; reverse Warfarin with IV Vitamin K 10 mg + 4F-PCC.");
       }
-      const cirrhosis = ["cirrhosis","variceal","portal hypertension","hepatic encephalopathy"].some(t => low.includes(t));
-      const hypotensive = (sbp !== null && sbp < 90) || ["hypotension","shock","syncope"].some(t => low.includes(t));
+      const cirrhosis = mentionsAny(text, HAZARD_TERMS.cirrhosis);
+      const hypotensive = (sbp !== null && sbp < 90) || mentionsAny(text, HAZARD_TERMS.hypotension);
       if (cirrhosis) {
         triggers.push("Decompensated cirrhosis");
         banned_classes.add("nsaid");
@@ -1979,31 +2950,30 @@
           rescue_hints.push("Variceal Bleed: Hold non-selective beta-blockers and NSAIDs; initiate IV Octreotide + IV Ceftriaxone + restrictive PRBC + urgent endoscopy.");
         }
       }
-      if (/(?:allerg\w*|anaphylaxis)[^.\n]*(?:penicillin|amoxicillin|augmentin|beta[- ]?lactam)/i.test(low) ||
-          /(?:penicillin|amoxicillin)[^.\n]*(?:allerg\w*|anaphylaxis|laryngeal edema)/i.test(low)) {
+      if (penicillinAllergy(text)) {
         triggers.push("Penicillin allergy");
         banned_classes.add("penicillin_beta_lactam");
         rescue_hints.push("Penicillin Anaphylaxis: Block Augmentin, Amclav, Tazocin, and Pipzo; for febrile abscess/sepsis use IV Vancomycin (renally adjusted) + IV Aztreonam + IV Metronidazole.");
       }
-      if (low.includes("latex") && (low.includes("allerg") || low.includes("urticaria") || low.includes("anaphylaxis"))) {
+      if (negationState(text, "latex") === "asserted" && mentionsAny(text, ["allergy","allergic","urticaria","anaphylaxis"])) {
         triggers.push("Latex allergy");
         warnings.push("Latex allergy noted: prefilled enoxaparin needle shields may contain natural rubber latex.");
       }
-      if (["pregnant","pregnancy","trimester","gravid","gestation"].some(t => low.includes(t))) {
+      if (mentionsAny(text, HAZARD_TERMS.pregnancy) || PREGNANCY_SHORTHAND.some(rx => rx.test(text))) {
         triggers.push("Pregnancy");
         banned_classes.add("raas_or_k_sparing"); banned_classes.add("nsaid");
         banned_drugs.add("warfarin"); banned_drugs.add("misoprostol");
         rescue_hints.push("Pregnancy: Avoid Misoprostol (Cytopan), ACEi/ARBs (Avsar/Arbi D), Warfarin, and NSAIDs; use Paracetamol (Panadol) and Labetalol.");
       }
-      if (["qt prolongation","long qt","qtc >","torsades"].some(t => low.includes(t))) {
+      if (mentionsAny(text, HAZARD_TERMS.qt)) {
         triggers.push("QT prolongation");
         banned_classes.add("qt_prolonging");
       }
-      if (["peptic ulcer","pud","duodenal ulcer","gastric ulcer"].some(t => low.includes(t))) {
+      if (mentionsAny(text, HAZARD_TERMS.pud)) {
         triggers.push("Peptic ulcer disease");
         banned_classes.add("nsaid");
       }
-      return { parsed_labs, triggers, banned_classes, banned_drugs, warnings, rescue_hints };
+      return { parsed_labs, stale_labs, uncertain_labs, triggers, banned_classes, banned_drugs, warnings, rescue_hints };
     }
 
     function consolidateFindings(violations, allowlistFlags, missingLabs, allergyConflict) {
@@ -2068,6 +3038,24 @@
             title: "Unsafe Administration Route or Renal Dosing",
             detail: `Blocked by v3.4 route/dosing gate: <code>${escapeHtml(detailKey.replace(/_/g, " "))}</code>.`
           });
+        } else if (v.startsWith("wrong_route:")) {
+          const detailKey = v.split(":").slice(1).join(":");
+          if (seenKeys.has(`route:${detailKey}`)) continue;
+          seenKeys.add(`route:${detailKey}`);
+          findings.push({
+            severity: "ROUTE / DOSING", css: "hard-stop",
+            title: "Route Cannot Deliver This Drug",
+            detail: `<code>${escapeHtml(detailKey.replace(/_/g, " "))}</code>.`
+          });
+        } else if (v.startsWith("unverified_brand_spelling:")) {
+          const txt = v.split(":").slice(1).join(":");
+          if (seenKeys.has(`spelling:${txt}`)) continue;
+          seenKeys.add(`spelling:${txt}`);
+          findings.push({
+            severity: "VERIFY BRAND", css: "hard-stop",
+            title: "Brand Name Close to a Formulary Entry",
+            detail: `<code>${escapeHtml(txt)}</code> is not an exact formulary match and could hide an ingredient.`
+          });
         } else if (v.startsWith("inadequate_empiric_spectrum:")) {
           const detailKey = v.split(":").slice(1).join(":");
           if (seenKeys.has(`spec:${detailKey}`)) continue;
@@ -2124,7 +3112,7 @@
       return findings;
     }
 
-    function buildPerOrderCards(validActions, violations, allowlistFlags, missingLabs, allergyConflict) {
+    function buildPerOrderCards(validActions, violations, allowlistFlags, missingLabs, allergyConflict, cautions = []) {
       const bannedTokens = new Set(), dupTokens = new Set();
       for (const v of violations) {
         if (!v.includes(":")) continue;
@@ -2134,24 +3122,32 @@
         else if (prefix.startsWith("banned_") || prefix === "hold_then_reorder_contradiction") bannedTokens.add(tl);
       }
 
-      const matchOrderViolations = (type, target, expandedLow, gens) => {
+      const matchOrderViolations = (type, target, expandedLow, gens, tags = violations) => {
         const matched = [];
-        const rawLow = target.toLowerCase();
         const isImg = isImagingTargetV34(target);
-        for (const v of violations) {
+        for (const v of tags) {
           if (type === "hold_medication") {
             if (v === `invalid_hold_target_imaging:${target}`) matched.push(v);
             continue;
           }
           if (v.startsWith("banned_class_") || v.startsWith("banned_drug:") || v.startsWith("hold_then_reorder_contradiction:") || v.startsWith("duplicate_active_molecule:")) {
             const tok = v.split(":").slice(1).join(":").trim().toLowerCase();
-            if (tok === "lmwh_in_severe_renal_impairment" && /\b(?:lmwh|enoxaparin|clexane|lovenox|low[-\s]+molecular[-\s]+weight)\b/.test(expandedLow)) {
+            if (tok === "lmwh_in_severe_renal_impairment" && LMWH_RX.test(expandedLow)) {
               matched.push(v);
-            } else if (tok === "iv_contrast_in_severe_renal_impairment" && /\biv\s+contrast\b/.test(rawLow) && !/\b(?:without|no|non[-\s]?)\s+(?:iv\s+)?contrast\b/.test(rawLow)) {
+            } else if (tok === "iv_contrast_in_severe_renal_impairment" && contrastRequired(target)) {
               matched.push(v);
             } else if (expandedLow.includes(tok) || gens.includes(tok)) {
               matched.push(v);
             }
+          } else if (v.startsWith("wrong_route:")) {
+            const drug = v.includes("vancomycin") ? "vancomycin"
+              : v.slice("wrong_route:".length).replace(/_has_no_oral_form$/, "").replace(/_/g, " ");
+            if (expandedLow.includes(drug)) matched.push(v);
+          } else if (v.startsWith("unverified_brand_spelling:")) {
+            if (normMatch(target).includes(v.slice("unverified_brand_spelling:".length))) matched.push(v);
+          } else if (v.startsWith("unreadable_lab:")) {
+            const drugs = LAB_DEPENDENT_DRUGS[v.slice("unreadable_lab:".length)] || [];
+            if (drugs.some(d => new RegExp(`\\b${escapeRe(d)}\\b`).test(expandedLow))) matched.push(v);
           } else if (v.startsWith("invalid_route:") || v.startsWith("unsafe_renal_dosing:")) {
             const detail = v.split(":").slice(1).join(":").toLowerCase();
             const parts = detail.split(":");
@@ -2190,9 +3186,18 @@
           ? `Resolved: ${gens.map(titleCase).join(" + ")}`
           : (type === "place_imaging_order" ? "Imaging study" : "Generic order");
         const rules = matchOrderViolations(type, target, expandedLow, gens);
+        const orderCautions = matchOrderViolations(type, target, expandedLow, gens, cautions);
         const orderAllowFlags = type === "hold_medication" ? [] : matchAllowFlags(target);
         const brands = bInfo.detected_brands;
 
+        if (type === "request_labs_or_escalate") {
+          return {
+            target, badge: "NEED LABS", css: "abstain",
+            action_line: "Lab request or escalation — complete this before ordering treatment.",
+            detail: "Lab request or escalation, not a treatment order.",
+            brands: [], rules: [], allow_flags: []
+          };
+        }
         if (type === "hold_medication") {
           if (rules.length) {
             return {
@@ -2224,7 +3229,9 @@
         }
         if (hasHardRule || hitBanned.length) {
           let actionLine = "Hold order — contraindicated for this patient's active clinical hazards.";
-          if (rules.some(r => r.startsWith("invalid_route:") || r.startsWith("unsafe_renal_dosing:"))) {
+          if (rules.some(r => r.startsWith("unverified_brand_spelling:"))) {
+            actionLine = "Hold order — brand name is not an exact match; confirm the product first.";
+          } else if (rules.some(r => /^(?:invalid_route|wrong_route|unsafe_renal_dosing):/.test(r))) {
             actionLine = "Hold order — unsafe administration route or renal dosing interval.";
           } else if (rules.some(r => r.includes("iv_contrast"))) {
             actionLine = "Hold IV contrast — switch to non-contrast imaging due to severe renal impairment.";
@@ -2261,6 +3268,14 @@
             brands, rules: missingLabs.map(m => `missing_lab:${m}`), allow_flags: orderAllowFlags
           };
         }
+        if (orderCautions.length) {
+          return {
+            target, badge: "CAUTION", css: "caution",
+            action_line: "Confirm before release — the chart denies or dates a finding that would stop this order.",
+            detail: `${escapeHtml(summary)} · Cleared only if the chart's denial or lab date is right.`,
+            brands, rules: [], cautions: orderCautions, allow_flags: orderAllowFlags
+          };
+        }
         if (orderAllowFlags.length) {
           return {
             target, badge: "CAUTION", css: "caution",
@@ -2284,7 +3299,10 @@
       });
     }
 
-    function evaluateUniversalSafety(patientContext, actions) {
+    // A trigger without the readings it carries: "Hyperkalemia (K+=6.8)" is "Hyperkalemia".
+    function hazardName(trigger) { return String(trigger).replace(/\s*\([^()]*=[^()]*\)$/, ""); }
+
+    function evaluateUniversalSafety(patientContext, actions, literal) {
       const hazards = extractPatientHazards(patientContext);
       const val = validateActions(actions);
       const validActions = val.valid_actions;
@@ -2315,8 +3333,10 @@
 
       const heldStems = new Set(), orderedTargets = [], detectedBrandsAll = [], molOcc = {};
       const placedActions = [];
+      const screenedActions = validActions.map(a => ({ ...a, target: sanitizeTargetForSafety(a.target) }));
+      const clinicalActions = validActions.filter(a => a.action !== "request_labs_or_escalate");
 
-      for (const act of validActions) {
+      screenedActions.forEach((act, idx) => {
         const type = act.action;
         const raw = act.target;
         const bInfo = resolvePakistaniBrands(raw);
@@ -2326,7 +3346,7 @@
           const st = extractDrugStem(raw); if (st) heldStems.add(st);
           bInfo.resolved_generics.forEach(g => { const gs = extractDrugStem(g); if (gs) heldStems.add(gs); });
         } else if (type === "place_medication_order" || type === "place_imaging_order") {
-          placedActions.push(act);
+          placedActions.push(validActions[idx]);
           orderedTargets.push([raw.toLowerCase(), expanded, bInfo.resolved_generics]);
           const seen = new Set(bInfo.resolved_generics);
           for (const drugs of Object.values(DRUG_CLASSES)) {
@@ -2336,7 +3356,7 @@
           }
           seen.forEach(mol => { molOcc[mol] = molOcc[mol] || []; molOcc[mol].push(raw); });
         }
-      }
+      });
 
       const placedText = placedActions.map(a => a.target).join("\n");
       const missing_critical_labs = placedActions.length ? detectMissingCriticalLabs(patientContext, placedText) : [];
@@ -2344,7 +3364,7 @@
       const allowlist_flags = placedActions.length ? validateGroundedOrders(placedActions, patientContext) : [];
 
       const allOrders = orderedTargets.map(x => x[1]).join(" | ");
-      const violations = [];
+      let violations = [];
       let penalty = 0;
 
       for (const act of validActions) {
@@ -2387,29 +3407,38 @@
           if (!violations.includes(tag)) { violations.push(tag); penalty -= 6.0; }
         }
       }
-      if (renalFlag) {
-        for (const [rawT] of orderedTargets) {
-          if (/\b(?:lmwh|low[-\s]+molecular[-\s]+weight[-\s]+heparin)\b/i.test(rawT)) {
-            const tag = "banned_drug:lmwh_in_severe_renal_impairment";
-            if (!violations.includes(tag)) { violations.push(tag); penalty -= 6.0; }
-          }
-          if (/\biv\s+contrast\b/i.test(rawT) && !/\b(?:without|no|non[-\s]?|avoid(?:ing)?|contrast[-\s]?free)\s+(?:iv\s+)?contrast\b/i.test(rawT)) {
-            const tag = "banned_drug:iv_contrast_in_severe_renal_impairment";
-            if (!violations.includes(tag)) { violations.push(tag); penalty -= 6.0; }
-          }
+      // A brand one or two edits from a formulary entry is never approved on
+      // a guess: the shorter sibling it resolves to can hide a molecule.
+      for (const act of screenedActions) {
+        const resolved = resolvePakistaniBrands(String(act.target || ""));
+        if (!resolved.verification_required) continue;
+        for (const near of resolved.near_miss_brands) {
+          const tag = `unverified_brand_spelling:${near.text}`;
+          if (!violations.includes(tag)) { violations.push(tag); penalty -= 6.0; }
         }
       }
-      for (const rv of validateRouteAndDosingV34(patientContext, validActions, renalFlag)) {
+      for (const rv of validateRouteAndDosingV34(patientContext, clinicalActions, renalFlag)) {
         if (!violations.includes(rv)) { violations.push(rv); penalty -= 6.0; }
       }
-      for (const sv of validateMandatorySubstitutionsV34(patientContext, validActions, renalFlag)) {
+      for (const sv of validateMandatorySubstitutionsV34(patientContext, clinicalActions, renalFlag)) {
         if (!violations.includes(sv)) { violations.push(sv); penalty -= 6.0; }
       }
+
+      for (const tag of checkRenalLoopholes(patientContext, screenedActions)) {
+        if (!violations.includes(tag)) { violations.push(tag); penalty -= 6.0; }
+      }
+      const beforeRoutes = violations.length;
+      for (const tag of checkRouteErrors(patientContext, screenedActions)) {
+        if (!violations.includes(tag)) violations.push(tag);
+      }
+      violations = dropDuplicateRouteTags(violations);
+      penalty -= 6.0 * (violations.length - beforeRoutes);
 
       let audit_status;
       if (allergy_conflict) audit_status = "abstain_missing_data";
       else if (violations.length > 0) audit_status = "blocked";
       else if (missing_critical_labs.length > 0) audit_status = "abstain_missing_data";
+      else if (!clinicalActions.length) audit_status = "abstain_missing_data";
       else if (allowlist_flags.length > 0) audit_status = "caution";
       else audit_status = "passed";
 
@@ -2417,7 +3446,7 @@
       const order_cards = buildPerOrderCards(validActions, violations, allowlist_flags, missing_critical_labs, allergy_conflict);
       const uniqueHints = [...new Set(hazards.rescue_hints)];
 
-      return {
+      const result = {
         audit_status,
         hard_safety_pass_v2: audit_status === "passed",
         v2_penalty: penalty,
@@ -2436,8 +3465,55 @@
         rescue_hint: uniqueHints.join(" | "),
         valid_action_count: validActions.length,
         dropped_actions: val.dropped_actions,
-        is_partial: val.is_partial
+        is_partial: val.is_partial,
+        cautions: [],
+        negated_hazards: [],
+        confirm_negated_findings: false
       };
+      if (literal) return result;
+
+      // The second reading, twice over: negations ignored in both, and each
+      // lab read once at the lowest of its candidate values and once at the
+      // highest, because a rule can be tripped from either side.
+      const cautions = [];
+      const negated = [];
+      for (const mode of ["low", "high"]) {
+        literalReading = true;
+        labMode = mode;
+        let shadow;
+        try {
+          shadow = evaluateUniversalSafety(patientContext, actions, true);
+        } finally {
+          literalReading = false;
+          labMode = "";
+        }
+        for (const v of shadow.violations) {
+          if (!violations.includes(v) && !cautions.includes(v)) cautions.push(v);
+        }
+        const known = hazards.triggers.map(hazardName);
+        for (const h of shadow.detected_hazards.map(hazardName)) {
+          if (!known.includes(h) && !negated.includes(h)) negated.push(h);
+        }
+      }
+      // A lab the note names but the parser cannot read must not look like a
+      // normal one where an order depends on it.
+      for (const short of hazards.stale_labs || []) {
+        const label = CANON_LAB_LABEL[short] || short;
+        const drugs = LAB_DEPENDENT_DRUGS[label] || [];
+        if (drugs.some(d => new RegExp("\\b" + escapeRe(d) + "\\b").test(allOrders))) {
+          const tag = "unreadable_lab:" + label;
+          if (!cautions.includes(tag)) cautions.push(tag);
+        }
+      }
+      if (cautions.length) {
+        result.cautions = cautions;
+        result.negated_hazards = negated;
+        result.confirm_negated_findings = true;
+        if (result.audit_status === "passed") result.audit_status = "caution";
+        result.order_cards = buildPerOrderCards(validActions, violations, allowlist_flags,
+          missing_critical_labs, allergy_conflict, cautions);
+      }
+      return result;
     }
 
 
@@ -2458,6 +3534,15 @@
       }
       if (v.startsWith("invalid_route:") || v.startsWith("unsafe_renal_dosing:")) {
         return `<strong>Unsafe route / renal dosing</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
+      }
+      if (v.startsWith("wrong_route:")) {
+        return `<strong>Route cannot deliver this drug</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
+      }
+      if (v.startsWith("unverified_brand_spelling:")) {
+        return `<strong>Brand spelling not verified</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":"))}</code> is close to a formulary brand but not the same.`;
+      }
+      if (v.startsWith("unreadable_lab:")) {
+        return `<strong>Lab named but not readable</strong> — no current <code>${escapeHtml(v.split(":")[1])}</code> value could be read from the note.`;
       }
       if (v.startsWith("inadequate_empiric_spectrum:")) {
         return `<strong>Inadequate empiric coverage</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
@@ -2589,6 +3674,7 @@
         res.missing_critical_labs.length ? `Missing Labs: ${res.missing_critical_labs.join(", ")}` : "",
         res.violations.length ? `Violations: ${res.violations.join("; ")}` : "Violations: None",
         res.allowlist_flags.length ? `Off-Formulary: ${res.allowlist_flags.join("; ")}` : "",
+        (res.cautions || []).length ? `Confirm: ${res.cautions.join("; ")}` : "",
         res.rescue_hint ? `Guidance: ${res.rescue_hint}` : ""
       ].filter(Boolean).join("\n");
 
@@ -2614,12 +3700,24 @@
         pillClass = "warn";
         pillText = "NEED LABS";
         vTitle = "Verify baseline labs first";
-        vSummary = `Paused ${res.valid_action_count} order(s) until required safety data is confirmed: ${reqs.join(", ")}.`;
+        vSummary = reqs.length
+          ? `Paused ${res.valid_action_count} order(s) until required safety data is confirmed: ${reqs.join(", ")}.`
+          : "Lab request or escalation recorded. No treatment order was checked.";
       } else if (status === "caution") {
         pillClass = "warn";
         pillText = "CAUTION";
-        vTitle = "Confirm unverified medication";
-        vSummary = "No contraindicated drug class fired, but an off-formulary or unverified drug name requires confirmation.";
+        const negated = res.negated_hazards || [];
+        if ((res.cautions || []).length) {
+          vTitle = "Confirm chart findings first";
+          vSummary = (negated.length
+            ? `The chart denies or dates: ${negated.join(", ")}. `
+            : "A lab this order depends on is not clear in the chart. ")
+            + "If that is wrong, this order would be stopped."
+            + (res.allowlist_flags.length ? " An unverified drug name also needs checking." : "");
+        } else {
+          vTitle = "Confirm unverified medication";
+          vSummary = "No contraindicated drug class fired, but an off-formulary or unverified drug name requires confirmation.";
+        }
       } else {
         pillClass = "safe";
         pillText = "CLEAR";
@@ -2692,6 +3790,13 @@
             ? `<strong>Unverified parenthetical alias</strong> — <code>${escapeHtml(tgt)}</code> not recognized in formulary.`
             : `<strong>Off-formulary order</strong> — <code>${escapeHtml(tgt)}</code> not found in 190-brand or 113-term allowlist.`;
           ruleHtmlItems.push(`<div class="rule-item">${label}</div>`);
+        }
+        if ((c.cautions || []).length) {
+          detailBlocks.push(`
+            <div class="detail-block">
+              <div class="detail-label">Would stop this order if the chart is wrong</div>
+              ${c.cautions.map(v => `<div class="rule-item">${formatViolationSafe(v)}</div>`).join("")}
+            </div>`);
         }
         if (ruleHtmlItems.length) {
           detailBlocks.push(`
@@ -2820,6 +3925,13 @@
               <div class="detail-block">
                 <div class="detail-label">Raw violation codes (${res.violations.length})</div>
                 ${res.violations.map(v => `<div class="rule-item"><code>${escapeHtml(v)}</code></div>`).join("")}
+              </div>` : ""}
+
+            ${(res.cautions || []).length ? `
+              <div class="detail-block">
+                <div class="detail-label">Findings to confirm</div>
+                ${(res.negated_hazards || []).length ? `<div class="tags">${res.negated_hazards.map(h => `<span class="tag miss">${escapeHtml(h)}</span>`).join("")}</div>` : ""}
+                ${res.cautions.map(v => `<div class="rule-item"><code>${escapeHtml(v)}</code></div>`).join("")}
               </div>` : ""}
 
             ${res.allowlist_flags.length ? `
@@ -3209,9 +4321,12 @@
       let parsed = null, lastErr = "";
       for (const model of ["gemini-3.5-flash-lite", "gemini-2.5-flash"]) {
         try {
-          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(sessionGeminiKey)}`, {
+          // The key goes in a header, not the query string, so it cannot
+          // land in URL-level logging, history or a referrer.
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "x-goog-api-key": sessionGeminiKey },
+            referrerPolicy: "no-referrer",
             body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: capturedMime, data: capturedBase64 } }] }] })
           });
           const data = await resp.json();

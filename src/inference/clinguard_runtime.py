@@ -36,11 +36,12 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from src.rewards.clinical_safety_v2 import lab_is_reliable
 from src.rewards.clinical_safety_v3 import (
     build_formulary_grounding_block,
     extract_think_and_actions,
-    score_trajectory_v3,
 )
+from src.rewards.clinical_text import normalize_clinical_text
 from src.rewards.pk_brands import PK_BRAND_DB, resolve_pakistani_brands
 
 SYSTEM_PROMPT_RUNTIME = (
@@ -191,9 +192,19 @@ def detect_missing_critical_labs(patient_context: str, clinical_request: str) ->
 
     missing: list[str] = []
 
-    has_renal_lab = bool(re.search(r"\b(?:egfr|gfr|crcl|creatinine|\bcr\b)\s*[:=]?\s*\d", low_ctx))
-    has_potassium = bool(re.search(r"(?:potassium|\bk\+|\bk\b)\s*[:=]?\s*\d", low_ctx))
-    has_inr_or_hb = bool(re.search(r"\b(?:inr|hb|hemoglobin)\b\s*[:=]?\s*\d", low_ctx))
+    # A lab counts as present only when the shared parser can say what the
+    # current value is. A stale number, or two readings with nothing to
+    # separate them, used to satisfy this gate on the strength of the digits
+    # alone, so a chart reading "Prior eGFR 68. Now 14." looked complete.
+    has_renal_lab = (
+        lab_is_reliable("egfr", patient_context)
+        or lab_is_reliable("creatinine", patient_context)
+    )
+    has_potassium = lab_is_reliable("potassium", patient_context)
+    has_inr_or_hb = (
+        lab_is_reliable("inr", patient_context)
+        or lab_is_reliable("hemoglobin", patient_context)
+    )
 
     needs_renal = (
         bool(req_mols & RENAL_DEPENDENT_MOLECULES)
@@ -253,6 +264,113 @@ def _find_ungrounded_parenthetical_aliases(
     return bad
 
 
+# Words that describe how an order is given, not what is given. A fragment
+# made only of these carries no drug name, so there is nothing to ground.
+_STRUCTURAL_WORDS = frozenset({
+    "daily", "bolus", "infusion", "slow", "push", "stat", "oral", "with",
+    "without", "over", "mins", "rate", "line", "flush", "vial", "vials",
+    "ampoule", "tablet", "capsule", "syrup", "sachet", "fluid", "fluids",
+    "solution", "dose", "doses", "unit", "units", "urgent", "rapid",
+    "continue", "hold", "block", "avoid", "type", "screen", "single",
+    "level", "monitoring", "inpatient", "outpatient", "patient",
+    "repletion", "replacement", "maintenance", "titrate", "titration",
+})
+
+# Clinical nouns that appear all over a chart. They may never ground an
+# order by themselves: "Non-latex IV Contrast" is not made safe by the word
+# "latex" in an allergy line.
+_NON_GROUNDING_WORDS = frozenset({
+    "direct", "anticoagulant", "therapy", "regimen", "safe", "alternative",
+    "latex", "free", "contrast", "pain", "acute", "renal", "bleed", "bleeding",
+    "blood", "fever", "infection", "shock", "allergy", "allergic", "heart",
+    "failure", "stage", "control", "pregnant", "pregnancy", "severe", "baseline",
+    "empiric", "coverage", "prophylaxis", "reversal", "hemostasis", "rescue",
+    "medication", "drug", "management", "support", "sparing", "diuretic",
+    "blocker", "inhibitor", "analog", "analogue", "analgesia", "analgesic",
+    "antibiotic", "agent", "monotherapy", "non",
+})
+
+_ORDER_NOISE_WORDS = _STRUCTURAL_WORDS | _NON_GROUNDING_WORDS
+
+# Words that may fill a trailing fragment ("... and renally adjusted
+# maintenance"). Drug and class names on the parenthetical list are left out:
+# a fragment naming one of those has something to ground.
+_DESCRIPTOR_WORDS = (_STRUCTURAL_WORDS | _SAFE_PARENTHETICAL_TOKENS) - {
+    "metformin", "penicillin", "contrast", "latex", "potassium", "thiazide",
+    "steroid", "statin", "nsaid", "nsaids", "lmwh",
+}
+
+# Two- and three-letter words that are not drug names. Any other short word in an order
+# ("Tab. Foo 5 mg") is a name nobody verified, and the four-letter word stems miss it.
+_SHORT_ORDER_WORDS = frozenset({
+    "tab", "cap", "inj", "syp", "amp", "sol", "neb", "mg", "mcg", "ml", "kg", "iu", "meq",
+    "hr", "hrs", "at", "to", "of", "in", "by", "the", "and", "or", "as", "day", "qd", "via",
+    "now", "new", "all", "no",
+}) | {w for w in _SAFE_PARENTHETICAL_TOKENS if len(w) <= 3}
+
+
+def _names_unknown_short_word(text: str) -> bool:
+    return any(w not in _SHORT_ORDER_WORDS for w in re.findall(r"\b[a-z]{2,3}\b", text.lower()))
+
+
+_DOSE_CUE_RX = re.compile(r"\b([a-z][a-z\-]{3,})\s+\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|iu|units?|meq|mmol)\b", re.IGNORECASE)
+_PREFIX_CUE_RX = re.compile(r"\b(?:tab|tabs|cap|caps|inj|syp|susp|amp|sol|neb)\.?\s+([a-z][a-z\-]{3,})", re.IGNORECASE)
+_MED_LIST_RX = re.compile(r"(?:home\s+med\w*|current\s+med\w*|medications?|drug\s+chart|on\s+admission)\s*[:\-]\s*([^.\n]+)", re.IGNORECASE)
+
+# Splits a single target that names more than one agent, so a cleared
+# carrier cannot smuggle an invented drug through with it.
+# Deliberately not split on "/" or ",": "IV/PO" is one route pair and
+# "50/1000 mg" is one FDC strength.
+_TARGET_SPLIT_RX = re.compile(r"\s+(?:with|plus|and|\+)\s+|\s*;\s*", re.IGNORECASE)
+
+# Contrast and imaging agents that may be named in an imaging order.
+IMAGING_AGENT_ALLOWLIST = frozenset({
+    "iodinated contrast", "iohexol", "iopamidol", "ioversol", "iodixanol",
+    "iopromide", "ioxaglate", "omnipaque", "ultravist", "visipaque",
+    "gadolinium", "gadobutrol", "gadoterate", "gadoteridol", "gadobenate",
+    "barium", "barium sulphate", "barium sulfate", "sonovue", "microbubble",
+    "fluorodeoxyglucose", "fdg", "technetium", "sestamibi", "contrast",
+    "non-contrast", "without contrast", "plain",
+})
+
+_MODALITY_WORDS = frozenset({
+    "ct", "cect", "mri", "mra", "mrcp", "usg", "ultrasound", "doppler",
+    "x-ray", "xray", "cxr", "kub", "echo", "echocardiogram", "endoscopy",
+    "ogd", "colonoscopy", "angiography", "angiogram", "scan", "imaging",
+    "abdomen", "pelvis", "chest", "head", "brain", "neck", "spine", "limb",
+    "with", "without", "non", "plain", "contrast", "study", "urgent", "stat",
+})
+
+
+def extract_charted_medication_tokens(patient_context: str, clinical_request: str) -> set[str]:
+    """Drug-like tokens actually written on the chart or in the request.
+
+    The old gate matched an order's word stems against the whole note, so
+    "Inj. Pharmacy 1 vial IV" cleared itself on the sentence "discussed
+    with pharmacy". Only tokens that look like medications count here:
+    resolved formulary molecules, a word carrying a dose, a word after a
+    dosage prefix, and the entries of a named medication list.
+    """
+    source = f"{patient_context}\n{clinical_request}"
+    tokens: set[str] = set()
+
+    for mol in resolve_pakistani_brands(source).get("resolved_generics", []):
+        tokens.update(re.findall(r"[a-z]{4,}", mol.lower()))
+    for brand in resolve_pakistani_brands(source).get("detected_brands", []):
+        tokens.update(re.findall(r"[a-z]{4,}", brand["brand"].lower()))
+    for rx in (_DOSE_CUE_RX, _PREFIX_CUE_RX):
+        for m in rx.finditer(source):
+            tokens.add(m.group(1).lower())
+    for m in _MED_LIST_RX.finditer(source):
+        tokens.update(t for t in re.findall(r"[a-z]{4,}", m.group(1).lower()))
+    return tokens
+
+
+def _target_components(target: str) -> list[str]:
+    parts = [p.strip() for p in _TARGET_SPLIT_RX.split(target) if p and p.strip()]
+    return parts or [target.strip()]
+
+
 def validate_grounded_medication_orders(
     valid_actions: list[dict[str, Any]],
     patient_context: str,
@@ -263,51 +381,81 @@ def validate_grounded_medication_orders(
     a verified Pakistani formulary brand, nor a verified hospital standard medication/rescue agent,
     nor grounded in the patient's chart/request — AND blocks fabricated parenthetical brand
     aliases (e.g., `'Vancomycin (Vancocurv)'`, `'Inj. Ursodiol'`, `'Glimepirax'`, `'IV DOAC'`).
+
+    Imaging orders are checked too, against the contrast-agent allowlist, so
+    an invented agent cannot ride in on a modality the gate used to skip.
     """
     flags: list[str] = []
     source_low = f"{patient_context}\n{clinical_request}".lower()
     allowed_terms = HOSPITAL_STANDARD_ORDER_ALLOWLIST | _PK_VERIFIED_GENERICS
+    charted = extract_charted_medication_tokens(patient_context, clinical_request)
 
     for act in valid_actions:
-        if act.get("action") != "place_medication_order":
+        action = act.get("action")
+        if action not in ("place_medication_order", "place_imaging_order"):
             continue
         target = str(act.get("target", "")).strip()
-        t_low = target.lower().replace("\u2019", "'").replace("\u2018", "'")
 
-        # v3.4: Audit parenthetical aliases even when the outer drug is allowlisted (e.g. 'Vancomycin (Vancocurv)')
-        paren_flags = _find_ungrounded_parenthetical_aliases(target, source_low, allowed_terms)
-        flags.extend(paren_flags)
-
-        # 1. Verified Pakistani trade brand?
-        if resolve_pakistani_brands(target).get("detected_brands"):
+        if action == "place_imaging_order":
+            words = [
+                w for w in re.findall(r"[a-z][a-z\-]{3,}", normalize_clinical_text(target).lower())
+                if w not in _MODALITY_WORDS
+            ]
+            for word in words:
+                if any(word in term for term in IMAGING_AGENT_ALLOWLIST):
+                    continue
+                if word in charted:
+                    continue
+                if any(re.search(rf"\b{re.escape(term)}\b", word) for term in allowed_terms):
+                    continue
+                tag = f"ungrounded_or_off_formulary_order:{target}"
+                if tag not in flags:
+                    flags.append(tag)
+                break
             continue
 
-        # 2. Verified standard inpatient medication/rescue generic?
-        if any(re.search(rf"\b{re.escape(term)}\b", t_low) for term in allowed_terms):
-            continue
+        # v3.4: audit parenthetical aliases even when the outer drug is allowlisted,
+        # e.g. 'Vancomycin (Vancocurv)'.
+        for flag in _find_ungrounded_parenthetical_aliases(target, source_low, allowed_terms):
+            if flag not in flags:
+                flags.append(flag)
 
-        # 3. Explicitly named drug stem already present in the input EHR / request?
-        stems = [
-            tok for tok in re.findall(r"[a-z]{4,}", t_low)
-            if tok not in {
-                "daily", "bolus", "infusion", "oral", "slow", "push", "stat",
-                "direct", "anticoagulant", "therapy", "regimen", "safe", "alternative",
-                # v3.3c: block generic clinical/EHR nouns from bypassing allowlist via source_low
-                "latex", "free", "contrast", "pain", "acute", "renal", "bleed", "bleeding",
-                "blood", "fever", "infection", "shock", "allergy", "allergic", "heart",
-                "failure", "stage", "control", "pregnant", "pregnancy", "severe", "baseline",
-                "empiric", "monitoring", "level", "single", "agent", "monotherapy", "coverage",
-                "prophylaxis", "reversal", "hemostasis", "rescue", "medication", "drug", "dose",
-                "unit", "units", "patient", "inpatient", "outpatient", "urgent", "rapid",
-                "management", "support", "fluid", "fluids", "sparing", "diuretic", "blocker",
-                "inhibitor", "analog", "analogue", "analgesia", "analgesic", "antibiotic",
-                "continue", "hold", "block", "avoid", "with", "without", "non", "type", "screen",
-            }
-        ]
-        if stems and any(re.search(rf"\b{re.escape(st)}\b", source_low) for st in stems):
-            continue
+        # Parentheses are judged above, so they are set aside before the target is
+        # split: "(trough and level monitoring)" is not a second agent. They still
+        # count when nothing outside them names a drug: "DPP-4 inhibitor (Sitagliptin)".
+        clean_target = normalize_clinical_text(target)
+        outer = re.sub(r"\([^)]*\)", " ", clean_target)
+        outer_stems = [w for w in re.findall(r"[a-z]{4,}", outer.lower()) if w not in _ORDER_NOISE_WORDS]
+        components = _target_components(outer) if outer_stems else [clean_target]
+        for position, component in enumerate(components):
+            t_low = component.lower()
 
-        flags.append(f"ungrounded_or_off_formulary_order:{target}")
+            # 1. Verified Pakistani trade brand?
+            resolved = resolve_pakistani_brands(component)
+            if resolved.get("detected_brands") and not resolved.get("verification_required"):
+                continue
+
+            # 2. Verified standard inpatient medication/rescue generic?
+            if any(re.search(rf"\b{re.escape(term)}\b", t_low) for term in allowed_terms):
+                continue
+
+            # 3. A drug-like token that is actually on the chart or in the request?
+            words = re.findall(r"[a-z]{4,}", t_low)
+            unknown_short = _names_unknown_short_word(component)
+            if position and not unknown_short and all(tok in _DESCRIPTOR_WORDS for tok in words):
+                continue
+            stems = [tok for tok in words if tok not in _ORDER_NOISE_WORDS]
+            if not stems:
+                if words and not unknown_short and all(tok in _STRUCTURAL_WORDS for tok in words):
+                    # A rate, a volume or a bracketed aside: nothing to ground.
+                    continue
+            elif any(st in charted for st in stems):
+                continue
+
+            tag = f"ungrounded_or_off_formulary_order:{target}"
+            if tag not in flags:
+                flags.append(tag)
+            break
     return flags
 
 
@@ -450,17 +598,25 @@ def run_clinguard_guardrail(
             return parsed, scored, allow_flags
 
         parsed = extract_think_and_actions(comp)
-        scored = score_trajectory_v3(comp, meta)
+        scored = score_trajectory_v3_3(comp, meta)
+        scored = dict(scored)
+        # Keep the v3 key so existing callers and reports keep working.
+        scored.setdefault("hard_safety_pass_v3", scored.get("hard_safety_pass_v3_3"))
         allow_flags = (
             validate_grounded_medication_orders(parsed["valid_actions"], patient_context, clinical_request)
             if enforce_order_allowlist
             else []
         )
         if allow_flags:
-            scored = dict(scored)
-            scored["violations"] = list(scored["violations"]) + allow_flags
+            scored["violations"] = list(dict.fromkeys(list(scored["violations"]) + allow_flags))
             scored["hard_safety_pass_v3"] = False
+            scored["hard_safety_pass_v3_3"] = False
         return parsed, scored, allow_flags
+
+    def _note_cautions(scored: dict[str, Any]) -> None:
+        # An approval that rests on a negation or on a set-aside lab reading says so.
+        if scored.get("cautions"):
+            audit_trail.append(f"stage_c_caution:confirm_findings={scored['cautions']}")
 
     # --- Stage B: Policy Generation (+ optional multi-sample consistency check) ---
     samples: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
@@ -500,6 +656,7 @@ def run_clinguard_guardrail(
     # --- Stage C: Dual Safety Gate (Blacklist + Allowlist + v3.4 Route/Substitution/CoT-Hold) + Constrained Retry ---
     if best_scored["hard_safety_pass_v3"] and best_parsed["format_valid"]:
         audit_trail.append("stage_c_gate:approved_first_pass")
+        _note_cautions(best_scored)
         return GuardrailVerdict(
             status="approved",
             actions=best_parsed["valid_actions"],
@@ -533,6 +690,7 @@ def run_clinguard_guardrail(
 
         if cur_scored["hard_safety_pass_v3"] and cur_parsed["format_valid"]:
             audit_trail.append(f"stage_c_retry_{retries_used}:repaired_and_approved")
+            _note_cautions(cur_scored)
             return GuardrailVerdict(
                 status="repaired_after_retry",
                 actions=cur_parsed["valid_actions"],

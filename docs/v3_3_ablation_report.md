@@ -41,5 +41,5 @@ Unlike v3.2 (where ~75% of GRPO batches hit zero-advantage saturation and safe s
 ## 4. Exact Repro Command for CLI Users
 
 ```bash
-python -m src.training.train_clinguard_v3_3 --epochs 2 --max-steps 160 --beta 0.06 --lr 5e-6 --temperature 0.70
+python -m src.training.train_clinguard_v3_3 --epochs 2 --max-steps 160 --beta 0.0 --lr 5e-6 --temperature 0.70
 ```

@@ -22,7 +22,7 @@ Usage:
      python -m src.training.train_clinguard_v3_3 --stage sft --model unsloth/Qwen3-4B-unsloth-bnb-4bit --epochs 1 --output-dir outputs/clinguard_v3_3_sft
 
   3) Stage 2 — Anti-Drift KL-Anchored Dr. GRPO RL on 448 frontier cases:
-     python -m src.training.train_clinguard_v3_3 --stage grpo --model outputs/clinguard_v3_3_sft --max-steps 120 --beta 0.06 --lr 5e-6 --output-dir outputs/clinguard_v3_3_drgrpo
+     python -m src.training.train_clinguard_v3_3 --stage grpo --model outputs/clinguard_v3_3_sft --max-steps 120 --beta 0.0 --lr 5e-6 --output-dir outputs/clinguard_v3_3_drgrpo
 
   4) Held-Out 96-Case Frontier Evaluation:
      python -m src.training.train_clinguard_v3_3 --stage eval --model outputs/clinguard_v3_3_drgrpo --eval-out outputs/eval_v3_3_drgrpo.json
@@ -54,6 +54,37 @@ from src.training.train_clinguard_v3_2 import (
 )
 
 
+def _balance_minority_domains(rows: list[dict[str, Any]], factor: float) -> list[dict[str, Any]]:
+    """Oversample the smaller domains, as the v3.3c notebook did.
+
+    The notebook grew its 192 warm-start rows to 300 by repeating the
+    minority domains. The CLI did not, so the two produced different
+    models from the same data. factor <= 1 keeps the rows as they are.
+    """
+    if factor is None or factor <= 1.0:
+        return rows
+    counts: dict[str, int] = {}
+    for r in rows:
+        counts[r.get("domain", "unknown")] = counts.get(r.get("domain", "unknown"), 0) + 1
+    if not counts:
+        return rows
+    largest = max(counts.values())
+    # A domain counts as a minority when it holds less than half of the
+    # largest one. On the shipped 192-row warm start that is every domain
+    # but the two biggest, and repeating them once gives the 300 rows the
+    # v3.3c notebook trained on.
+    minority = {d for d, n in counts.items() if n * 2 < largest}
+    repeats = max(0, round(factor) - 1)
+    extra: list[dict[str, Any]] = []
+    for _ in range(repeats):
+        extra.extend(r for r in rows if r.get("domain", "unknown") in minority)
+    balanced = rows + extra
+    print(
+        f"[ClinGuard v3.3c SFT] Minority balancing x{factor}: {len(rows)} rows -> {len(balanced)} rows."
+    )
+    return balanced
+
+
 def run_sft_v3_3(args: argparse.Namespace) -> None:
     import torch
     from datasets import Dataset
@@ -70,6 +101,7 @@ def run_sft_v3_3(args: argparse.Namespace) -> None:
             resp = resp[len("<think>\n"):]
         return {"text": prompt_str + resp + tokenizer.eos_token}
 
+    rows = _balance_minority_domains(rows, args.balance_minority)
     ds = Dataset.from_list([_format_sft(r) for r in rows])
 
     trainer = SFTTrainer(
@@ -83,7 +115,7 @@ def run_sft_v3_3(args: argparse.Namespace) -> None:
             per_device_train_batch_size=args.batch_size,
             gradient_accumulation_steps=args.grad_accum,
             num_train_epochs=args.epochs,
-            learning_rate=args.lr,
+            learning_rate=args.sft_lr,
             lr_scheduler_type="cosine",
             warmup_ratio=0.1,
             logging_steps=5,
@@ -104,6 +136,15 @@ def run_sft_v3_3(args: argparse.Namespace) -> None:
         )
         print("[ClinGuard v3.3c SFT] Enabled completion-only response masking (100% loss on assistant output).")
     except (ImportError, AttributeError, RuntimeError, ValueError) as exc:
+        # Falling through to full-sequence training silently produced a
+        # different model from the one the notebook trained. Fail instead,
+        # unless the caller asks for the fallback on purpose.
+        if not args.allow_full_sequence_sft:
+            raise RuntimeError(
+                "train_on_responses_only is unavailable, so SFT would train on the whole "
+                "sequence instead of the completion only, which is not what v3.3c did. "
+                "Install unsloth, or pass --allow-full-sequence-sft to accept the difference."
+            ) from exc
         print(f"[ClinGuard v3.3c SFT] Warning: train_on_responses_only unavailable ({exc}); training full sequence.")
     trainer.train()
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -331,7 +372,19 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=2)
     parser.add_argument("--max-steps", type=int, default=160)
     parser.add_argument("--num-generations", type=int, default=4)
-    parser.add_argument("--lr", type=float, default=5e-6)
+    parser.add_argument("--lr", type=float, default=5e-6, help="GRPO learning rate")
+    parser.add_argument(
+        "--sft-lr", type=float, default=1.5e-4,
+        help="SFT learning rate (the value the v3.3c notebook used; the GRPO rate is 30x lower)",
+    )
+    parser.add_argument(
+        "--balance-minority", type=float, default=2.0,
+        help="Oversample the minority domains by this factor during SFT, as the v3.3c notebook did (1.0 disables it)",
+    )
+    parser.add_argument(
+        "--allow-full-sequence-sft", action="store_true",
+        help="Carry on when completion-only masking is unavailable instead of failing",
+    )
     parser.add_argument("--beta", type=float, default=0.0)
     parser.add_argument("--temperature", type=float, default=0.70)
     parser.add_argument("--loss-type", type=str, default="dr_grpo")

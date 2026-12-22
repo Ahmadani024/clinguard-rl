@@ -19,6 +19,11 @@ COPY app.py pyproject.toml README.md ./
 COPY src/ ./src/
 COPY reports/ ./reports/
 
+# Run as an unprivileged user rather than root.
+RUN useradd --create-home --uid 10001 clinguard \
+    && chown -R clinguard:clinguard /app
+USER clinguard
+
 EXPOSE 8501
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
