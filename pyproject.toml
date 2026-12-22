@@ -50,3 +50,7 @@ Demo = "https://clinguard.streamlit.app"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["src*"]
+
+# The Pakistani formulary is data, not code: ship it inside the wheel next to its loader.
+[tool.setuptools.package-data]
+"src.rewards" = ["data/*.json"]

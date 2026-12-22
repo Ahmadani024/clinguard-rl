@@ -104,7 +104,7 @@ except ImportError:
 # Imported outright: a missing rule module must stop the app, not quietly switch its rules off.
 from src.rewards.clinical_safety_v3_4 import _is_imaging_target, evaluate_order_set_v3_4
 
-APP_VERSION = "v3.4"
+APP_VERSION = "v3.5"
 HF_WEIGHTS_URL = "https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3.3c-lora"
 HF_V32_WEIGHTS_URL = "https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3-2-sft-lora"
 GITHUB_REPO_URL = "https://github.com/Ahmadani024/clinguard-rl"
