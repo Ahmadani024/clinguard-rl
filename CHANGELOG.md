@@ -5,7 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-### Fixed
+### Security & Privacy
+- The public Streamlit app no longer hands the server `GEMINI_API_KEY` to anonymous visitors: the server key requires a matching `OCR_ACCESS_CODE` secret, otherwise OCR is strictly bring-your-own-key per session.
+- CI workflows declare least-privilege `permissions`; the release workflow passes the `workflow_dispatch` tag via `env` (no shell interpolation in the keystore-bearing job) and pins `action-gh-release` to a commit SHA.
+
+### Fixed (December 2026 external audit — see `docs/AUDIT_2026-12.md`)
+- Verifier: parentheticals that dose or continue a drug are no longer stripped by the sanitizer (closed a reward-hack path that smuggled banned orders, Python + Android JS); "Onset"/"Hart" only resolve as brands with a formulation cue (Python + Android JS); the FDC de-escalation amnesty is scoped to the contradicted drug, with an explicit exemption for same-drug route corrections; a bare "not" near a stale-lab citation no longer exempts it.
+- Study 1 retrospective reuses the shared `<actions>` parser (code fences, case-insensitivity, validation) and errors on missing outputs instead of grading them as passes; the duplicated v2 scoring core is extracted into `_score_order_conflicts`.
+- FHIR grader expands Pakistani trade brands before forbidden-order matching; FHIR eval reruns write to `reports/runs/<timestamp>/`; dataset builders require `--force` to overwrite existing splits; the v3.2 held-out eval is seeded.
+- The raw-split disjointness test compares prompt text and skips loudly when data is absent; a new test pins the measured train/test near-duplicate rate (v3.4: 65/96 after digit/sex normalization), now also documented in the README honesty note.
+- Corrupt image uploads show an error instead of a traceback; removed the unused v1 dataset builder and dead `PK_BRAND_MAP`; untracked `clinguard.egg-info`.
 - Write Study 1 retrospective reruns to unique directories under `reports/runs/`, add `--out-dir`, and refuse to overwrite published or existing results.
 
 ## [Unreleased] - v3.5.1 (training pipeline, verification, documentation)
