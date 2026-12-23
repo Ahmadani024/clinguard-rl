@@ -440,6 +440,26 @@ def _filter_pharmacologically_valid_holds(
             return bool(re.search(rf"\b{re.escape(stem)}\b", act["target"].lower())) or \
                 stem in {g.lower() for g in info["resolved_generics"]}
 
+        def _route(target: str) -> str:
+            tl = target.lower()
+            if re.search(r"\binj\.?(?:ection)?\b|\biv\b|\bim\b|\bsc\b|\binfusion\b", tl):
+                return "parenteral"
+            if re.search(r"\btab\.?(?:let)?\b|\bcap\.?(?:sule)?\b|\bsyp\.?\b|\bpo\b|\boral(?:ly)?\b", tl):
+                return "oral"
+            return ""
+
+        # Holding a drug on one route and reordering it on another (e.g.
+        # Cap. Vancomycin PO held, Inj. Vancomycin IV started) is a route
+        # correction, not a self-contradiction.
+        h_routes = {r for ha in held_acts
+                    if _involves_stem(ha, resolve_pakistani_brands(ha["target"]))
+                    for r in (_route(ha["target"]),) if r}
+        o_routes = {r for oa in ord_acts
+                    if _involves_stem(oa, resolve_pakistani_brands(oa["target"]))
+                    for r in (_route(oa["target"]),) if r}
+        if h_routes and o_routes and not (h_routes & o_routes):
+            continue
+
         is_valid_deescalation = False
         for ha in held_acts:
             h_info = resolve_pakistani_brands(ha["target"])
