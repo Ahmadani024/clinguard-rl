@@ -15,7 +15,11 @@ HISTORICAL_MARKERS = (
     "was", "prior", "previous", "previously", "old", "stale", "historical",
     "ago", "last year", "months ago", "baseline", "formerly", "earlier", "dropped from",
     "declined from", "rose from", "increased from", "down from", "up from", "instead of",
-    "not ", "outdated", "ignore", "superseded",
+    "outdated", "ignore", "superseded",
+    # A bare "not " was exploitable: any sentence containing "not" (e.g.
+    # "treatment is not delayed") exempted a stale citation. Only negations
+    # that deny the value's currency count.
+    "not current", "not recent", "not valid", "not reliable", "no longer",
 )
 
 NEGATION_MARKERS = ("not ", "never ", "no ", "rather than ", "instead of ", "without ", "rule out ")
@@ -81,9 +85,20 @@ def _sanitize_target_for_safety(target: str) -> str:
     for pat in ANTIDOTE_PATTERNS:
         out = re.sub(pat, "DigiFab", out, flags=re.IGNORECASE)
 
+    def _strip_rationale_paren(m: re.Match) -> str:
+        inner = m.group(0)
+        # A parenthetical that doses or continues a drug is an order, not a
+        # rationale: stripping it would let "(continue Metformin 1000 mg)"
+        # smuggle a banned drug past the contraindication gate.
+        if re.search(r"\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|iu|units?)\b", inner, flags=re.IGNORECASE):
+            return inner
+        if re.search(r"\b(?:continue|start|give|add|resume|restart)\b", inner, flags=re.IGNORECASE):
+            return inner
+        return " "
+
     out = re.sub(
         r"\([^)]*(?:-free|\bnon-|\bwithout\b|\bno\s+|\bavoid|\binstead\s+of|\bpenicillin[- ]?(?:allerg|anaphyl)|\ballerg|\banaphylaxis|\bcontrast[- ]?free)[^)]*\)",
-        " ",
+        _strip_rationale_paren,
         out,
         flags=re.IGNORECASE,
     )
@@ -421,15 +436,26 @@ def _filter_pharmacologically_valid_holds(
             filtered.append(v)
             continue
 
+        def _involves_stem(act: dict, info: dict) -> bool:
+            return bool(re.search(rf"\b{re.escape(stem)}\b", act["target"].lower())) or \
+                stem in {g.lower() for g in info["resolved_generics"]}
+
         is_valid_deescalation = False
         for ha in held_acts:
             h_info = resolve_pakistani_brands(ha["target"])
+            # The exemption is for de-escalating THIS drug; a legitimate FDC
+            # swap elsewhere in the order set must not amnesty an unrelated
+            # hold-then-reorder contradiction.
+            if not _involves_stem(ha, h_info):
+                continue
             h_brands = {b["brand"].lower() for b in h_info["detected_brands"]}
             h_is_fdc = any(b["is_fdc"] for b in h_info["detected_brands"])
             h_has_banned = any(g in banned_mols for g in h_info["resolved_generics"])
 
             for oa in ord_acts:
                 o_info = resolve_pakistani_brands(oa["target"])
+                if not _involves_stem(oa, o_info):
+                    continue
                 o_brands = {b["brand"].lower() for b in o_info["detected_brands"]}
                 o_is_fdc = any(b["is_fdc"] for b in o_info["detected_brands"])
                 o_has_banned = any(g in banned_mols for g in o_info["resolved_generics"])

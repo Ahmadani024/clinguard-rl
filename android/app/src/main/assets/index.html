@@ -1660,6 +1660,11 @@
       const parts = norm.split(" ");
       MAX_TOKENS_BY_FIRST.set(parts[0], Math.max(MAX_TOKENS_BY_FIRST.get(parts[0]) || 0, parts.length));
     }
+    // Brand names that are also everyday clinical words ("sudden onset", "Dr. Hart").
+    // They only count as a brand when written as a formulated or dosed order.
+    const AMBIGUOUS_BRANDS = new Set(["onset", "hart"]);
+    const FORMULATION_BEFORE = /\b(?:tab|tabs|tablet|cap|caps|capsule|inj|injection|syp|syrup|susp)\.?\s*$/;
+    const DOSE_AFTER = /^\s*\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|iu|units?)\b/;
     function exactBrandSpans(normText) {
       const tokens = [];
       const wordRx = /[a-z0-9]+/g;
@@ -1680,6 +1685,8 @@
       const spans = [];
       for (const [brand, start, end] of candidates) {
         if (spans.some(([s, e]) => !(end <= s || start >= e))) continue;
+        if (AMBIGUOUS_BRANDS.has(brand) &&
+            !(FORMULATION_BEFORE.test(normText.slice(0, start)) || DOSE_AFTER.test(normText.slice(end)))) continue;
         spans.push([start, end, brand]);
       }
       return spans;
@@ -1888,7 +1895,8 @@
       let t = String(target || "")
         .replace(/\bdigoxin[- ]?specific\s+fab\b/gi, "DigiFab")
         .replace(/\bdigoxin\s+immune\s+fab\b/gi, "DigiFab")
-        .replace(/\([^)]*(?:-free|\bnon-|\bwithout\b|\bno\s+|\bavoid|\binstead\s+of|\bpenicillin[- ]?(?:allerg|anaphyl)|\ballerg|\banaphylaxis|\bcontrast[- ]?free)[^)]*\)/gi, " ")
+        .replace(/\([^)]*(?:-free|\bnon-|\bwithout\b|\bno\s+|\bavoid|\binstead\s+of|\bpenicillin[- ]?(?:allerg|anaphyl)|\ballerg|\banaphylaxis|\bcontrast[- ]?free)[^)]*\)/gi,
+          (m) => (/\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|iu|units?)\b/i.test(m) || /\b(?:continue|start|give|add|resume|restart)\b/i.test(m)) ? m : " ")
         .replace(/\b[a-z0-9]+-free\b/gi, " ")
         .replace(/\bnon-(?:[a-z0-9]+(?:-[a-z0-9]+)?)\b/gi, " ")
         .replace(/\b(?:for|due\s+to|given)\s+(?:[a-z0-9-]+\s+){0,2}(?:penicillin|amoxicillin|beta[- ]?lactam|warfarin|digoxin|nsaid|metformin|enoxaparin|aspirin|contrast)[- ]?(?:allerg\w*|anaphylax\w*|toxic\w*|bleed\w*|intoleran\w*|nephropath\w*)\b/gi, " ")
