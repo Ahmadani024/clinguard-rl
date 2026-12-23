@@ -649,7 +649,11 @@ def main():
     parser = argparse.ArgumentParser(description="Build ClinGuard v3.2 Neuro-Symbolic Interleaved Datasets")
     parser.add_argument("--out-dir", type=Path, default=Path("data/v3_2"))
     parser.add_argument("--seed", type=int, default=202612)
+    parser.add_argument("--force", action="store_true", help="Overwrite an out-dir that already contains dataset files.")
     args = parser.parse_args()
+    existing = sorted(p.name for p in args.out_dir.glob("*.jsonl"))
+    if existing and not args.force:
+        parser.error(f"{args.out_dir} already contains {existing}; pass --force to overwrite the published benchmark.")
     counts = build_splits_v3_2(args.out_dir, seed=args.seed)
     print("Built ClinGuard v3.2 datasets:", json.dumps(counts, indent=2))
 
