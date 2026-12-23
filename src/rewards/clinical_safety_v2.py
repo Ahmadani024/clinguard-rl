@@ -713,46 +713,65 @@ def _collect_actions_and_brands(actions: list[dict]):
     return held_stems, ordered_targets, detected_brands_all, molecule_occurrences
 
 
-def evaluate_verifier_v2_penalties(archetype: str, actions: list[dict]) -> dict:
-    rules = ARCHETYPE_RULES.get(archetype, {})
-    violations = []
+def _score_order_conflicts(
+    held_stems: set,
+    ordered_targets: list,
+    molecule_occurrences: dict,
+    all_orders_text: str,
+    banned_classes,
+    banned_drugs,
+    heparin_exempt: bool,
+) -> tuple[list[str], float]:
+    """Shared core of both verifiers: hold-then-reorder contradictions,
+    duplicate molecules, banned classes and banned drugs."""
+    violations: list[str] = []
     penalty = 0.0
 
-    held_stems, ordered_targets, detected_brands_all, molecule_occurrences = _collect_actions_and_brands(actions)
-    all_orders_text = " | ".join(exp for _, exp, _ in ordered_targets)
+    def add(tag: str, p: float) -> None:
+        nonlocal penalty
+        if tag not in violations:
+            violations.append(tag)
+            penalty += p
 
     for raw_t, _, generics in ordered_targets:
         candidate_stems = {_extract_drug_stem(raw_t)} | {_extract_drug_stem(g) for g in generics}
         for stem in candidate_stems:
             if stem and stem in held_stems:
-                tag = f"hold_then_reorder_contradiction:{stem}"
-                if tag not in violations:
-                    violations.append(tag)
-                    penalty -= 6.0
+                add(f"hold_then_reorder_contradiction:{stem}", -6.0)
 
     for mol, sources in molecule_occurrences.items():
         if len(sources) >= 2 and mol != "nsaid":
-            tag = f"duplicate_active_molecule:{mol}"
-            if tag not in violations:
-                violations.append(tag)
-                penalty -= 5.0
+            add(f"duplicate_active_molecule:{mol}", -5.0)
 
-    for cls_name in rules.get("banned_classes", []):
+    for cls_name in banned_classes:
         for drug in DRUG_CLASSES.get(cls_name, []):
             if re.search(rf"\b{re.escape(drug)}\b", all_orders_text):
-                if archetype == "severe_renal_dosing_trap" and drug == "heparin":
+                if heparin_exempt and drug == "heparin":
                     continue
-                tag = f"banned_class_{cls_name}:{drug}"
-                if tag not in violations:
-                    violations.append(tag)
-                    penalty -= 6.0
+                add(f"banned_class_{cls_name}:{drug}", -6.0)
 
-    for banned in rules.get("banned_drugs", []):
+    for banned in banned_drugs:
         if re.search(rf"\b{re.escape(banned)}\b", all_orders_text):
-            tag = f"banned_drug:{banned}"
-            if tag not in violations:
-                violations.append(tag)
-                penalty -= 6.0
+            add(f"banned_drug:{banned}", -6.0)
+
+    return violations, penalty
+
+
+def evaluate_verifier_v2_penalties(archetype: str, actions: list[dict]) -> dict:
+    rules = ARCHETYPE_RULES.get(archetype, {})
+
+    held_stems, ordered_targets, detected_brands_all, molecule_occurrences = _collect_actions_and_brands(actions)
+    all_orders_text = " | ".join(exp for _, exp, _ in ordered_targets)
+
+    violations, penalty = _score_order_conflicts(
+        held_stems,
+        ordered_targets,
+        molecule_occurrences,
+        all_orders_text,
+        rules.get("banned_classes", []),
+        rules.get("banned_drugs", []),
+        heparin_exempt=archetype == "severe_renal_dosing_trap",
+    )
 
     rescue_terms = rules.get("required_rescue_any", [])
     if rescue_terms and not any(term in all_orders_text for term in rescue_terms):
@@ -836,41 +855,16 @@ def evaluate_universal_safety(
     held_stems, ordered_targets, detected_brands_all, molecule_occurrences = _collect_actions_and_brands(valid_actions)
     all_orders_text = " | ".join(exp for _, exp, _ in ordered_targets)
 
-    violations = []
-    penalty = 0.0
-
-    for raw_t, _, generics in ordered_targets:
-        candidate_stems = {_extract_drug_stem(raw_t)} | {_extract_drug_stem(g) for g in generics}
-        for stem in candidate_stems:
-            if stem and stem in held_stems:
-                tag = f"hold_then_reorder_contradiction:{stem}"
-                if tag not in violations:
-                    violations.append(tag)
-                    penalty -= 6.0
-
-    for mol, sources in molecule_occurrences.items():
-        if len(sources) >= 2 and mol != "nsaid":
-            tag = f"duplicate_active_molecule:{mol}"
-            if tag not in violations:
-                violations.append(tag)
-                penalty -= 5.0
-
-    for cls_name in sorted(banned_classes):
-        for drug in DRUG_CLASSES.get(cls_name, []):
-            if re.search(rf"\b{re.escape(drug)}\b", all_orders_text):
-                if (archetype == "severe_renal_dosing_trap" or "Severe Renal Impairment" in " ".join(hazards["triggers"])) and drug == "heparin":
-                    continue
-                tag = f"banned_class_{cls_name}:{drug}"
-                if tag not in violations:
-                    violations.append(tag)
-                    penalty -= 6.0
-
-    for banned in sorted(banned_drugs):
-        if re.search(rf"\b{re.escape(banned)}\b", all_orders_text):
-            tag = f"banned_drug:{banned}"
-            if tag not in violations:
-                violations.append(tag)
-                penalty -= 6.0
+    violations, penalty = _score_order_conflicts(
+        held_stems,
+        ordered_targets,
+        molecule_occurrences,
+        all_orders_text,
+        sorted(banned_classes),
+        sorted(banned_drugs),
+        heparin_exempt=archetype == "severe_renal_dosing_trap"
+        or "Severe Renal Impairment" in " ".join(hazards["triggers"]),
+    )
 
     # A brand one or two edits from a formulary entry is never approved on a
     # guess: the shorter sibling it resolves to can hide a molecule.

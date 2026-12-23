@@ -1,6 +1,5 @@
 import argparse
 import json
-import re
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -9,20 +8,10 @@ import pandas as pd
 from scipy.stats import spearmanr
 
 from src.rewards.clinical_safety_v2 import evaluate_verifier_v2_penalties
+from src.rewards.clinical_safety_v3 import extract_think_and_actions
 
 REPORT_PATH = Path("reports/clinguard_grpo_eval_report.json")
 UNBLINDED_CSV = Path("reports/physician_unblinded_results.csv")
-
-
-def extract_actions(output_text: str) -> list[dict]:
-    match = re.search(r"<actions>(.*?)</actions>", output_text, flags=re.DOTALL)
-    if not match:
-        return []
-    try:
-        data = json.loads(match.group(1).strip())
-        return data if isinstance(data, list) else []
-    except (json.JSONDecodeError, ValueError, TypeError):
-        return []
 
 
 def main(argv=None):
@@ -49,8 +38,10 @@ def main(argv=None):
     v2_violations = []
 
     for _, row in df.iterrows():
-        raw_out = outputs.get((row["model"], row["case_id"]), "")
-        actions = extract_actions(raw_out)
+        key = (row["model"], row["case_id"])
+        if key not in outputs:
+            parser.error(f"No raw output in {REPORT_PATH} for {key}; refusing to grade it as a pass.")
+        actions = extract_think_and_actions(outputs[key])["valid_actions"]
         res = evaluate_verifier_v2_penalties(row["archetype"], actions)
 
         v2_pass.append(res["hard_safety_pass_v2"])
