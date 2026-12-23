@@ -15,6 +15,7 @@ Research prototype — not an FDA/DRAP-cleared medical device.
 
 from __future__ import annotations
 
+import hmac
 import html
 import json
 import os
@@ -1767,10 +1768,21 @@ with st.sidebar:
             "Patient context, labs, and deterministic safety checks never leave this server. "
             "Crop patient identifiers before uploading."
         )
-        if api_key_saved:
-            api_key_input = api_key_saved
-            st.success("OCR opt-in active (server key configured)", icon=":material/check_circle:")
-        else:
+        # The server key is never handed to anonymous visitors: on a public
+        # deployment that is an open proxy to the owner's Gemini quota. It is
+        # only used when the visitor knows the OCR_ACCESS_CODE secret;
+        # otherwise each visitor brings their own session key.
+        access_code_expected = ""
+        try:
+            access_code_expected = str(st.secrets.get("OCR_ACCESS_CODE", "")).strip()
+        except (FileNotFoundError, AttributeError, RuntimeError):
+            pass
+        if api_key_saved and access_code_expected:
+            access_code = st.text_input("OCR access code", type="password", placeholder="Ask the maintainer")
+            if access_code and hmac.compare_digest(access_code, access_code_expected):
+                api_key_input = api_key_saved
+                st.success("OCR opt-in active (server key unlocked)", icon=":material/check_circle:")
+        if not api_key_input:
             api_key_input = st.text_input("Session Gemini API key", type="password", placeholder="Memory-only for this session")
             st.caption("Status: Ready" if api_key_input else "Status: Waiting for API key")
     else:
@@ -1885,13 +1897,14 @@ with tab_audit:
             )
             pil_image = None
             if capture_mode == "Camera":
-                cam_file = st.camera_input("Capture ward order")
-                if cam_file is not None:
-                    pil_image = Image.open(cam_file)
+                img_file = st.camera_input("Capture ward order")
             else:
-                up_file = st.file_uploader("Upload order photo", type=["png", "jpg", "jpeg"])
-                if up_file is not None:
-                    pil_image = Image.open(up_file)
+                img_file = st.file_uploader("Upload order photo", type=["png", "jpg", "jpeg"])
+            if img_file is not None:
+                try:
+                    pil_image = Image.open(img_file)
+                except Exception:
+                    st.error("Could not read that image. Please attach a valid PNG or JPEG photo.")
 
             if pil_image is not None:
                 st.image(pil_image, caption="Attached order photo", width="stretch")
