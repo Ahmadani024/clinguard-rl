@@ -148,7 +148,7 @@ def test_android_drawer_renders_one_row_per_collision():
             " rows: list.children.map(r => r.children.map(c => c.textContent).join(''))}));\n",
             encoding="utf-8",
         )
-        proc = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=60, check=False)
+        proc = subprocess.run(["node", str(script)], capture_output=True, text=True, encoding="utf-8", timeout=60, check=False)
     assert proc.returncode == 0, proc.stderr[-2000:]
     out = json.loads(proc.stdout)
     tiers = [entry["tier"] for entry in PK_BRAND_COLLISIONS.values()]

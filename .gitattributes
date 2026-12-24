@@ -1,0 +1,6 @@
+# The same bytes on every platform: tests compare these files with generated text and read them in
+# Python and Node. Without this, a Windows checkout with core.autocrlf rewrites the line endings.
+android/app/src/main/assets/pk_brands.js text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.html text eol=lf

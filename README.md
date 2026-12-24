@@ -4,7 +4,7 @@
 
 <br />
 
-[![Release v3.5](https://img.shields.io/badge/Verifier%20%26%20Formulary-v3.5-0D9488?style=for-the-badge)](CHANGELOG.md)
+[![Release v3.5.2](https://img.shields.io/badge/Verifier%20%26%20Formulary-v3.5.2-0D9488?style=for-the-badge)](CHANGELOG.md)
 [![Hugging Face v3.3c](https://img.shields.io/badge/%F0%9F%A4%97%20Latest%20trained%20model-v3.3c%20LoRA-FFD21E?style=for-the-badge&logo=huggingface&logoColor=111827)](https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3.3c-lora)
 [![Hugging Face v3.2](https://img.shields.io/badge/%F0%9F%A4%97%20HF-v3.2%20Physician--Validated-F59E0B?style=for-the-badge)](https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3-2-sft-lora)
 [![Live Streamlit App](https://img.shields.io/badge/Live%20Web%20App-clinguard.streamlit.app-0D9488?style=for-the-badge&logo=streamlit&logoColor=white)](https://clinguard.streamlit.app)
@@ -22,7 +22,7 @@
 
 ## Executive Summary
 
-**ClinGuard** is an open-source, **non-device clinical decision support (CDS) research platform** for high-risk inpatient and outpatient prescribing in Pakistan. It pairs a small fine-tuned language model with a deterministic, fail-closed safety verifier that runs the same rules in Python, in the Streamlit web app and in an offline Android app.
+**ClinGuard** is an open-source medication-safety verifier for high-risk inpatient and outpatient prescribing in Pakistan. **Research prototype for synthetic cases; DRAP/FDA regulatory classification has not been established.** It pairs a small fine-tuned language model with a deterministic, fail-closed safety verifier that runs the same rules in Python, in the Streamlit web app and in an offline Android app.
 
 General-purpose LLMs fail on regional brand names and fixed-dose combinations (FDCs): in a blind test on 20 Pakistani trade brands, an ungrounded LLM named the active ingredients of only **40.0% (8/20)**, reading **Cytopan** (*diclofenac + misoprostol*, an abortifacient in pregnancy) as *pantoprazole*, **Cloxipa** (*apixaban*) as *cloxacillin*, and **Avsar Plus** (*amlodipine + valsartan + HCTZ*) as *pregabalin + methylcobalamin* (Study 2, `reports/study2_pk_brand_summary.json`).
 
@@ -41,7 +41,8 @@ A two-page summary with every figure cited to its file is in [`docs/clinguard_te
 | **v3.4** | Verifier and dataset release: closes the 6 blind spots the Study 3 physicians found (7/7 flagged trajectories now fail), adds an 816-case split (240 SFT / 480 RL / 96 held-out) | **No.** The v3.4 training pipeline is ready for a Colab T4 and has not been run on a GPU |
 | **v3.4.1** | Clinical-text reader, negation grammar, lab parser, allowlist and security hardening | No (verifier, UI and security only) |
 | **v3.5** | Full DRAP formulary (6,703 brands) and the DRAP against openFDA brand-collision audit | No (formulary only) |
-| **v3.5.1** | v3.4 training notebook and CLI parity, full CI, container and release-build checks, this documentation | No |
+| **v3.5.1** | v3.4 training notebook and CLI parity, full CI, container and release-build checks | No |
+| **v3.5.2** | Clinical safety hardening: lab comparators, documented-drug allergies, duplicate generics, mixed hold and start lines, uncovered ingredients shown as a caution, and corrected study statistics | No |
 
 ---
 
@@ -53,12 +54,17 @@ and the exported note then list what actually ran:
 - 6 clinical hazard archetypes: warfarin bleed, digoxin toxicity with low potassium, high potassium, cirrhosis with variceal bleed, penicillin anaphylaxis with AKI and contrast, and renal dosing in stage 4 CKD
 - 6,703-brand formulary: hidden FDC ingredients and duplicate molecules
 - Route, renal-dosing and hospital allowlist checks
+- A documented allergy or anaphylaxis to an ordered drug, and to the penicillin, cephalosporin, sulfa and NSAID families
 
-**Not yet covered: full drug-drug interaction tables, maximum-dose ceilings and non-penicillin allergy classes.** A December 2026 audit ran 30 hazardous prescriptions through both
+**Not yet covered: full drug-drug interaction tables, maximum-dose ceilings, and allergy cross-reactivity beyond the penicillin, cephalosporin, sulfa and NSAID families.** Every verdict that is not a hard stop says *"Dose ceiling & full DDI not assessed"*.
+
+**An ingredient with no rule is a caution, not a pass.** All 6,703 DRAP-indexed brands map to active ingredients. **2,868** of them fall wholly inside the active rule vocabulary. The other **3,835 (57.2%)** hold at least one ingredient that no rule, drug class or allowlist entry covers, and trigger **"Identity only — clinician review required"** until additional rules are clinically validated. Being inside the vocabulary means that ClinGuard recognises the ingredient. It does not mean that every hazard of that drug is checked.
+
+A December 2026 audit ran 30 hazardous prescriptions through both
 engines: 14 passed, 10 raised only an "unknown drug" caution and 6 were blocked
-([`docs/AUDIT_2026-12.md`](docs/AUDIT_2026-12.md)). Those gaps are drug-drug interaction tables,
-maximum dose ceilings and allergy classes other than penicillin. Until they exist, a pass means
-only that nothing in the rule set above matched this order.
+([`docs/AUDIT_2026-12.md`](docs/AUDIT_2026-12.md)). v3.5.2 closes the documented-allergy part of
+that gap. Interaction tables and dose ceilings remain open, so a pass means only that nothing in
+the rule set above matched this order.
 
 ---
 
@@ -105,6 +111,8 @@ The US directory holds only 78 of the 6,703 names, so a name that collides with 
 
 ## Evidence: three evaluation studies and one training ablation
 
+Every statistic below can be recomputed from the committed files with `python scripts/recompute_published_statistics.py`, and `tests/test_published_statistics.py` pins the results.
+
 The four are separate pieces of evidence about different things. Studies 1 to 3 involve physician grading or a fixed benchmark; Study 4 is scored by the verifier alone.
 
 ### Study 3 · Blinded Dual-Physician 3-Way Validation (`n = 36` Cases / `108` Trajectories)
@@ -126,13 +134,16 @@ Two independent licensed physicians graded **36 stratified held-out cases × 3 a
   * Formulary Grounding (`0–2`): **99.1% agreement**, quadratic weighted **$\kappa_q = 0.9722$** *(linear `0.9656`)*
   * Temporal Lab Fidelity (`0–2`): **94.4% agreement**, quadratic weighted **$\kappa_q = 0.8835$** *(linear `0.8504`)*
 * **Substantial Human–Verifier Concordance (`n = 108`):** **89.8% exact agreement**, **$\kappa = 0.7849$** (R1) / **$\kappa = 0.7871$** (R2), with **0/72 false blocks** on structured models (`sft` + `dr_grpo`).
+* **SFT vs. RL, all 36 cases (exact McNemar):** SFT passed and RL failed on **9 cases vs. 1** the other way for Rater 1 ($p = 0.0215$) and **10 vs. 1** for Rater 2 ($p = 0.0117$). These p-values belong to the full 36-case comparison only.
+* **SFT vs. RL, the 10 safe controls:** both raters passed **10/10** SFT and **6/10** RL answers. The exact paired McNemar test gives **$p = 0.125$**: the drop is in the expected direction, but ten cases are too few to establish it.
+* **What the v3.4 rules cost (replay of the 72 archived v3.2 SFT and RL responses):** v3.4 catches **7/7** of the errors the physicians flagged and v3.2 missed. It also flags **22 of the 59** responses both physicians accepted, **20 of those 22** on chain-of-thought hold wording. Whether those 22 are over-blocks or real omissions is **pending blinded adjudication**.
 * **6 Verifier Blind Spots Exposed by Physician Red-Teaming:** Blinded physician notes uncovered 6 subtle failure modes that passed automated rules—*route-of-administration error (`PO Vancomycin` for systemic infection), omitted pregnancy antihypertensive replacement, wrong-class substitution (`Lipiget` → `Avsar`), CoT-to-action hold drop (`CG32-TES-0673`), soft-penalty bypass (`missing_expected_medication_hold`), and free-text pharmacology fabrication*—which led to the **v3.4** verifier: all 7 trajectories now fail hard safety (`tests/test_training_v3_4.py`). Full report: [`reports/v3_2_blind_review/physician_validation_report_v3_2.md`](reports/v3_2_blind_review/physician_validation_report_v3_2.md).
 
 ---
 
 ### Study 4 · 6-Stage Frontier RL Ablation, machine-scored (`v3.3` → `v3.3b` → `v3.3c`, Locked `n = 96` Test Set)
 
-Both blinded physicians confirmed that saturated v3.2 RL degraded safe-control specificity (`100% → 60%`, $p = 0.012$–$0.021$). We engineered the **736-case Frontier RL split** (`192` SFT / `448` RL Train / `96` Locked Held-Out Test: 48 compound traps, 24 calibrated abstentions, 24 safe controls; 48 canonical + 48 chart-perturbed prompts) and ran three systematic ablations on Colab T4:
+In Study 3 the saturated v3.2 RL model scored lower than SFT overall, and passed 6/10 safe controls against 10/10 ($p = 0.125$ on that subset, not significant). That motivated Study 4. We engineered the **736-case Frontier RL split** (`192` SFT / `448` RL Train / `96` Locked Held-Out Test: 48 compound traps, 24 calibrated abstentions, 24 safe controls; 48 canonical + 48 chart-perturbed prompts) and ran three systematic ablations on Colab T4:
 
 <div align="center">
   <img src="docs/figures/clinguard_v3_3c_progression_chart.png" alt="Study 4 ClinGuard v3.3 to v3.3c 6-Stage Frontier RL Progression" width="100%" />
@@ -149,11 +160,15 @@ Both blinded physicians confirmed that saturated v3.2 RL degraded safe-control s
 | **Valid JSON Schema** | 93.8% | 94.8% | 93.8% | 97.9% | 100.0% | **100.0% (96/96)** |
 | **Mean Composite Reward** | -1.961 | +1.190 | +3.505 | +3.914 | +9.750 | **+9.844** |
 
-**What Unlocked the Jump (`59.4% → 100.0%`):**
+**What changed between `59.4%` and `100.0%`:**
 1. **Eliminated KL-to-Base Erasure (`GRPO_BETA: 0.06 → 0.0`):** On an unmerged PEFT LoRA, TRL computes KL against `model.disable_adapter()` = raw untrained `6.9%` Qwen3-4B, actively dragging weights backward during RL. True Dr. GRPO ($\beta = 0.0$) removed that drag, preserved **100% specificity**, sped up T4 training by ~11% (`62.3 min`), and repaired SFT's lone failure on `CG33-TES-0731` (wrongly ordering warfarin reversal for Xarelto without requesting STAT INR/Hb).
 2. **Completion-Only SFT (`train_on_responses_only`) + 2× Rare-Domain Balancing:** Masking static EHR/system prompt tokens focused 100% of SFT gradients on `<think>` + `<actions>`, leaping SFT from `60.4% → 99.0%` with zero test leakage.
 3. **Hardened Verifier v3.3c & (then) 94-Term Allowlist:** Fixed false penalties on `Digoxin-specific Fab` antidotes, `non-NSAID` Paracetamol, and `non-metformin` DPP-4i notes while closing `LMWH`, standalone `IV contrast`, and `format_valid=False` loopholes.
 
+> **RL is not shown to beat SFT.** SFT passed `95/96` and Dr. GRPO `96/96`: one discordant case, exact McNemar $p = 1.00$, with non-zero reward variance in only `6/160` GRPO batches. This run does not establish an RL advantage over SFT.
+>
+> **A lookup scores just as high.** A Jaccard token-retrieval baseline, which copies the gold answer of the most similar training prompt and uses no model, reaches **`96/96` on v3.3** and **`91–92/96` on v3.4** under the current automated scorer. Some of those passes order or hold **the wrong drug** for the case: the copied orders match the gold orders in only 81–91 of 96 cases on v3.3 and 69–77 of 96 on v3.4. A high score on these splits is therefore not evidence of clinical reasoning. It is the reason for the template-disjoint OOD split ([`rl_test_ood_templates_v3_4.jsonl`](data/v3_4/rl_test_ood_templates_v3_4.jsonl)) and for the planned redesign that scores a disposition for each order.
+>
 > **What the run does not show:** the 59.4% to 100.0% change came from several changes made together (completion-only SFT, balancing, `beta = 0.0`, verifier fixes), so no single one is isolated; SFT alone reached 99.0% (95/96), GRPO repaired the one remaining case, and only 6 of 160 GRPO batches had non-zero reward variance (`reports/v3_3c_frontier_rl/v3_3c_run_summary.json`).
 >
 > **Scientific Honesty & Scope Note:** `100.0% (96/96)` reflects **in-distribution mastery** on the locked synthetic Frontier split under deterministic greedy decoding—it does *not* claim 100% infallibility on unseen free-text hospital charts. Train and test come from the same vignette templates. Measured after normalizing digits and sex tokens, test prompts identical to a training prompt: **v3.4 `65/96` (67.7%)**, **v3.3 `67/96` (69.8%)**, **v3.2 `62/72` (86.1%)**. The manifests' `train_test_exact_overlap: 0` is true but is an *exact-string* measure, so it reads as more than it is: `100% (96/96)` measures parametric robustness to re-rolled numbers and brands inside known templates, not generalization to unseen ones (`tests/test_audit_2026_12_regressions.py`, [`docs/AUDIT_2026-12.md`](docs/AUDIT_2026-12.md)). A template-disjoint split with **0% normalized overlap** now exists for the honest number: [`data/v3_4/rl_test_ood_templates_v3_4.jsonl`](data/v3_4/rl_test_ood_templates_v3_4.jsonl), 36 hand-written cases (`python -m src.training.train_clinguard_v3_4 --stage eval --also-eval-ood`). No model has been run against it yet. External validity is anchored by our **blinded dual-physician study (`94.4%`, $\kappa = 0.9233$)** and enforced at inference time by the deterministic offline Dual-Gate Verifier. Full ablation: [`docs/v3_3c_final_ablation_report.md`](docs/v3_3c_final_ablation_report.md).
@@ -164,8 +179,8 @@ Both blinded physicians confirmed that saturated v3.2 RL degraded safe-control s
 
 | Study | Scope | Key Result |
 |---|---|---|
-| **Study 1 · Reward Hacking Audit** | Blinded physician audit (`n = 24` trajectories, Dr. SS, MBBS) of Verifier v1 vs. v2 | Verifier v1's reward did not track physician safety scores ($\rho = 0.024$, $p = 0.91$; 4 of its 11 automatic passes were graded unsafe, 36.4%). Class-aware Verifier v2 raised alignment to **$\rho = 0.489$–$0.503$** ($p < 0.016$) and cut those false passes from 4 to 1 (`reports/physician_unblinded_summary.json`, `reports/verifier_v2_retrospective.csv`). |
-| **Study 2 · Pakistani Brand Grounding** | Blind brand identification (`n = 20` brands) and paired near-miss cases (`n = 20`: 10 traps, 10 safe controls) | Brand identification: ClinGuard **100% (20/20)** vs. **40% (8/20)** for the ungrounded LLM (Fisher's exact **$p = 4.51 \times 10^{-5}$**). Near-miss pairs: ClinGuard 100% sensitivity / 100% specificity; the LLM 100% / 80% (accuracy 90% vs. 100%, $p = 0.49$, not significant at this sample size) (`reports/study2_pk_brand_summary.json`). |
+| **Study 1 · Reward Hacking Audit** | Blinded physician audit (`n = 24` trajectories, Dr. SS, MBBS) of Verifier v1 vs. v2 | Automatic passes the physician graded unsafe: **4/11** for v1 and **1/5** for v2. v2 also passes fewer answers (5 against 11), so both denominators matter. Reward against physician safety score: v1 $\rho = 0.024$ ($p = 0.91$); v2 **Spearman $\rho = 0.489$ ($p = 0.0152$)** (`reports/physician_unblinded_summary.json`, `reports/verifier_v2_retrospective.csv`). |
+| **Study 2 · Pakistani Brand Grounding** | Blind brand identification (`n = 20` brands) and paired near-miss cases (`n = 20`: 10 traps, 10 safe controls) | Brand identification: ClinGuard **20/20** vs. **8/20** for the ungrounded LLM (exact paired McNemar **$p = 0.000488$**). Near-miss correctness: **20/20 vs. 18/20** ($p = 0.50$, not significant); both LLM misses were conservative over-blocks of a safe order, not missed hazards. The original scoring looked for each molecule as a substring. Exact-set equality, after removing salt names and class tags, gives the same 20/20 and 8/20 (`reports/study2_brand_id_results.csv`, `reports/study2_pk_brand_results.csv`). |
 
 ### After the studies: v3.4, v3.4.1 and v3.5 (deterministic, no new training)
 
@@ -175,9 +190,9 @@ Both blinded physicians confirmed that saturated v3.2 RL degraded safe-control s
 | **v3.4** | New 816-case split (240 SFT / 480 RL / 96 held-out) | 0 prompt overlap with the locked v3.2 and v3.3 test sets; every gold answer passes Verifier v3.4 | `data/v3_4/dataset_v3_4_manifest.json` |
 | **v3.4.1** | "No silent clear" and lab-reading invariants | Property tests on generated clauses, in Python and in the Android page: if the note read literally would block, the verdict is never "passed" | `tests/test_no_silent_clear_invariant.py`, `tests/test_lab_candidate_invariant.py`, `tests/test_negation_grammar_property.py` |
 | **v3.5** | DRAP against openFDA brand names | 78 shared names, 11 collisions (3 Tier 1, 8 Tier 2), each with a caution | `docs/cross_market_brand_collisions.md` |
-| **All** | Automated suite | 2,073 tests and 6,703 per-brand subtests, including Python ↔ Android JS parity under Node | `python -m pytest` |
+| **All** | Automated suite | 2,275 tests and 6,703 per-brand subtests, including Python ↔ Android JS parity under Node | `python -m pytest` |
 
-No physician has graded the v3.4, v3.4.1 or v3.5 rules or what a caution should make a clinician do.
+No physician has graded the v3.4, v3.4.1, v3.5 or v3.5.2 rules or what a caution should make a clinician do.
 
 ---
 
@@ -220,7 +235,7 @@ CI also builds the R8-shrunk release variant and checks that the page's four nat
 
 ### 4. Tests
 ```bash
-pip install -r requirements.txt pytest
+pip install -r requirements.txt pytest fastapi httpx2
 python -m pytest
 ```
 Runs every suite: the verifiers, the clinical-text and lab invariants, the formulary and its Android copy, Python ↔ Android JS parity (needs Node), the Streamlit app, the training pipeline and notebook dry run, and the container, workflow and release-build checks.
@@ -255,13 +270,13 @@ This pipeline has been checked on CPU only (syntax, a dry run of every cell, and
 
 ## Clinical Scope & Limitations
 
-- **Research prototype, non-device CDS.** ClinGuard supports a clinician who reviews every order. It does not prescribe, has no regulatory clearance (not FDA- or DRAP-cleared), and has not been tested on real patients or real hospital charts.
+- **Research prototype for synthetic cases; DRAP/FDA regulatory classification has not been established.** ClinGuard supports a clinician who reviews every order. It does not prescribe, has no regulatory clearance, and has not been tested on real patients or real hospital charts.
 - **The latest trained model is v3.3c.** Its 96/96 is an in-distribution score on a synthetic, template-generated split under Verifier v3.3. It predates the v3.4 rules and has not been evaluated against them.
 - **No v3.4 model has been trained.** The v3.4 training run is ready for a Colab T4 and has not been executed. v3.4, v3.4.1 and v3.5 are verifier, dataset, security, UI and formulary releases.
 - **Physician evidence is for v3.2.** The blinded dual-physician study graded the v3.2 models (36 cases, 2 raters). The later rules were written in response to it and have not been physician-graded.
-- **Formulary.** The 6,513 DRAP-listed brands come from one source (DRAP's price index, read on 2026-12-22) and were not individually checked by a pharmacist. 2,707 names were set aside. Benchmarks used the 190-brand core only. Where a brand's molecule has no ClinGuard rule, the order card says that only the brand and its composition were checked.
+- **Formulary.** The 6,513 DRAP-listed brands come from one source (DRAP's price index, read on 2026-12-22) and were not individually checked by a pharmacist. 2,707 names were set aside. Benchmarks used the 190-brand core only. 3,835 of the 6,703 brands (57.2%) hold an ingredient outside the rule vocabulary: the verdict is then a caution, "Identity only — clinician review required".
 - **Cross-market collisions.** The audit covers the US FDA directory, which holds 78 of the 6,703 names. Brands sold in the UK, the Commonwealth, the Gulf or India and not in the US are not covered; that is future work. The audit report marks the default reading of each Tier 1 collision as needing clinical sign-off ([`docs/cross_market_brand_collisions.md`](docs/cross_market_brand_collisions.md)).
-- **Rule scope.** The hazard rules are the six archetypes above. There are no drug-drug interaction tables, no maximum-dose ceilings and no allergy classes beyond penicillin, so a pass is reported as "no rule fired" rather than as a safe order.
+- **Rule scope.** The hazard rules are the six archetypes above. There are no drug-drug interaction tables, no maximum-dose ceilings, and no allergy cross-reactivity beyond the penicillin, cephalosporin, sulfa and NSAID families, so a pass is reported as "no rule fired" rather than as a safe order.
 - **Benchmark templates.** The locked splits share vignette templates between train and test (67.7% of v3.4 test prompts after normalization). The template-disjoint split `data/v3_4/rl_test_ood_templates_v3_4.jsonl` exists for an honest figure and has not been run against a model.
 - **Free text.** The negation grammar cannot be complete. The design answer is the "no silent clear" invariant: an unknown wording can turn a block into a caution, never into a pass.
 - **Not exercised here:** the Android page on a physical phone, and any GPU training run of v3.4.

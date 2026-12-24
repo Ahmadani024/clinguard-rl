@@ -470,6 +470,11 @@ def literal_reading():
         _literal_reading.reset(literal_token)
 
 
+def is_literal_reading() -> bool:
+    """True inside :func:`literal_reading`."""
+    return _literal_reading.get()
+
+
 def negation_state(text: str, term: str) -> str:
     """``"asserted"``, ``"negated"``, ``"family"`` or ``"absent"``."""
     state = _negation_state(text, term)
@@ -573,6 +578,45 @@ _WORST = {
 _UMOL = re.compile(r"\s*(?:u|\u00b5|\u03bc)mol\s*/\s*l", re.IGNORECASE)
 _MGDL = re.compile(r"\s*mg\s*/\s*d[lL]", re.IGNORECASE)
 
+# "<30", ">=5.5", "\u2264 2". An arrow is not a comparator ("68 -> 14"), and neither is a ">"
+# written straight after another number, which is how a trend is typed ("68 > 14").
+_COMPARATOR = re.compile(r"(<=|>=|=<|\u2264|\u2265|(?<![-=<>])[<>])\s*$")
+_TREND_BEFORE = re.compile(r"[\d)]\s*[<>]\s*$")
+_CANON_COMPARATOR = {"=<": "<=", "\u2264": "<=", "\u2265": ">="}
+# How far past its limit a "<30" is read: enough to be under 30, too little to matter elsewhere.
+_JUST_PAST = 1e-6
+# The 1.73 of "mL/min/1.73 m2" is part of the unit.
+_BSA_BEFORE = re.compile(r"(?:/|\bper)\s*$")
+_BSA_AFTER = re.compile(r"^\s*(?:m\s*(?:2|\^\s*2|sq)|sq\s*m)")
+
+
+def _comparator_before(text: str, start: int) -> str:
+    """``"<"``, ``"<="``, ``">"``, ``">="`` or ``""`` for the number that starts at ``start``."""
+    before = text[max(0, start - 8):start]
+    m = _COMPARATOR.search(before)
+    if not m or _TREND_BEFORE.search(before):
+        return ""
+    return _CANON_COMPARATOR.get(m.group(1), m.group(1))
+
+
+def _lab_bounds(value: float, comparator: str) -> tuple[float, float, float]:
+    """(value the rules use, lowest it could be, highest it could be).
+
+    "<30" is under 30, so it has to trip a "< 30" rule, and it could be anything down to 0, so
+    the engine's low pass reads it as 0. "<=30" is read as 30 with the same low end, which
+    turns a limit that straddles a threshold into a caution instead of a clean result.
+    """
+    if comparator == "<":
+        return value - _JUST_PAST, 0.0, value - _JUST_PAST
+    if comparator == "<=":
+        return value, 0.0, value
+    if comparator == ">":
+        return value + _JUST_PAST, value + _JUST_PAST, float("inf")
+    if comparator == ">=":
+        return value, value, float("inf")
+    return value, value, value
+
+
 _lab_patterns: dict[str, str] = {}
 
 
@@ -600,11 +644,13 @@ def register_lab_names(patterns: dict) -> None:
 class LabValue:
     """A parsed laboratory value and how much the parser trusts it."""
 
-    __slots__ = ("ambiguous", "candidates", "literal", "reason", "value")
+    __slots__ = ("ambiguous", "candidates", "display", "literal", "reason", "value")
 
     def __init__(self, value=None, ambiguous=False, reason="", candidates=None,
-                 literal=None):
+                 literal=None, display=None):
         self.value = value
+        # What the note says: the number itself, or "<30" where it gives only a limit.
+        self.display = value if display is None else display
         self.ambiguous = ambiguous
         self.reason = reason
         self.candidates = candidates or []
@@ -697,6 +743,8 @@ def _is_not_a_reading(low: str, start: int, end: int) -> bool:
         return True
     # A clock time ("sent 14:30") is when the sample went, not its result.
     if _CLOCK_AFTER.match(after) or _CLOCK_BEFORE.search(before):
+        return True
+    if low[start:end] == "1.73" and (_BSA_BEFORE.search(before) or _BSA_AFTER.match(after)):
         return True
     return any(d.start() <= start and end <= d.end() for d in _DATE.finditer(low))
 
@@ -809,7 +857,9 @@ def _parse_lab(pattern: str, text: str, kind: str, mode) -> LabValue:
     for a, b in harvest:
         # Numbers before the lab is named in this sentence belong to
         # whatever came before it, so the search starts at the name.
-        here = [y for x, y in anchors if a <= x and y <= b]
+        # A lab with no name pattern (blood pressure) is anchored on its own number, so the
+        # search has to include that number rather than start after it.
+        here = [y if names else x for x, y in anchors if a <= x and y <= b]
         reach = min(here) if here else a
         for m in _NUMBER.finditer(masked, reach, b):
             if is_foreign(*m.span()) or _is_not_a_reading(masked, m.start(), m.end()):
@@ -840,7 +890,13 @@ def _parse_lab(pattern: str, text: str, kind: str, mode) -> LabValue:
                 return None
         return val
 
-    candidates: list[tuple[float, str]] = []
+    # (value, age, lowest it could be, highest it could be, comparator)
+    candidates: list[tuple[float, str, float, float, str]] = []
+
+    def add(val: float, age: str, comparator: str) -> None:
+        used, lowest, highest = _lab_bounds(val, comparator)
+        candidates.append((used, age, lowest, highest, f"{comparator}{val:g}" if comparator else ""))
+
     for a, b, s_start, s_end in numbers:
         before = [y for x, y in all_numbers if y <= a and x >= s_start]
         after = [x for x, y in all_numbers if x >= b and y <= s_end]
@@ -848,7 +904,7 @@ def _parse_lab(pattern: str, text: str, kind: str, mode) -> LabValue:
         next_start = min(after) if after else s_end
         val = read(masked[a:b], masked[b:b + 12])
         if val is not None:
-            candidates.append((val, _age_of(masked, a, b, prev_end, next_start, s_start)))
+            add(val, _age_of(masked, a, b, prev_end, next_start, s_start), _comparator_before(masked, a))
 
     # A reading quoted inside a bracket is an older one unless it says so.
     # Only a bracket hanging off a reading of this lab is one of its readings:
@@ -881,7 +937,7 @@ def _parse_lab(pattern: str, text: str, kind: str, mode) -> LabValue:
                 age = "current"
             else:
                 age = "undated"
-            candidates.append((val, age))
+            add(val, age, _comparator_before(inside, m.start()))
 
     if not candidates:
         reason = ("the lab is named but no value could be read" if names
@@ -889,26 +945,26 @@ def _parse_lab(pattern: str, text: str, kind: str, mode) -> LabValue:
         return LabValue(None, True, reason, [])
 
     worst = _WORST.get(kind, max)
-    seen = [v for v, _ in candidates]
-    not_old = [v for v, age in candidates if age != "old"]
+    seen = [c[0] for c in candidates]
+    not_old = [c for c in candidates if c[1] != "old"]
     # The literal reading ignores the hedging, so when every reading is
     # marked as an older one it still reports the worst of them. Otherwise a
     # lone old value would clear the hazard here and leave the verdict to the
     # missing-lab gate, which not every caller runs.
-    literal = worst(not_old) if not_old else worst([v for v, _ in candidates])
+    pool_all = not_old or candidates
+    literal = worst([c[0] for c in pool_all])
 
     if mode is not None:
-        pool_all = not_old or [v for v, _ in candidates]
-        pick = {"worst": literal, "low": min(pool_all), "high": max(pool_all)}
+        pick = {"worst": literal, "low": min(c[2] for c in pool_all), "high": max(c[3] for c in pool_all)}
         return LabValue(pick[mode], False, "", seen, literal)
 
-    current = [v for v, age in candidates if age == "current"]
-    undated = [v for v, age in candidates if age == "undated"]
-    pool = current or undated
+    pool = [c for c in candidates if c[1] == "current"] or [c for c in candidates if c[1] == "undated"]
     if not pool:
         return LabValue(None, True, "every reading is marked as an older one", seen, literal)
 
-    ambiguous = len(set(pool)) > 1
+    ambiguous = len({c[0] for c in pool}) > 1
     reason = ("more than one reading and no cue saying which is current; "
               "the more abnormal one is used") if ambiguous else ""
-    return LabValue(worst(pool), ambiguous, reason, seen, literal)
+    value = worst(c[0] for c in pool)
+    display = next(c[4] for c in pool if c[0] == value) or value
+    return LabValue(value, ambiguous, reason, seen, literal, display)

@@ -3,7 +3,36 @@
 All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.5.2] - 2026-12-25 (clinical safety hardening)
+
+No locked split, physician file, formulary entry or trained model changes in this entry. All 2,284 locked reference verdicts are unchanged.
+
+### Fixed: web app
+- **Clear** and **Load OCR orders** no longer raise `StreamlitAPIException`: both run as widget callbacks. Clear empties the patient text, orders, quick flags, attached photo, OCR draft and verdict together.
+- A line holding only `Hold` no longer crashes the page (`KeyError: 'cautions'`).
+- The file uploader and camera do not exist until the visitor turns remote OCR on, beside the synthetic-images-only notice.
+
+### Fixed: rules (Python and Android JS alike, checked under Node)
+- **Lab comparators.** `eGFR <30`, `eGFR < 30`, `≤`, `>` and `≥` are read as bounds, and the `1.73` of `mL/min/1.73 m²` is never read as a result. Systolic pressure in `BP 80/46` is now read; it never was before.
+- **Mixed lines.** `Hold X and start Y` is rejected whole, with the reason shown. Any unread line makes the verdict a caution, never `NO RULE FIRED`.
+- **Duplicates** are found across the full generic vocabulary, with synonyms folded (Panadol + acetaminophen). Class tags no longer count as a shared molecule.
+- **Documented allergies.** A documented reaction to an ordered drug is a hard stop (`banned_drug:documented_allergy_<molecule>`), as is one to its penicillin, cephalosporin, sulfa or NSAID family. Denied and family reactions are not.
+- **Uncovered ingredients** give the caution `identity_only_unassessed:<molecule>`, by brand or by generic name, and no "safe" vibration on Android.
+- **Priority** is hard stop, then missing data, then caution, then no rule fired. The exported note is built from the findings on the screen and says "Dose ceiling & full DDI not assessed" unless the verdict is a hard stop.
+- The runtime returns `approved_with_cautions` when something is left to confirm. Class tags are not shown as ingredients (Augmentin is amoxicillin + clavulanate).
+
+### Changed: evidence statements
+- "Non-device CDS" is replaced by "Research prototype for synthetic cases; DRAP/FDA regulatory classification has not been established."
+- Paired exact McNemar tests replace Fisher tests for Study 2. Study 1 states both denominators and one Spearman figure. Study 3's p-values are attributed to the full 36-case comparison, with p = 0.125 for the ten safe controls.
+- Newly disclosed: v3.4 flags 22 of 59 answers both physicians accepted; a token-retrieval lookup scores 96/96 on v3.3 and 91–92/96 on v3.4; and SFT 95/96 against Dr. GRPO 96/96 (p = 1.00) shows no RL advantage.
+- 3,835 of the 6,703 brands (57.2%) hold an ingredient outside the rule vocabulary.
+
+### Added
+- `scripts/recompute_published_statistics.py` recomputes every study figure from committed files; `tests/test_published_statistics.py` pins them.
+- `tests/test_clinical_audit_probes.py`: each audit finding as a test in Python, Android JS and Streamlit.
+- `.gitattributes`, slash- and line-ending-safe comparisons, and a Windows job in CI.
+
+## [3.5.1] - 2026-12-25
 
 ### Security & Privacy
 - The shared free-tier `GEMINI_API_KEY` stays open to visitors by the owner's decision (no passcode gate). Instead, a privacy notice beside the Scan Rx control on both surfaces says the demo must never be given real patient photos or PHI, and that free-tier uploads may be reviewed by Google.

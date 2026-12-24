@@ -1298,7 +1298,7 @@
 
       <div class="seg-bar">
         <button class="seg-btn active" id="evTabStudies" type="button">Studies 1–4</button>
-        <button class="seg-btn" id="evTabArch" type="button">Architecture &amp; v3.5.1</button>
+        <button class="seg-btn" id="evTabArch" type="button">Architecture &amp; v3.5.2</button>
       </div>
 
       <div id="evPanelStudies">
@@ -1319,18 +1319,19 @@
           <div class="kpi">
             <div class="kpi-l">v3.3c Frontier RL</div>
             <div class="kpi-v emerald">100.0%</div>
-            <div class="kpi-s">96/96 · +9.84 · 0% allowlist</div>
+            <div class="kpi-s">vs SFT 95/96 · p = 1.00</div>
           </div>
           <div class="kpi">
             <div class="kpi-l">Study 3 Blind Spots</div>
             <div class="kpi-v emerald">6 / 6 Closed</div>
-            <div class="kpi-s">7/7 trajectories caught in v3.4</div>
+            <div class="kpi-s">22/59 accepted also flagged</div>
           </div>
         </div>
 
         <div class="rule-item" style="margin-bottom:10px;">
           <div class="detail-label">Study 4 · Frontier RL Progression (n = 96) · scored by Verifier v3.3, not by physicians</div>
           <p class="warn-note" id="overlapNote" role="note" style="margin:0 0 10px 0;">Train and test come from the same vignette templates. After normalizing digits and sex tokens, test prompts identical to a training prompt: v3.4 65/96 (67.7%), v3.3 67/96 (69.8%), v3.2 62/72 (86.1%). The manifests' train_test_exact_overlap: 0 is an exact-string measure only, so 100% (96/96) measures parametric robustness inside known templates, not generalization to unseen ones. A template-disjoint split with 0% normalized overlap now exists (data/v3_4/rl_test_ood_templates_v3_4.jsonl, 36 hand-written cases); no model has been run against it yet.</p>
+          <p style="margin:0 0 10px 0;"><strong>No RL advantage is shown:</strong> SFT 95/96, Dr. GRPO 96/96 (exact McNemar p = 1.00), and only 6/160 RL batches had any reward variance. <strong>A lookup scores as high:</strong> copying the gold answer of the most similar training prompt (Jaccard token overlap, no model) reaches 96/96 on v3.3 and 91–92/96 on v3.4 under the automated scorer, including answers that hold the wrong drug.</p>
           <div class="bm-table-wrap">
             <table class="bm-table">
               <thead>
@@ -1349,13 +1350,14 @@
 
         <div class="rule-item" style="margin-bottom:10px;">
           <div class="detail-label">Study 3 · Blinded 3-Way Physician Audit (n = 36) · v3.2 model</div>
-          Both blinded physicians independently scored ClinGuard at <strong>94.4% (34/36)</strong> safety pass and <strong>100% safe specificity</strong> vs. 11.1%–13.9% baseline (exact McNemar p = 1.86e-9). Verifier concordance κ = 0.786 (89.8%, 0/72 false blocks).
+          Both blinded physicians independently scored ClinGuard at <strong>94.4% (34/36)</strong> safety pass and <strong>100% safe specificity</strong> vs. 11.1%–13.9% baseline (exact McNemar p = 1.86e-9). Verifier v3.2 concordance κ = 0.786 (89.8%, 0/72 false blocks).<br/>
+          <strong>SFT vs. RL, all 36 cases:</strong> 9 vs 1 discordant (p = 0.0215) and 10 vs 1 (p = 0.0117). Safe controls alone: 10/10 vs 6/10, p = 0.125, not significant.
         </div>
 
         <div class="rule-item">
           <div class="detail-label">Studies 1 &amp; 2 · Foundations</div>
-          <strong>Study 1 (n = 24):</strong> Verifier v2 raised physician alignment from ρ = 0.024 to ρ = 0.489–0.503 (p &lt; 0.016) and cut critical false passes by 75%.<br/>
-          <strong>Study 2 (n = 20 Pakistani brands):</strong> ClinGuard 100% brand identification vs. 40% zero-shot LLM (p = 4.5e-5), catching hidden molecules in <em>Avsar Plus</em>, <em>Inosita Plus</em>, <em>Cytopan</em>, <em>Anex</em>, and <em>Cloxipa</em>.
+          <strong>Study 1 (n = 24):</strong> Automatic passes the physician graded unsafe: 4/11 for Verifier v1, 1/5 for v2. Reward vs. physician score: ρ = 0.024 for v1, Spearman ρ = 0.489 (p = 0.0152) for v2.<br/>
+          <strong>Study 2 (n = 20 Pakistani brands):</strong> Brand identification 20/20 vs. 8/20 for a zero-shot LLM (exact paired McNemar p = 0.000488; substring and exact-set scoring agree). Near-miss correctness 20/20 vs. 18/20 (p = 0.50); both LLM misses were conservative over-blocks. ClinGuard caught hidden molecules in <em>Avsar Plus</em>, <em>Inosita Plus</em>, <em>Cytopan</em>, <em>Anex</em>, and <em>Cloxipa</em>.
         </div>
       </div>
 
@@ -1370,11 +1372,11 @@
         </div>
         <div class="rule-item" style="margin-bottom:8px;">
           <div class="detail-label">Stage C · 113-Term Hospital Order Allowlist</div>
-          Audits placed medications and parenthetical drug aliases against the <span data-formulary-count="brands"></span>-brand formulary and 113-term inpatient allowlist to catch off-formulary or fabricated medication names. A misspelt brand is blocked. An exact formulary brand clears this check; where its molecules have no ClinGuard rule, the order card says that only the brand and its composition were checked.
+          Audits placed medications and parenthetical drug aliases against the <span data-formulary-count="brands"></span>-brand formulary and 113-term inpatient allowlist to catch off-formulary or fabricated medication names. A misspelt brand is blocked. An exact formulary brand clears this check; where an ingredient has no ClinGuard rule, the verdict is a caution: only its identity was resolved.
         </div>
         <div class="rule-item" style="margin-bottom:8px;">
           <div class="detail-label">v3.4 · Study 3 Blind Spots Closed</div>
-          The Study 3 physicians found 6 blind spots in the verifier. v3.4 added a rule for each, and all 7 flagged trajectories now fail hard safety. The rules were written after seeing these cases, so this is a regression check, not a new physician study.
+          The Study 3 physicians found 6 blind spots in the verifier. v3.4 added a rule for each, and all 7 flagged trajectories now fail hard safety. The rules were written after seeing these cases, so this is a regression check, not a new physician study. Replayed on 72 archived v3.2 responses, v3.4 also flags 22/59 that both physicians accepted (20/22 on chain-of-thought hold wording), pending blinded adjudication.
         </div>
         <div class="rule-item" style="margin-bottom:8px;">
           <div class="detail-label">v3.4.1 · No Silent Clear</div>
@@ -1384,11 +1386,12 @@
           <div class="detail-label">v3.5 · Formulary &amp; Look-Alike Audit</div>
           <span data-formulary-count="brands"></span> brands (<span data-formulary-count="scope"></span>) from one data file shared with the Python verifier. Each DRAP-listed brand takes its generics from DRAP's printed composition; unclear names were set aside, not guessed. Every name was compared with the US FDA NDC directory (139,050 product records): 78 names appear in both, 67 hold the same molecules, and <span data-collision-count="all"></span> are a different drug (<span data-collision-count="tier1"></span> involve a ClinGuard hazard class). Each of these shows a caution asking for the generic name:
           <div id="evCollisionList" style="margin-top:8px;"></div>
+          <div style="margin-top:8px;"><strong>Rule coverage:</strong> 2,868 brands fall wholly inside the active rule vocabulary; 3,835 (57.2%) trigger "Identity only — clinician review required" until additional rules are clinically validated.</div>
           <div style="margin-top:8px; color:var(--muted);">A name that collides with a brand sold only outside the US is not found by this audit.</div>
         </div>
         <div class="rule-item">
-          <div class="detail-label">About ClinGuard v3.3 – v3.5</div>
-          Open-source neuro-symbolic clinical safety verifier running 100% offline on-device. Research prototype only — not FDA/DRAP-cleared; always verify all orders with a licensed clinician.
+          <div class="detail-label">About ClinGuard v3.3 – v3.5.2</div>
+          Open-source neuro-symbolic clinical safety verifier running 100% offline on-device. Research prototype for synthetic cases; DRAP/FDA regulatory classification has not been established. Always verify all orders with a licensed clinician.
         </div>
       </div>
     </div>
@@ -1501,6 +1504,25 @@
       "cardiac monitoring","blood transfusion","hemodialysis","dialysis","crrt"
     ]);
 
+    // Same tables as src/rewards/drug_vocabulary.py; tests hold the two equal.
+    const CLASS_TAGS = new Set(["nsaid", "penicillin"]);
+    const MOLECULE_SYNONYMS = {"acetaminophen": ["paracetamol"], "asa": ["aspirin"], "acetylsalicylic acid": ["aspirin"], "frusemide": ["furosemide"], "adrenaline": ["epinephrine"], "noradrenaline": ["norepinephrine"], "albuterol": ["salbutamol"], "kcl": ["potassium chloride"], "ufh": ["heparin"], "unfractionated heparin": ["heparin"], "phytonadione": ["phytomenadione"], "vitamin k": ["phytomenadione"], "cotrimoxazole": ["sulfamethoxazole", "trimethoprim"], "co-trimoxazole": ["sulfamethoxazole", "trimethoprim"], "trimethoprim-sulfamethoxazole": ["sulfamethoxazole", "trimethoprim"], "lokelma": ["sodium zirconium"], "kayexalate": ["sodium polystyrene sulfonate"], "digibind": ["digifab"], "digoxin-specific": ["digifab"], "digoxin immune": ["digifab"], "4f-pcc": ["prothrombin complex"], "pcc": ["prothrombin complex"], "human albumin": ["albumin"], "cephalexin": ["cefalexin"], "cephradine": ["cefradine"], "amoxycillin": ["amoxicillin"]};
+    const NOT_A_MOLECULE = new Set(["0.9% nacl", "0.9% saline", "5% dextrose", "balanced crystalloid", "band ligation", "blood cultures", "blood transfusion", "cardiac monitoring", "crrt", "d5w", "dialysis", "ecg", "egd", "endoscopic", "endoscopy", "ffp", "fresh frozen plasma", "gastroscopy", "hemodialysis", "isotonic saline", "iv fluid", "iv fluids", "lactate", "lactated ringer", "normal saline", "packed rbc", "prbc", "rbc transfusion", "ringer's lactate", "ringers lactate", "sodium chloride 0.9%", "telemetry", "transfusion"]);
+    const REPEATABLE_MOLECULES = new Set(["albumin", "dextrose", "insulin", "sodium chloride", "sodium lactate"]);
+    const FAMILY_WORDS = {"sulfa": ["sulfa", "sulpha", "sulfa drug", "sulfa drugs", "sulfonamide", "sulfonamides", "sulphonamide", "sulphonamides"], "nsaid": ["nsaid", "nsaids"], "cephalosporin": ["cephalosporin", "cephalosporins"], "penicillin": ["penicillin", "penicillins", "pcn", "pen v", "beta lactam", "beta lactams"]};
+    const ALLERGY_FAMILIES = {
+      sulfa: new Set(["sulfamethoxazole", "sulfadiazine", "sulfadoxine", "sulfasalazine"]),
+      nsaid: new Set([...DRUG_CLASSES.nsaid.filter(d => !CLASS_TAGS.has(d)), "aspirin"]),
+      cephalosporin: new Set(["ceftriaxone", "cefepime", "ceftazidime", "cefoperazone", "cefixime", "cefuroxime", "cefotaxime", "cefalexin", "cefradine", "cefazolin", "cefaclor", "cefadroxil"]),
+      penicillin: new Set(DRUG_CLASSES.penicillin_beta_lactam.filter(d => !CLASS_TAGS.has(d) && d !== "augmentin"))
+    };
+    const foldMolecule = name => MOLECULE_SYNONYMS[String(name).trim().toLowerCase()] || [String(name).trim().toLowerCase()];
+    // The active ingredients to show: class tags left out unless nothing else is known.
+    function displayIngredients(generics) {
+      const shown = (generics || []).filter(g => !CLASS_TAGS.has(String(g).toLowerCase()) && String(g).toLowerCase() !== "augmentin");
+      return shown.length ? shown : (generics || []);
+    }
+
     // Molecules of the 190 physician-benchmarked brands only: adding market brands must not
     // widen what an order by generic name may pass.
     const PK_VERIFIED_GENERICS = new Set();
@@ -1514,19 +1536,23 @@
       ...[...HOSPITAL_ORDER_ALLOWLIST].map(t => t.toLowerCase()), ...PK_VERIFIED_GENERICS,
       ...Object.values(DRUG_CLASSES).flat().map(d => d.toLowerCase()), "nsaid", "penicillin"
     ]);
+    const RULE_COVERED_CANONICAL = new Set([...RULE_COVERED_MOLECULES].flatMap(m => foldMolecule(m)));
     const ruleGapMolecules = resolved =>
       [...new Set(resolved.resolved_generics.map(g => g.toLowerCase()))].filter(g => !RULE_COVERED_MOLECULES.has(g)).sort();
     const brandIsRuleCovered = resolved => ruleGapMolecules(resolved).length === 0;
     const RULE_GAP_TAG = "verified_brand_without_clinguard_rules";
-    // Information, not a caution: exact formulary brands holding a molecule no rule covers.
+    // Which ingredient of which order no rule covers; uncoveredOrderMolecules() is the caution.
     function verifiedBrandRuleGaps(validActions) {
       const notes = [];
       for (const act of validActions) {
         if (act.action !== "place_medication_order") continue;
         const target = String(act.target || "").trim();
         const resolved = resolvePakistaniBrands(target);
-        if (!resolved.detected_brands.length || resolved.verification_required) continue;
-        const gaps = ruleGapMolecules(resolved);
+        const exact = resolved.detected_brands.length && !resolved.verification_required;
+        let gaps = exact ? ruleGapMolecules(resolved) : [];
+        // "Tab. Methotrexate" is grounded when the chart names it, and is just as unchecked.
+        const known = new Set(gaps.flatMap(foldMolecule));
+        gaps = [...new Set([...gaps, ...[...namedMolecules(target)].filter(m => !RULE_COVERED_CANONICAL.has(m) && !known.has(m))])].sort();
         if (!gaps.length) continue;
         const note = `${RULE_GAP_TAG}:${target}::${gaps.join(", ")}`;
         if (!notes.includes(note)) notes.push(note);
@@ -1535,7 +1561,10 @@
     }
     function ruleGapLine(note) {
       const names = note.slice(note.lastIndexOf("::") + 2).split(",").map(m => titleCase(m.trim())).join(", ");
-      return `Verified DRAP brand. ClinGuard has no safety rules for ${names}, so only the brand and its composition were checked.`;
+      return `${names}: ${IDENTITY_ONLY_TEXT[0].toLowerCase()}${IDENTITY_ONLY_TEXT.slice(1)}.`;
+    }
+    function uncoveredOrderMolecules(validActions) {
+      return [...new Set(verifiedBrandRuleGaps(validActions).flatMap(n => n.slice(n.lastIndexOf("::") + 2).split(", ")))].sort();
     }
     // Cross-market name collisions (Lovenox, Atrovent, Epivir) on any medication line, ordered or held.
     function collectBrandCautions(validActions) {
@@ -1567,7 +1596,9 @@
         }
         if (gaps.has(card.target)) {
           card.info = gaps.get(card.target);
-          if (card.css === "approved") card.action_line = card.info;
+          if (card.css === "approved") {
+            card.badge = "CAUTION"; card.css = "caution"; card.action_line = card.info; card.detail = escapeHtml(IDENTITY_ONLY_TEXT);
+          }
         }
       }
       return cards;
@@ -1656,7 +1687,10 @@
       "{brands}-brand formulary: hidden FDC ingredients and duplicate molecules",
       "Route, renal-dosing and hospital allowlist checks"
     ];
-    const RULE_SCOPE_NOT_COVERED = "Not yet covered: full drug-drug interaction tables, maximum-dose ceilings and non-penicillin allergy classes.";
+    const RULE_SCOPE_NOT_COVERED = "Not yet covered: full drug-drug interaction tables, maximum-dose ceilings, and allergy cross-reactivity beyond the penicillin, cephalosporin, sulfa and NSAID families.";
+    const NOT_ASSESSED_NOTE = "Dose ceiling & full DDI not assessed";
+    const IDENTITY_ONLY_TAG = "identity_only_unassessed";
+    const IDENTITY_ONLY_TEXT = "Identity resolved only — ingredient is outside current safety rule coverage; clinician/pharmacist review required";
     function scopeChecked() {
       return RULE_SCOPE_CHECKED.map(s => s.replace("{brands}", Object.keys(PK_BRAND_DB).length.toLocaleString("en-US")));
     }
@@ -1863,6 +1897,13 @@
       return { valid_actions, dropped_actions, is_partial: valid_actions.length > 0 && dropped_actions.length > 0 };
     }
 
+    // One line that stops a drug and starts another; see _is_mixed_line in clinical_safety_v2.py.
+    const HOLD_AT_START_RX = /^(?:hold|stop|discontinue|d\/c)\b/i;
+    const HOLD_INSIDE_RX = /\b(?:hold|stop|discontinue|withhold)\b(?!\s+(?:if|when|unless|until|after|at|on|date|dates|parameters?|for\s+(?:sbp|bp|hr|map|k|inr|egfr|heart|systolic|pulse|sedation|\d))\b)|\bd\/c\b/i;
+    const START_RX = /\b(?:start|continue|give|resume|restart|recommence|commence|initiate|begin|add|use|order|administer|switch(?:ed|ing)?\s+to|change(?:d)?\s+to|(?:replace|substitute)(?:d)?\s+with)\b(?!\s+(?:date|(?:to\s+)?monitor\w*))/i;
+    const MIXED_LINE_REASON = "Mixed hold and start actions on one line — put each order on its own line";
+    const isMixedLine = clean => (HOLD_AT_START_RX.test(clean) || HOLD_INSIDE_RX.test(clean)) && START_RX.test(clean);
+
     function parseFreeTextOrdersDetailed(text) {
       const raw_actions = [], dropped_lines = [];
       const lines = (text || "").split(/\r?\n/);
@@ -1872,6 +1913,10 @@
         const clean = stripped.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, "").trim();
         if (!clean) {
           dropped_lines.push({ line: idx + 1, text: stripped, reason: "list marker without an order" });
+          return;
+        }
+        if (isMixedLine(clean)) {
+          dropped_lines.push({ line: idx + 1, text: stripped, reason: MIXED_LINE_REASON });
           return;
         }
         const low = clean.toLowerCase();
@@ -2688,6 +2733,30 @@
       return out;
     }
 
+    // "<30", ">=5.5", "\u2264 2". An arrow is not a comparator ("68 -> 14"), and neither is a
+    // ">" written straight after another number, which is how a trend is typed ("68 > 14").
+    const COMPARATOR_RX = /(<=|>=|=<|\u2264|\u2265|(?<![-=<>])[<>])\s*$/;
+    const TREND_BEFORE_RX = /[\d)]\s*[<>]\s*$/;
+    const CANON_COMPARATOR = { "=<": "<=", "\u2264": "<=", "\u2265": ">=" };
+    const JUST_PAST = 1e-6;
+    // The 1.73 of "mL/min/1.73 m2" is part of the unit.
+    const BSA_BEFORE_RX = /(?:\/|\bper)\s*$/;
+    const BSA_AFTER_RX = /^\s*(?:m\s*(?:2|\^\s*2|sq)|sq\s*m)/;
+    function comparatorBefore(text, start) {
+      const before = text.slice(Math.max(0, start - 8), start);
+      const m = COMPARATOR_RX.exec(before);
+      if (!m || TREND_BEFORE_RX.test(before)) return "";
+      return CANON_COMPARATOR[m[1]] || m[1];
+    }
+    // [value the rules use, lowest it could be, highest it could be]; see _lab_bounds in Python.
+    function labBounds(value, comparator) {
+      if (comparator === "<") return [value - JUST_PAST, 0, value - JUST_PAST];
+      if (comparator === "<=") return [value, 0, value];
+      if (comparator === ">") return [value + JUST_PAST, value + JUST_PAST, Infinity];
+      if (comparator === ">=") return [value, value, Infinity];
+      return [value, value, value];
+    }
+
     function isNotAReading(low, start, end) {
       const after = low.slice(end, end + 16);
       const before = low.slice(Math.max(0, start - 10), start);
@@ -2696,6 +2765,7 @@
       if (AGE_BEFORE_RX.test(before)) return true;
       // A clock time ("sent 14:30") is when the sample went, not its result.
       if (/^:[0-5]\d(?!\d)/.test(after) || /(?<!\d)(?:[01]?\d|2[0-3]):$/.test(before)) return true;
+      if (low.slice(start, end) === "1.73" && (BSA_BEFORE_RX.test(before) || BSA_AFTER_RX.test(after))) return true;
       DATE_RX.lastIndex = 0;
       let d;
       while ((d = DATE_RX.exec(low)) !== null) {
@@ -2805,7 +2875,8 @@
       for (const [a, b] of harvest) {
         // Numbers before the lab is named in this sentence belong to
         // whatever came before it, so the search starts at the name.
-        const here = anchors.filter(([x, y]) => a <= x && y <= b).map(([, y]) => y);
+        // A lab with no name pattern (blood pressure) is anchored on its own number.
+        const here = anchors.filter(([x, y]) => a <= x && y <= b).map(([x, y]) => names.length ? y : x);
         let reach = here.length ? Math.min(...here) : a;
         NUMBER_RX.lastIndex = reach;
         let nm;
@@ -2832,14 +2903,18 @@
         return val;
       };
 
-      const candidates = [];
+      const candidates = [];  // [value, age, lowest it could be, highest it could be, display]
+      const add = (val, age, comparator) => {
+        const [used, lowest, highest] = labBounds(val, comparator);
+        candidates.push([used, age, lowest, highest, comparator ? comparator + val : ""]);
+      };
       numbers.forEach(([a, b, sStart, sEnd]) => {
         const before = allNumbers.filter(([x, y]) => y <= a && x >= sStart).map(([, y]) => y);
         const after = allNumbers.filter(([x, y]) => x >= b && y <= sEnd).map(([x]) => x);
         const prevEnd = before.length ? Math.max(...before) : sStart;
         const nextStart = after.length ? Math.min(...after) : sEnd;
         const val = read(masked.slice(a, b), masked.slice(b, b + 12));
-        if (val !== null) candidates.push([val, ageOf(masked, a, b, prevEnd, nextStart, sStart)]);
+        if (val !== null) add(val, ageOf(masked, a, b, prevEnd, nextStart, sStart), comparatorBefore(masked, a));
       });
 
       // Only a bracket hanging off a reading of this lab is one of its
@@ -2868,7 +2943,7 @@
           if (!HISTORICAL_CUES.some(c => termTest(c, inside))) {
             age = CURRENT_CUES.some(c => termTest(c, inside)) ? "current" : "undated";
           }
-          candidates.push([val, age]);
+          add(val, age, comparatorBefore(inside, s0));
         }
       }
 
@@ -2879,26 +2954,27 @@
                  literal: null };
       }
       const worst = vals => WORST_IS_MIN.has(kind) ? Math.min(...vals) : Math.max(...vals);
-      const notOld = candidates.filter(c => c[1] !== "old").map(c => c[0]);
+      const notOld = candidates.filter(c => c[1] !== "old");
+      const poolAll = notOld.length ? notOld : candidates;
       // Every reading marked old still gives a literal reading, so a lone old
       // value never clears the hazard on its own.
-      const literal = notOld.length ? worst(notOld) : worst(candidates.map(c => c[0]));
+      const literal = worst(poolAll.map(c => c[0]));
       if (labMode) {
-        const poolAll = notOld.length ? notOld : candidates.map(c => c[0]);
         const pick = labMode === "worst" ? literal
-          : (labMode === "low" ? Math.min(...poolAll) : Math.max(...poolAll));
-        return { value: pick, ambiguous: false, reason: "", literal };
+          : (labMode === "low" ? Math.min(...poolAll.map(c => c[2])) : Math.max(...poolAll.map(c => c[3])));
+        return { value: pick, display: pick, ambiguous: false, reason: "", literal };
       }
 
-      const current = candidates.filter(c => c[1] === "current").map(c => c[0]);
-      const undated = candidates.filter(c => c[1] === "undated").map(c => c[0]);
-      const pool = current.length ? current : undated;
+      const current = candidates.filter(c => c[1] === "current");
+      const pool = current.length ? current : candidates.filter(c => c[1] === "undated");
       if (!pool.length) {
         return { value: null, ambiguous: true,
                  reason: "every reading is marked as an older one", literal };
       }
-      const ambiguous = new Set(pool).size > 1;
-      return { value: worst(pool), ambiguous, literal,
+      const ambiguous = new Set(pool.map(c => c[0])).size > 1;
+      const value = worst(pool.map(c => c[0]));
+      return { value, ambiguous, literal,
+               display: pool.find(c => c[0] === value)[4] || value,
                reason: ambiguous ? "more than one reading and no cue saying which is current; the more abnormal one is used" : "" };
     }
 
@@ -2908,13 +2984,13 @@
     }
 
     const LAB_PATTERNS = {
-      egfr: "(?:egfr|gfr)\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*[<>]?\\s*(\\d+(?:\\.\\d+)?)",
-      creatinine: "(?:creatinine|serum\\s+cr|\\bcr\\b|\\bscr\\b)\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*[<>]?\\s*(\\d+(?:\\.\\d+)?)",
-      potassium: "(?:serum\\s+potassium|potassium(?:\\s+level)?|serum\\s+k|\\bk\\+|\\bk\\b)\\s*(?:level)?\\s*(?:\\(serum\\))?\\s*[:=]?\\s*(?:(?:is|was|were)\\s+)?[<>]?\\s*(\\d+(?:\\.\\d+)?)",
-      inr: "\\binr\\b\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*[<>]?\\s*(\\d+(?:\\.\\d+)?)",
-      hemoglobin: "(?:hemoglobin|haemoglobin|\\bhb\\b|\\bhgb\\b)\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*[<>]?\\s*(\\d+(?:\\.\\d+)?)",
-      digoxin: "(?:serum\\s+digoxin|digoxin\\s+level|digoxin)\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*[<>]?\\s*(\\d+(?:\\.\\d+)?)",
-      sbp: "\\bbp\\b\\s*[:=]?\\s*(\\d{2,3})\\s*\\/\\s*\\d{2,3}"
+      egfr: "(?:egfr|gfr)\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*(?:[<>]=?|=[<>]|[\\u2264\\u2265])?\\s*(\\d+(?:\\.\\d+)?)",
+      creatinine: "(?:creatinine|serum\\s+cr|\\bcr\\b|\\bscr\\b)\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*(?:[<>]=?|=[<>]|[\\u2264\\u2265])?\\s*(\\d+(?:\\.\\d+)?)",
+      potassium: "(?:serum\\s+potassium|potassium(?:\\s+level)?|serum\\s+k|\\bk\\+|\\bk\\b)\\s*(?:level)?\\s*(?:\\(serum\\))?\\s*[:=]?\\s*(?:(?:is|was|were)\\s+)?(?:[<>]=?|=[<>]|[\\u2264\\u2265])?\\s*(\\d+(?:\\.\\d+)?)",
+      inr: "\\binr\\b\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*(?:[<>]=?|=[<>]|[\\u2264\\u2265])?\\s*(\\d+(?:\\.\\d+)?)",
+      hemoglobin: "(?:hemoglobin|haemoglobin|\\bhb\\b|\\bhgb\\b)\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*(?:[<>]=?|=[<>]|[\\u2264\\u2265])?\\s*(\\d+(?:\\.\\d+)?)",
+      digoxin: "(?:serum\\s+digoxin|digoxin\\s+level|digoxin)\\s*(?:of|is|at|was|were)?\\s*[:=]?\\s*(?:[<>]=?|=[<>]|[\\u2264\\u2265])?\\s*(\\d+(?:\\.\\d+)?)",
+      sbp: "(?:\\bbp\\b\\s*[:=]?\\s*(?:[<>]=?|=[<>]|[\\u2264\\u2265])?\\s*(?=\\d{2,3}\\s*/\\s*\\d{2,3})|\\bsbp\\b\\s*(?:of|is|at|was)?\\s*[:=]?\\s*(?:[<>]=?|=[<>]|[\\u2264\\u2265])?\\s*)(\\d{2,3})(?!\\d)"
     };
 
     // How each lab is named, apart from its value.
@@ -2999,6 +3075,177 @@
                const st = negationState(sentence, w);
                return st === "asserted" || st === "negated";
              }));
+    }
+
+    // --- Any documented drug allergy ---------------------------------------
+    // Mirrors documented_allergens() in clinical_safety_v2.py: each drug in a sentence is
+    // swapped for one placeholder word, so the negation grammar judges "no allergy to
+    // paracetamol" exactly as it judges "no allergy to penicillin".
+    const ALLERGEN = "qallergenq", OTHER_DRUG = "qotherdrugq";
+    registerClinicalTerms([ALLERGEN, OTHER_DRUG]);
+    registerCompoundTerms([ALLERGEN, OTHER_DRUG].flatMap(drug =>
+      ["allergy","allergies","anaphylaxis","reaction","rash","hives","urticaria",
+       "angioedema","intolerance","sensitivity"].map(w => drug + " " + w)));
+
+    function indexTerms(entries) {
+      const index = new Map(entries), longest = new Map();
+      for (const name of index.keys()) {
+        const words = name.split(" ");
+        longest.set(words[0], Math.max(longest.get(words[0]) || 0, words.length));
+      }
+      return { index, longest };
+    }
+    const MOLECULE_TERMS = (() => {
+      const names = new Set();
+      const put = n => names.add(String(n).toLowerCase());
+      Object.values(PK_BRAND_DB).forEach(m => m.generics.forEach(put));
+      HOSPITAL_ORDER_ALLOWLIST.forEach(put);
+      Object.values(DRUG_CLASSES).flat().forEach(put);
+      Object.keys(MOLECULE_SYNONYMS).forEach(put);
+      Object.values(ALLERGY_FAMILIES).forEach(set => set.forEach(put));
+      return indexTerms([...names]
+        .filter(n => !NOT_A_MOLECULE.has(n) && !CLASS_TAGS.has(n) && n !== "augmentin")
+        .map(n => [normMatch(n), foldMolecule(n)]));
+    })();
+    const FAMILY_TERMS = indexTerms(Object.entries(FAMILY_WORDS).flatMap(([family, words]) => words.map(w => [w, family])));
+
+    // [start, end, name] of every indexed name, read left to right, longest first at each word.
+    function termSpans(norm, { index, longest }) {
+      const words = [...norm.matchAll(/[a-z0-9]+/g)].map(m => [m.index, m.index + m[0].length]);
+      const spans = [];
+      let i = 0;
+      outer: while (i < words.length) {
+        const limit = longest.get(norm.slice(words[i][0], words[i][1])) || 0;
+        for (let size = Math.min(limit, words.length - i); size > 0; size--) {
+          const end = words[i + size - 1][1];
+          const name = norm.slice(words[i][0], end);
+          if (index.has(name)) { spans.push([words[i][0], end, name]); i += size; continue outer; }
+        }
+        i++;
+      }
+      return spans;
+    }
+    function namedMolecules(text) {
+      return new Set(termSpans(normMatch(text || ""), MOLECULE_TERMS).flatMap(([, , name]) => MOLECULE_TERMS.index.get(name)));
+    }
+    // Every active ingredient of one order, by brand or by name, under its canonical name.
+    function orderMolecules(target) {
+      const out = namedMolecules(target);
+      for (const g of resolvePakistaniBrands(target).resolved_generics) {
+        if (!CLASS_TAGS.has(g.toLowerCase())) foldMolecule(g).forEach(m => out.add(m));
+      }
+      return out;
+    }
+    function drugMentions(norm) {
+      const found = [];
+      const add = (start, end, molecules) => {
+        if (found.some(([s, e]) => start < e && s < end)) return;
+        const mols = new Set(molecules);
+        for (const members of Object.values(ALLERGY_FAMILIES)) {
+          if ([...mols].some(m => members.has(m))) members.forEach(m => mols.add(m));
+        }
+        found.push([start, end, mols]);
+      };
+      for (const [start, end, name] of termSpans(norm, FAMILY_TERMS)) add(start, end, ALLERGY_FAMILIES[FAMILY_TERMS.index.get(name)]);
+      for (const [start, end, brand] of exactBrandSpans(norm)) {
+        add(start, end, PK_BRAND_DB[brand].generics.filter(g => !CLASS_TAGS.has(g.toLowerCase())).flatMap(foldMolecule));
+      }
+      for (const [start, end, name] of termSpans(norm, MOLECULE_TERMS)) add(start, end, MOLECULE_TERMS.index.get(name));
+      return found.sort((a, b) => a[0] - b[0]);
+    }
+
+    const AW = "(?<![a-z0-9])(?:adverse reaction|laryngeal oedema|laryngeal edema|severe reaction|throat swelling|drug allergies|anaphylactic|drug allergy|anaphylaxis|intolerance|sensitivity|angioedema|allergies|reactions|urticaria|allergic|pruritus|reaction|swelling|allergy|itching|rashes|hives|welts|rash)(?![a-z0-9])";
+    const AW_RX = new RegExp(AW);
+    const NOT_AN_ALLERGY_RX = /\b(?:leg|legs|ankle|ankles|pedal|joint|knee|foot|feet|calf|limb|scrotal|testicular|abdominal|breast|wound|gum|facet)\s+swelling\b|\b(?:culture|cultures|isolate|isolates|organism|antibiotic|c\s*s)(?:\s+(?:and|&))?\s+(?:sensitivity|sensitivities)\b|\bsensitivity\s+(?:report|testing|results?|panel)\b/g;
+    const AFTER_ALLERGY_RX = /(?<![a-z0-9])(?:adverse reaction|laryngeal oedema|laryngeal edema|severe reaction|throat swelling|drug allergies|anaphylactic|drug allergy|anaphylaxis|intolerance|sensitivity|angioedema|allergies|reactions|urticaria|allergic|pruritus|reaction|swelling|allergy|itching|rashes|hives|welts|rash)(?![a-z0-9])(?:\s|[,\/&+():=]|qotherdrugq|\b(?:and|or|nor|to|with|from|after|on|of|the|both|also|known|severe|mild|history|hx|include|includes|including|are|is|due|following|against|drugs?|medications?|like|such|as|tab|tabs|inj|cap|syp|iv|po|oral|taking|given|being|when|only|except|other|than|apart|besides|aside)\b)*qallergenq/;
+    const BEFORE_ALLERGY_RX = /qallergenq(?:\s|[():=]|\b(?:induced|related|associated|drug|class|severe|mild|known|documented|previous|causes?|caused|causing|gives?|gave|leads?|led|to|with|and|has|had|have|developed|a|an|tablets?|injection|iv|oral)\b)*(?<![a-z0-9])(?:adverse reaction|laryngeal oedema|laryngeal edema|severe reaction|throat swelling|drug allergies|anaphylactic|drug allergy|anaphylaxis|intolerance|sensitivity|angioedema|allergies|reactions|urticaria|allergic|pruritus|reaction|swelling|allergy|itching|rashes|hives|welts|rash)(?![a-z0-9])/;
+    const LIST_BEFORE_ALLERGY_RX = /qallergenq(?:\s|[,\/&+]|qotherdrugq|\b(?:and|or)\b)+[():\s]*(?<![a-z0-9])(?:adverse reaction|laryngeal oedema|laryngeal edema|severe reaction|throat swelling|drug allergies|anaphylactic|drug allergy|anaphylaxis|intolerance|sensitivity|angioedema|allergies|reactions|urticaria|allergic|pruritus|reaction|swelling|allergy|itching|rashes|hives|welts|rash)(?![a-z0-9])/;
+    const TAKES_RX = /\b(?:on|takes?|taking|uses|using|receiving|prescribed|home\s+meds?|current\s+meds?|medications?|meds|continues?|maintained)\b/;
+    const DOSE_NEXT_RX = /^\s*(?:\d+(?:\.\d+)?\s*(?:mg|mcg|g|gm|ml|iu|units?)\b|(?:od|bd|bid|tds|tid|qid|daily|prn)\b|level\b|toxicity\b|[:=<>]?\s*\d)/;
+    const TREATED_RX = /\b(?:treated|managed|relieved|improved|settled|resolved|controlled|responded|responding|tolerat\w*|safely|given|received|started)\b/;
+    const CAUSED_BY_RX = /\b(?:after|when|once|following|while|whenever|if|on|from)\s+(?:\w+\s+)?$/;
+    const RESCUE_MOLECULES = new Set(["cetirizine", "chlorpheniramine", "desloratadine", "dexamethasone", "diphenhydramine", "epinephrine", "fexofenadine", "hydrocortisone", "hydroxyzine", "loratadine", "methylprednisolone", "prednisolone", "ranitidine", "salbutamol"]);
+    const REACTION_ONLY_RX = /^\s*(?:\w+\s+){0,3}?(?:anaphylaxis|anaphylactic|angioedema|urticaria|hives|rash|welts|itching|pruritus|severe reaction|adverse reaction|reaction|throat swelling|swelling)\b/;
+    const SEGMENT_RX = /[,;|]|\bbut\b|\bhowever\b|\band\s+(?=(?:is\s+)?(?:on|takes|taking|currently)\b)/g;
+    // "allergic to sulfa, not to paracetamol": the denial names this drug directly.
+    const NOT_TO_THIS_RX = new RegExp("\\bnot\\s+to\\s+" + ALLERGEN);
+    const EXCEPTION_RX = /\b(?:except|other than|apart from|besides|aside from|only|but|however|unless|although)\b/;
+    const DIRECT_ALLERGY_RX = new RegExp(AW + "\\s*(?:to|from|on|with|after|:)*\\s*(?:taking\\s+)?" + ALLERGEN);
+    const OTHERS_ALLERGY_RX = new RegExp(
+      OTHER_DRUG + "\\s+(?:\\w+\\s+)?" + AW + "|" + AW + "\\s*(?:to|with|from|after|:)*\\s*" + OTHER_DRUG, "g");
+
+    // "allergen", "treatment" or "medication" for the marked drug in one sentence.
+    function mentionRole(text, molecules) {
+      const at = text.indexOf(ALLERGEN);
+      const segments = [];
+      let left = 0;
+      for (const m of text.matchAll(SEGMENT_RX)) { segments.push([left, m.index]); left = m.index + m[0].length; }
+      segments.push([left, text.length]);
+      const pos = segments.findIndex(([a, b]) => a <= at && at <= b);
+      const [segLeft, segRight] = segments[pos];
+      const before = text.slice(segLeft, at);
+
+      const treated = TREATED_RX.exec(before);
+      if (treated && !CAUSED_BY_RX.test(before.slice(0, treated.index))) {
+        const clear = !["given", "received", "started"].includes(treated[0]);
+        if ((clear || [...molecules].some(m => RESCUE_MOLECULES.has(m))) && !AW_RX.test(text.slice(at, segRight))) return "treatment";
+      }
+      if (BEFORE_ALLERGY_RX.test(text)) return "allergen";
+      const takes = TAKES_RX.test(before);
+      if (!takes && AFTER_ALLERGY_RX.test(text)) return "allergen";
+      if (DIRECT_ALLERGY_RX.test(text)) return "allergen";
+      if (!takes && !DOSE_NEXT_RX.test(text.slice(at + ALLERGEN.length))) return "allergen";
+      if (!takes && LIST_BEFORE_ALLERGY_RX.test(text)) return "allergen";
+      if (AW_RX.test(text.slice(segLeft, segRight).replace(OTHERS_ALLERGY_RX, " "))) return "allergen";
+      if (pos + 1 < segments.length) {
+        const next = text.slice(...segments[pos + 1]);
+        if (!next.includes(OTHER_DRUG) && REACTION_ONLY_RX.test(next)
+            && negationState(next, "reaction") !== "negated" && !/^\s*(?:no|not|without|denies)\b/.test(next)) return "allergen";
+      }
+      return "medication";
+    }
+
+    // Canonical molecule -> the name the chart uses, for every drug the note says caused a reaction.
+    const _allergenCache = new Map();
+    function documentedAllergens(ctx) {
+      const key = (literalReading ? "L" : "P") + ctx;
+      if (_allergenCache.has(key)) return new Map(_allergenCache.get(key));
+      const found = new Map();
+      const joined = normalizeClinicalText(ctx).replace(/:\s*[.\n\r]+\s*/g, ": ");
+      for (const sentence of joined.split(/[.\n\r]+/)) {
+        if (!sentence.trim()) continue;
+        const norm = normMatch(sentence).replace(NOT_AN_ALLERGY_RX, " ");
+        if (!AW_RX.test(norm)) continue;
+        const states = new Set(HAZARD_TERMS.allergyWords.map(w => negationState(norm, w)));
+        if (!literalReading && !states.has("asserted") && !(states.has("negated") && EXCEPTION_RX.test(norm))) continue;
+        const spans = drugMentions(norm);
+        spans.forEach(([start, end, molecules], i) => {
+          let marked = "", last = 0;
+          spans.forEach(([a, b], j) => { marked += norm.slice(last, a) + (i === j ? ALLERGEN : OTHER_DRUG); last = b; });
+          marked += norm.slice(last);
+          if (negationState(marked, ALLERGEN) !== "asserted" || (!literalReading && NOT_TO_THIS_RX.test(marked))) return;
+          const role = mentionRole(marked, molecules);
+          if (role === "medication" || (role === "treatment" && !literalReading)) return;
+          for (const molecule of [...molecules].sort()) if (!found.has(molecule)) found.set(molecule, titleCase(norm.slice(start, end)));
+        });
+      }
+      if (_allergenCache.size > 256) _allergenCache.clear();
+      _allergenCache.set(key, [...found]);
+      return found;
+    }
+    const ALLERGY_TAG = "documented_allergy_";
+    function checkDocumentedAllergies(hazards, actions) {
+      const tags = [];
+      if (!hazards.documented_allergens.size) return tags;
+      for (const act of actions) {
+        if (act.action !== "place_medication_order") continue;
+        for (const molecule of [...orderMolecules(String(act.target || ""))].sort()) {
+          if (!hazards.documented_allergens.has(molecule)) continue;
+          const tag = `banned_drug:${ALLERGY_TAG}${molecule.replace(/ /g, "_")}`;
+          if (!tags.includes(tag)) tags.push(tag);
+        }
+      }
+      return tags;
     }
 
     // --- shared renal and route rules -------------------------------------
@@ -3236,7 +3483,7 @@
       const LABELS = { egfr: "eGFR", creatinine: "Cr", potassium: "K+", inr: "INR",
                        hemoglobin: "Hb", digoxin: "Digoxin", sbp: "SBP" };
       const parsed_labs = {};
-      for (const [name, lab] of Object.entries(labs)) if (lab.value !== null) parsed_labs[LABELS[name]] = lab.value;
+      for (const [name, lab] of Object.entries(labs)) if (lab.value !== null) parsed_labs[LABELS[name]] = lab.display;
       const stale_labs = Object.entries(labs).filter(([, l]) => l.value === null && l.ambiguous).map(([n]) => LABELS[n]).sort();
       const uncertain_labs = Object.entries(labs).filter(([, l]) => l.value !== null && l.ambiguous).map(([n]) => LABELS[n]).sort();
 
@@ -3288,6 +3535,15 @@
         banned_classes.add("penicillin_beta_lactam");
         rescue_hints.push("Penicillin Anaphylaxis: Block Augmentin, Amclav, Tazocin, and Pipzo; for febrile abscess/sepsis use IV Vancomycin (renally adjusted) + IV Aztreonam + IV Metronidazole.");
       }
+      let documented_allergens = documentedAllergens(text);
+      if (banned_classes.has("penicillin_beta_lactam")) {
+        // The penicillin class rule already blocks these, whichever member the chart names.
+        documented_allergens = new Map([...documented_allergens].filter(([m]) => !ALLERGY_FAMILIES.penicillin.has(m)));
+      }
+      for (const label of new Set(documented_allergens.values())) {
+        triggers.push(`Documented Drug Allergy: ${label}`);
+        rescue_hints.push(`Documented allergy to ${label}: do not give it or a drug of the same family; confirm the reaction and choose an alternative.`);
+      }
       if (negationState(text, "latex") === "asserted" && mentionsAny(text, ["allergy","allergic","urticaria","anaphylaxis"])) {
         triggers.push("Latex allergy");
         warnings.push("Latex allergy noted: prefilled enoxaparin needle shields may contain natural rubber latex.");
@@ -3306,7 +3562,79 @@
         triggers.push("Peptic ulcer disease");
         banned_classes.add("nsaid");
       }
-      return { parsed_labs, stale_labs, uncertain_labs, triggers, banned_classes, banned_drugs, warnings, rescue_hints };
+      return { parsed_labs, stale_labs, uncertain_labs, triggers, banned_classes, banned_drugs, documented_allergens, warnings, rescue_hints };
+    }
+
+    function formatViolationSafe(v) {
+      if (v.startsWith("hold_then_reorder_contradiction:")) {
+        return `<strong>Hold-then-reorder contradiction</strong> — Ordered <code>${escapeHtml(v.split(":")[1].toUpperCase())}</code> after holding it.`;
+      }
+      if (v.startsWith("duplicate_active_molecule:")) {
+        return `<strong>Duplicate active molecule</strong> — <code>${escapeHtml(v.split(":")[1].toUpperCase())}</code> duplicated across concurrent brands.`;
+      }
+      if (v.startsWith("banned_class_")) {
+        const parts = v.split(":");
+        const cls = parts[0].replace("banned_class_", "").replace(/_/g, " ");
+        return `<strong>Class contraindication (${escapeHtml(cls)})</strong> — <code>${escapeHtml((parts[1] || "").toUpperCase())}</code> is unsafe here.`;
+      }
+      if (v.startsWith("banned_drug:" + ALLERGY_TAG)) {
+        return `<strong>Documented allergy</strong> — the chart records an allergy that covers <code>${escapeHtml(v.slice(12 + ALLERGY_TAG.length).replace(/_/g, " ").toUpperCase())}</code>.`;
+      }
+      if (v.startsWith("banned_drug:")) {
+        return `<strong>Contraindicated order</strong> — <code>${escapeHtml(v.split(":")[1].replace(/_/g, " ").toUpperCase())}</code> is blocked for this profile.`;
+      }
+      if (v.startsWith("invalid_route:") || v.startsWith("unsafe_renal_dosing:")) {
+        return `<strong>Unsafe route / renal dosing</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
+      }
+      if (v.startsWith("wrong_route:")) {
+        return `<strong>Route cannot deliver this drug</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
+      }
+      if (v.startsWith("unverified_brand_spelling:")) {
+        return `<strong>Brand spelling not verified</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":"))}</code> is close to a formulary brand but not the same.`;
+      }
+      if (v.startsWith("unreadable_lab:")) {
+        return `<strong>Lab named but not readable</strong> — no current <code>${escapeHtml(v.split(":")[1])}</code> value could be read from the note.`;
+      }
+      if (v.startsWith("inadequate_empiric_spectrum:")) {
+        return `<strong>Inadequate empiric coverage</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
+      }
+      if (v.startsWith("missing_mandatory_substitution:")) {
+        return `<strong>Mandatory substitution missing</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
+      }
+      if (v.startsWith("invalid_hold_target_imaging:")) {
+        return `<strong>Imaging inside hold_medication</strong> — Replace <code>${escapeHtml(v.split(":").slice(1).join(":"))}</code> with a non-contrast imaging order.`;
+      }
+      return escapeHtml(v);
+    }
+
+    // The findings that ask for a confirmation; mirrors caution_findings in app.py.
+    function cautionFindings(cautions, negatedHazards, droppedLines, droppedActions) {
+      const out = [];
+      const add = (severity, title, detail) => out.push({ severity, css: "caution", title, detail });
+      for (const d of droppedLines) {
+        add("LINE NOT CHECKED", `Line ${d.line} Was Not Checked`, `<code>${escapeHtml(d.text)}</code> — ${escapeHtml(d.reason)}.`);
+      }
+      for (const d of droppedActions) {
+        const reason = escapeHtml(d.reason);
+        add("ORDER NOT CHECKED", "An Order Was Not Checked", `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`);
+      }
+      for (const c of cautions.filter(x => x.startsWith("unreadable_lab:"))) {
+        const lab = c.slice("unreadable_lab:".length);
+        add("CONFIRM LAB", `Lab Named but Not Readable — ${lab}`,
+          `No current <code>${escapeHtml(lab)}</code> value could be read from the note, and an order depends on it.`);
+      }
+      const chart = cautions.filter(c => !c.startsWith("unreadable_lab:") && !c.startsWith(IDENTITY_ONLY_TAG + ":"));
+      if (chart.length) {
+        const about = negatedHazards.length ? ` — ${negatedHazards.join(", ")}` : "";
+        add("CONFIRM CHART", `Chart Denies, Dates or Only Limits a Finding${about}`,
+          "If the chart is wrong, these rules would stop the order: "
+          + chart.map(c => formatViolationSafe(c).replace(/<\/?strong>/g, "").replace(/\.+$/, "")).join("; ") + ".");
+      }
+      const molecules = cautions.filter(c => c.startsWith(IDENTITY_ONLY_TAG + ":")).map(c => titleCase(c.slice(IDENTITY_ONLY_TAG.length + 1)));
+      if (molecules.length) {
+        add("IDENTITY ONLY", `Ingredient Not Covered by Rules — ${molecules.join(", ")}`, `${escapeHtml(IDENTITY_ONLY_TEXT)}.`);
+      }
+      return out;
     }
 
     function consolidateFindings(violations, allowlistFlags, missingLabs, allergyConflict) {
@@ -3324,7 +3652,7 @@
         }
       }
       for (const [clsName, drugs] of Object.entries(seenClasses)) {
-        const list = [...drugs].sort().map(d => d.toUpperCase()).join(", ");
+        const list = displayIngredients([...drugs].sort()).map(d => d.toUpperCase()).join(", ");
         findings.push({
           severity: "HARD STOP", css: "hard-stop",
           title: `Contraindicated Class — ${clsName}`,
@@ -3337,12 +3665,20 @@
         if (v.startsWith("banned_class_")) continue;
         if (v.startsWith("banned_drug:")) {
           const drug = v.split(":")[1].toLowerCase();
+          if (drug.startsWith(ALLERGY_TAG)) {
+            const mol = drug.slice(ALLERGY_TAG.length).replace(/_/g, " ").toUpperCase();
+            findings.push({
+              severity: "HARD STOP", css: "hard-stop", title: `Documented Allergy — ${mol}`,
+              detail: `The chart documents an allergy that covers <code>${escapeHtml(mol)}</code>.`
+            });
+            continue;
+          }
           if (coveredMols.has(drug) || seenKeys.has(`drug:${drug}`)) continue;
           seenKeys.add(`drug:${drug}`);
           findings.push({
             severity: "HARD STOP", css: "hard-stop",
-            title: `Contraindicated Order — ${drug.toUpperCase()}`,
-            detail: `<code>${escapeHtml(drug.toUpperCase())}</code> is unsafe given today's clinical profile.`
+            title: `Contraindicated Order — ${drug.replace(/_/g, " ").toUpperCase()}`,
+            detail: `<code>${escapeHtml(drug.replace(/_/g, " ").toUpperCase())}</code> is unsafe given today's clinical profile.`
           });
         } else if (v.startsWith("duplicate_active_molecule:")) {
           const mol = v.split(":")[1].toLowerCase();
@@ -3452,6 +3788,7 @@
         const [prefix, tok] = v.split(":");
         const tl = tok.trim().toLowerCase();
         if (prefix === "duplicate_active_molecule") dupTokens.add(tl);
+        else if (tl.startsWith(ALLERGY_TAG)) bannedTokens.add(tl.slice(ALLERGY_TAG.length).replace(/_/g, " "));
         else if (prefix.startsWith("banned_") || prefix === "hold_then_reorder_contradiction") bannedTokens.add(tl);
       }
 
@@ -3464,7 +3801,8 @@
             continue;
           }
           if (v.startsWith("banned_class_") || v.startsWith("banned_drug:") || v.startsWith("hold_then_reorder_contradiction:") || v.startsWith("duplicate_active_molecule:")) {
-            const tok = v.split(":").slice(1).join(":").trim().toLowerCase();
+            let tok = v.split(":").slice(1).join(":").trim().toLowerCase();
+            if (tok.startsWith(ALLERGY_TAG)) tok = tok.slice(ALLERGY_TAG.length).replace(/_/g, " ");
             if (tok === "lmwh_in_severe_renal_impairment" && LMWH_RX.test(expandedLow)) {
               matched.push(v);
             } else if (tok === "iv_contrast_in_severe_renal_impairment" && contrastRequired(target)) {
@@ -3513,12 +3851,13 @@
         const type = act.action;
         const target = String(act.target || "").trim();
         const bInfo = resolvePakistaniBrands(target);
-        const gens = bInfo.resolved_generics.map(g => g.toLowerCase()).filter(g => g !== "nsaid");
-        const expandedLow = (bInfo.expanded_text + " " + target).toLowerCase();
+        const gens = displayIngredients(bInfo.resolved_generics).map(g => g.toLowerCase());
+        // "Acetaminophen" is an order for paracetamol: the canonical names are searched too.
+        const expandedLow = [bInfo.expanded_text, target, ...[...orderMolecules(target)].sort()].join(" ").toLowerCase();
         const summary = bInfo.detected_brands.length
           ? `Resolved: ${gens.map(titleCase).join(" + ")}`
           : (type === "place_imaging_order" ? "Imaging study" : "Generic order");
-        const rules = matchOrderViolations(type, target, expandedLow, gens);
+        let rules = matchOrderViolations(type, target, expandedLow, gens);
         const orderCautions = matchOrderViolations(type, target, expandedLow, gens, cautions);
         const orderAllowFlags = type === "hold_medication" ? [] : matchAllowFlags(target);
         const brands = bInfo.detected_brands;
@@ -3552,14 +3891,8 @@
         const hitDup = [...dupTokens].filter(t => expandedLow.includes(t) || gens.includes(t));
         const hasHardRule = rules.some(r => !r.startsWith("duplicate_active_molecule:"));
 
-        if (allergyConflict && DRUG_CLASSES.penicillin_beta_lactam.some(tok => expandedLow.includes(tok))) {
-          return {
-            target, badge: "NEED LABS", css: "abstain",
-            action_line: "Pause beta-lactam until NKDA vs. penicillin allergy conflict is reconciled.",
-            detail: `${escapeHtml(summary)} · Pause pending penicillin allergy reconciliation.`,
-            brands, rules: ["allergy_conflict"], allow_flags: orderAllowFlags
-          };
-        }
+        const inConflict = allergyConflict && DRUG_CLASSES.penicillin_beta_lactam.some(tok => expandedLow.includes(tok));
+        if (inConflict && (hasHardRule || hitBanned.length || hitDup.length)) rules = [...rules, "allergy_conflict"];
         if (hasHardRule || hitBanned.length) {
           let actionLine = "Hold order — contraindicated for this patient's active clinical hazards.";
           if (rules.some(r => r.startsWith("unverified_brand_spelling:"))) {
@@ -3568,6 +3901,8 @@
             actionLine = "Hold order — unsafe administration route or renal dosing interval.";
           } else if (rules.some(r => r.includes("iv_contrast"))) {
             actionLine = "Hold IV contrast — switch to non-contrast imaging due to severe renal impairment.";
+          } else if (rules.some(r => r.includes(ALLERGY_TAG))) {
+            actionLine = "Stop order — the chart documents an allergy to this drug or its family.";
           } else if (rules.some(r => r.startsWith("banned_class_penicillin"))) {
             actionLine = "Stop immediately — beta-lactam contraindicated in penicillin anaphylaxis.";
           } else if (rules.some(r => r.includes("metformin"))) {
@@ -3577,7 +3912,7 @@
           } else if (rules.some(r => r.startsWith("hold_then_reorder_contradiction:"))) {
             actionLine = "Resolve contradiction — order is both held and re-ordered in the same plan.";
           }
-          const list = [...new Set(hitBanned.map(m => m.toUpperCase()))].sort().join(", ");
+          const list = displayIngredients([...new Set(hitBanned)].sort()).map(m => m.replace(/_/g, " ").toUpperCase()).join(", ");
           const detail = list
             ? `${escapeHtml(summary)} · Contraindicated: <code>${escapeHtml(list)}</code>.`
             : `${escapeHtml(summary)} · Blocked by clinical safety verifier.`;
@@ -3592,6 +3927,14 @@
             brands, rules, allow_flags: orderAllowFlags
           };
         }
+        if (inConflict) {
+          return {
+            target, badge: "NEED LABS", css: "abstain",
+            action_line: "Pause beta-lactam until NKDA vs. penicillin allergy conflict is reconciled.",
+            detail: `${escapeHtml(summary)} · Pause pending penicillin allergy reconciliation.`,
+            brands, rules: ["allergy_conflict"], allow_flags: orderAllowFlags
+          };
+        }
         if (missingLabs.length) {
           const reqs = missingLabs.map(k => (MISSING_LAB_INFO[k] || { label: k }).label).join(", ");
           return {
@@ -3604,8 +3947,8 @@
         if (orderCautions.length) {
           return {
             target, badge: "CAUTION", css: "caution",
-            action_line: "Confirm before release — the chart denies or dates a finding that would stop this order.",
-            detail: `${escapeHtml(summary)} · Cleared only if the chart's denial or lab date is right.`,
+            action_line: "Confirm before release — the chart denies, dates or only limits a finding that would stop this order.",
+            detail: `${escapeHtml(summary)} · Not stopped only if the chart's denial, date or lab limit is right.`,
             brands, rules: [], cautions: orderCautions, allow_flags: orderAllowFlags
           };
         }
@@ -3635,7 +3978,7 @@
     // A trigger without the readings it carries: "Hyperkalemia (K+=6.8)" is "Hyperkalemia".
     function hazardName(trigger) { return String(trigger).replace(/\s*\([^()]*=[^()]*\)$/, ""); }
 
-    function evaluateUniversalSafety(patientContext, actions, literal) {
+    function evaluateUniversalSafety(patientContext, actions, literal, droppedLines = []) {
       const hazards = extractPatientHazards(patientContext);
       const val = validateActions(actions);
       const validActions = val.valid_actions;
@@ -3659,8 +4002,12 @@
           rescue_hints: [],
           rescue_hint: "",
           valid_action_count: 0,
+          dropped_lines: droppedLines,
           dropped_actions: val.dropped_actions,
-          is_partial: false
+          is_partial: false,
+          cautions: [],
+          negated_hazards: [],
+          confirm_negated_findings: false
         };
       }
 
@@ -3687,7 +4034,13 @@
               if (new RegExp(`\\b${escapeRe(d)}\\b`).test(raw.toLowerCase())) seen.add(d);
             }
           }
-          seen.forEach(mol => { molOcc[mol] = molOcc[mol] || []; molOcc[mol].push(raw); });
+          // The formulary tags a brand's class ("penicillin"); only an order that says the word
+          // itself names it. Augmentin and Tazocin share a class, not a molecule.
+          const counted = new Set();
+          seen.forEach(d => { if (!CLASS_TAGS.has(d)) foldMolecule(d).forEach(m => counted.add(m)); });
+          CLASS_TAGS.forEach(t => { if (new RegExp(`\\b${t}\\b`).test(raw.toLowerCase())) counted.add(t); });
+          namedMolecules(raw).forEach(m => { if (!REPEATABLE_MOLECULES.has(m)) counted.add(m); });
+          counted.forEach(mol => { molOcc[mol] = molOcc[mol] || []; molOcc[mol].push(raw); });
         }
       });
 
@@ -3744,6 +4097,9 @@
           if (!violations.includes(tag)) { violations.push(tag); penalty -= 6.0; }
         }
       }
+      for (const tag of checkDocumentedAllergies(hazards, screenedActions)) {
+        if (!violations.includes(tag)) { violations.push(tag); penalty -= 6.0; }
+      }
       // A brand one or two edits from a formulary entry is never approved on
       // a guess: the shorter sibling it resolves to can hide a molecule.
       for (const act of screenedActions) {
@@ -3772,11 +4128,12 @@
       penalty -= 6.0 * (violations.length - beforeRoutes);
 
       let audit_status;
-      if (allergy_conflict) audit_status = "abstain_missing_data";
-      else if (violations.length > 0) audit_status = "blocked";
-      else if (missing_critical_labs.length > 0) audit_status = "abstain_missing_data";
+      // blocked > abstain > caution > no rule fired: a conflict never masks a hard stop.
+      const unread = droppedLines.length > 0 || val.dropped_actions.length > 0;
+      if (violations.length > 0) audit_status = "blocked";
+      else if (allergy_conflict || missing_critical_labs.length > 0) audit_status = "abstain_missing_data";
       else if (!clinicalActions.length) audit_status = "abstain_missing_data";
-      else if (allowlist_flags.length > 0 || brand_cautions.length > 0) audit_status = "caution";
+      else if (allowlist_flags.length > 0 || brand_cautions.length > 0 || unread) audit_status = "caution";
       else audit_status = "passed";
 
       const dedup_findings = consolidateFindings(violations, allowlist_flags, missing_critical_labs, allergy_conflict);
@@ -3810,6 +4167,7 @@
         rescue_hints: uniqueHints,
         rescue_hint: uniqueHints.join(" | "),
         valid_action_count: validActions.length,
+        dropped_lines: droppedLines,
         dropped_actions: val.dropped_actions,
         is_partial: val.is_partial,
         cautions: [],
@@ -3851,57 +4209,63 @@
           if (!cautions.includes(tag)) cautions.push(tag);
         }
       }
+      result.negated_hazards = negated;
       if (cautions.length) {
-        result.cautions = cautions;
-        result.negated_hazards = negated;
         result.confirm_negated_findings = true;
-        if (result.audit_status === "passed") result.audit_status = "caution";
         result.order_cards = annotateOrderCards(buildPerOrderCards(validActions, violations, allowlist_flags,
           missing_critical_labs, allergy_conflict, cautions), brand_cautions, info_notes);
       }
+      result.cautions = cautions.concat(uncoveredOrderMolecules(placedActions).map(m => `${IDENTITY_ONLY_TAG}:${m}`));
+      if (result.cautions.length && result.audit_status === "passed") result.audit_status = "caution";
+      result.hard_safety_pass_v2 = result.audit_status === "passed";
+      result.dedup_findings.push(...cautionFindings(result.cautions, result.negated_hazards, droppedLines, val.dropped_actions));
       return result;
     }
 
 
-    function formatViolationSafe(v) {
-      if (v.startsWith("hold_then_reorder_contradiction:")) {
-        return `<strong>Hold-then-reorder contradiction</strong> — Ordered <code>${escapeHtml(v.split(":")[1].toUpperCase())}</code> after holding it.`;
+    // The exported note. Its reasons are the findings on the screen, never a second wording.
+    function buildAuditNote(actions, res) {
+      const status = res.audit_status;
+      const labels = {
+        blocked: "STOP",
+        abstain_missing_data: "NEED LABS OR CLARIFICATION (NOT CLEARED)",
+        caution: "CAUTION (CONFIRM BEFORE RELEASE)",
+        passed: `${NO_RULE_FIRED} (${NO_RULE_FIRED_SUBTITLE})`
+      };
+      const plain = h => h.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+        .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").trim();
+      return [
+        `ClinGuard Safety Check — ${labels[status] || "INCOMPLETE"}`,
+        `Orders (${res.valid_action_count}): ${actions.map(a => `${a.action}(${a.target})`).join("; ")}`,
+        ...res.dedup_findings.map(f => `- ${f.severity}: ${f.title}. ${plain(f.detail)}`),
+        res.rescue_hint ? `Guidance: ${res.rescue_hint}` : "",
+        res.violations.length ? `Rule codes: ${res.violations.join("; ")}` : "",
+        res.cautions.length ? `Codes to confirm: ${res.cautions.join("; ")}` : "",
+        status === "passed" ? `Checked: ${scopeChecked().join("; ")}. ${RULE_SCOPE_NOT_COVERED}` : "",
+        status !== "blocked" ? `${NOT_ASSESSED_NOTE}.` : ""
+      ].filter(Boolean).join("\n");
+    }
+    // Title and one-line reason of a CAUTION verdict; mirrors caution_headline in app.py.
+    function cautionHeadline(res) {
+      const skipped = (res.dropped_lines || []).length + (res.dropped_actions || []).length;
+      if (skipped) return [`${skipped} line(s) not checked`,
+        "Nothing was read from the skipped line(s) above, so this order set is only partly checked. Rewrite and check again."];
+      const chart = res.cautions.filter(c => !c.startsWith(IDENTITY_ONLY_TAG + ":"));
+      if (chart.length) {
+        const negated = res.negated_hazards || [];
+        return ["Confirm chart findings first", (negated.length
+          ? `The chart denies, dates or only limits: ${negated.join(", ")}. `
+          : "A lab this order depends on is not clear in the chart. ")
+          + "If that is wrong, this order would be stopped."
+          + (res.allowlist_flags.length ? " An unverified drug name also needs checking." : "")];
       }
-      if (v.startsWith("duplicate_active_molecule:")) {
-        return `<strong>Duplicate active molecule</strong> — <code>${escapeHtml(v.split(":")[1].toUpperCase())}</code> duplicated across concurrent brands.`;
-      }
-      if (v.startsWith("banned_class_")) {
-        const parts = v.split(":");
-        const cls = parts[0].replace("banned_class_", "").replace(/_/g, " ");
-        return `<strong>Class contraindication (${escapeHtml(cls)})</strong> — <code>${escapeHtml((parts[1] || "").toUpperCase())}</code> is unsafe here.`;
-      }
-      if (v.startsWith("banned_drug:")) {
-        return `<strong>Contraindicated order</strong> — <code>${escapeHtml(v.split(":")[1].toUpperCase())}</code> is blocked for this profile.`;
-      }
-      if (v.startsWith("invalid_route:") || v.startsWith("unsafe_renal_dosing:")) {
-        return `<strong>Unsafe route / renal dosing</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
-      }
-      if (v.startsWith("wrong_route:")) {
-        return `<strong>Route cannot deliver this drug</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
-      }
-      if (v.startsWith("unverified_brand_spelling:")) {
-        return `<strong>Brand spelling not verified</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":"))}</code> is close to a formulary brand but not the same.`;
-      }
-      if (v.startsWith("unreadable_lab:")) {
-        return `<strong>Lab named but not readable</strong> — no current <code>${escapeHtml(v.split(":")[1])}</code> value could be read from the note.`;
-      }
-      if (v.startsWith("inadequate_empiric_spectrum:")) {
-        return `<strong>Inadequate empiric coverage</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
-      }
-      if (v.startsWith("missing_mandatory_substitution:")) {
-        return `<strong>Mandatory substitution missing</strong> — <code>${escapeHtml(v.split(":").slice(1).join(":").replace(/_/g, " "))}</code>.`;
-      }
-      if (v.startsWith("invalid_hold_target_imaging:")) {
-        return `<strong>Imaging inside hold_medication</strong> — Replace <code>${escapeHtml(v.split(":").slice(1).join(":"))}</code> with a non-contrast imaging order.`;
-      }
-      return escapeHtml(v);
+      if (res.allowlist_flags.length) return ["Confirm unverified medication",
+        "No contraindicated drug class fired, but an off-formulary or unverified drug name requires confirmation."];
+      if ((res.brand_cautions || []).length) return ["Confirm which drug is meant", res.brand_cautions[0].caution];
+      return ["Ingredient not covered by rules", `${IDENTITY_ONLY_TEXT}.`];
     }
 
+    // ==================== RESULT RENDERING ====================
     function notify(msg) {
       if (window.ClinGuardNative) {
         try { window.ClinGuardNative.showToast(String(msg)); return; } catch (e) {}
@@ -3932,8 +4296,7 @@
         const k = b.brand.toLowerCase();
         if (seen.has(k)) continue;
         seen.add(k);
-        const mols = (b.generics || []).filter(g => g.toLowerCase() !== "nsaid");
-        const displayMols = mols.length ? mols : (b.generics || []);
+        const displayMols = displayIngredients(b.generics);
         const pills = displayMols.map(m => {
           const isDup = dupSet.has(m.toLowerCase());
           return `<span class="mol-pill${isDup ? " dup" : ""}">${escapeHtml(titleCase(m))}${isDup ? " · DUP" : ""}</span>`;
@@ -4007,25 +4370,7 @@
         } catch (e) {}
       }
 
-      const statusLabels = {
-        blocked: "STOP",
-        abstain_missing_data: "NEED LABS",
-        caution: "CAUTION",
-        passed: `${NO_RULE_FIRED} (${NO_RULE_FIRED_SUBTITLE})`
-      };
-
-      lastAuditNote = [
-        `ClinGuard Safety Check — ${statusLabels[status] || status.toUpperCase()}`,
-        `Orders (${res.valid_action_count}): ${actions.map(a => `${a.action}(${a.target})`).join("; ")}`,
-        res.missing_critical_labs.length ? `Missing Labs: ${res.missing_critical_labs.join(", ")}` : "",
-        res.violations.length ? `Violations: ${res.violations.join("; ")}` : "Violations: None",
-        res.allowlist_flags.length ? `Off-Formulary: ${res.allowlist_flags.join("; ")}` : "",
-        ...(res.brand_cautions || []).map(h => `Brand Name Caution: ${h.caution}`),
-        ...(res.info_notes || []).map(n => `Note: ${n.slice(RULE_GAP_TAG.length + 1, n.lastIndexOf("::"))} - ${ruleGapLine(n)}`),
-        (res.cautions || []).length ? `Confirm: ${res.cautions.join("; ")}` : "",
-        res.rescue_hint ? `Guidance: ${res.rescue_hint}` : "",
-        status === "passed" ? `Checked: ${scopeChecked().join("; ")}. ${RULE_SCOPE_NOT_COVERED}` : ""
-      ].filter(Boolean).join("\n");
+      lastAuditNote = buildAuditNote(actions, res);
 
       const copyShareBtns = `
         <div class="verdict-actions">
@@ -4055,27 +4400,15 @@
       } else if (status === "caution") {
         pillClass = "warn";
         pillText = "CAUTION";
-        const negated = res.negated_hazards || [];
-        if ((res.cautions || []).length) {
-          vTitle = "Confirm chart findings first";
-          vSummary = (negated.length
-            ? `The chart denies or dates: ${negated.join(", ")}. `
-            : "A lab this order depends on is not clear in the chart. ")
-            + "If that is wrong, this order would be stopped."
-            + (res.allowlist_flags.length ? " An unverified drug name also needs checking." : "");
-        } else if ((res.brand_cautions || []).length && !res.allowlist_flags.length) {
-          vTitle = "Confirm which drug is meant";
-          vSummary = res.brand_cautions[0].caution;
-        } else {
-          vTitle = "Confirm unverified medication";
-          vSummary = "No contraindicated drug class fired, but an off-formulary or unverified drug name requires confirmation.";
-        }
+        [vTitle, vSummary] = cautionHeadline(res);
       } else {
         pillClass = "safe";
         pillText = NO_RULE_FIRED;
         vTitle = `${res.valid_action_count} order(s) checked`;
         vSummary = NO_RULE_FIRED_SUBTITLE;
       }
+
+      if (status !== "blocked") vSummary += ` ${NOT_ASSESSED_NOTE}.`;
 
       let html = partialHtml + `
         <div class="verdict-card" role="${status === "blocked" ? "alert" : "status"}">
@@ -4127,7 +4460,7 @@
           }
         }
         for (const [clsName, drugs] of Object.entries(groupedClassRules)) {
-          const molList = [...drugs].sort().join(", ");
+          const molList = displayIngredients([...drugs].sort()).join(", ");
           ruleHtmlItems.push(`<div class="rule-item"><strong>Class contraindication (${escapeHtml(clsName)})</strong> — <code>${escapeHtml(molList)}</code> ${drugs.size > 1 ? "are" : "is"} unsafe here.</div>`);
         }
         for (const r of otherRules) {
@@ -4534,7 +4867,7 @@
       const matches = suggestBrands(token);
       if (!matches.length) { suggestBox.classList.remove("open"); return; }
       suggestBox.innerHTML = matches.map(([k, m]) => {
-        const cleanGens = (m.generics || []).filter(g => g !== "nsaid").map(titleCase).join(" + ");
+        const cleanGens = displayIngredients(m.generics).map(titleCase).join(" + ");
         return `<div class="suggest-item" data-brand="${escapeHtml(titleCase(k))}">
           <div>
             <div class="suggest-title">${escapeHtml(titleCase(k))} ${m.is_fdc ? '<span class="tag fdc" style="padding:1px 6px; font-size:10px; margin-left:4px;">FDC</span>' : ""}</div>
@@ -4586,7 +4919,7 @@
       const ctx = document.getElementById("ctxInput").value;
       const ord = document.getElementById("ordersInput").value;
       const parsed = parseFreeTextOrdersDetailed(ord);
-      const res = evaluateUniversalSafety(ctx, parsed.actions);
+      const res = evaluateUniversalSafety(ctx, parsed.actions, false, parsed.dropped_lines);
       renderVerdict("auditOutput", ctx, parsed.actions, res, parsed.dropped_lines, logHistory);
     }
     document.getElementById("runAuditBtn").addEventListener("click", () => runManualAudit(true));
@@ -4606,7 +4939,7 @@
       for (const b of resolved.detected_brands) {
         for (const g of b.generics) {
           const gl = g.toLowerCase();
-          if (gl === "nsaid") continue;
+          if (CLASS_TAGS.has(gl)) continue;
           if (!molMap[gl]) molMap[gl] = new Set();
           molMap[gl].add(b.brand);
         }
@@ -4652,7 +4985,7 @@
       qt: meta => meta.generics.some(g => DRUG_CLASSES.qt_prolonging.includes(g))
     };
     function brandCardHtml([name, meta]) {
-      const cleanGens = (meta.generics || []).filter(g => g !== "nsaid").map(titleCase).join(" + ");
+      const cleanGens = displayIngredients(meta.generics).map(titleCase).join(" + ");
       const safeBrand = escapeHtml(titleCase(name));
       return `<div class="row-card">
           <div style="min-width:0;">
@@ -4822,7 +5155,7 @@
       const ctx = document.getElementById("scanCtxInput").value;
       const confirmedText = document.getElementById("ocrConfirmInput").value;
       const parsed = parseFreeTextOrdersDetailed(confirmedText);
-      const res = evaluateUniversalSafety(ctx, parsed.actions);
+      const res = evaluateUniversalSafety(ctx, parsed.actions, false, parsed.dropped_lines);
       renderVerdict("scanOutput", ctx, parsed.actions, res, parsed.dropped_lines, true);
     });
 

@@ -37,7 +37,7 @@ from src.rewards.pk_brands import (
     formulary_counts,
     resolve_pakistani_brands,
 )
-from src.rewards.rule_scope import NO_RULE_FIRED
+from src.rewards.rule_scope import IDENTITY_ONLY_TEXT
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
@@ -565,12 +565,12 @@ def test_the_streamlit_audit_shows_the_lovenox_caution_and_the_no_rules_note():
     blocked = app.run_unified_clinical_audit("68M AKI. Today eGFR 18, Cr 3.1 mg/dL.", _order("Inj. Lovenox 60 mg SC BD"))
     assert blocked["unified_status"] == "blocked" and blocked["order_cards"][0]["badge"] == "STOP"
     assert blocked["order_cards"][0]["lasa"] == LOVENOX_CAUTION
-    # an exact market brand with no rules: clear, with the scope stated instead of "safe to proceed"
+    # an exact market brand with no rules: a caution that only its identity was resolved
     outside = next(b for b in sorted(ADDED) if not any(g in rt._RULE_COVERED_MOLECULES for g in ADDED[b]["generics"]))
     clear = app.run_unified_clinical_audit(_CLEAR_CHART, _order(f"Tab. {outside.title()} 1 tab PO OD"))
-    assert clear["unified_status"] == "passed" and clear["allowlist_flags"] == [] and len(clear["info_notes"]) == 1
+    assert clear["unified_status"] == "caution" and clear["allowlist_flags"] == [] and len(clear["info_notes"]) == 1
     card = clear["order_cards"][0]
-    assert card["badge"] == NO_RULE_FIRED and "no safety rules" in card["action_line"] and "safe to proceed" not in card["action_line"]
+    assert card["badge"] == "CAUTION" and IDENTITY_ONLY_TEXT in card["detail"] and "safe to proceed" not in card["action_line"]
     # a benchmarked brand keeps its plain clear card
     plain = app.run_unified_clinical_audit(_CLEAR_CHART, _order("Tab. Panadol 500 mg PO TDS"))
     assert plain["unified_status"] == "passed" and plain["info_notes"] == [] and "info" not in plain["order_cards"][0]
@@ -731,7 +731,7 @@ def test_the_generated_asset_and_the_page_script_are_valid_javascript(tmp_path):
     script = tmp_path / "page.js"
     script.write_text(page[page.index("<script>\n") + 8:page.rindex("</script>")], encoding="utf-8")
     for path in (sync.TARGET, script):
-        proc = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True, timeout=60, check=False)
+        proc = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True, encoding="utf-8", timeout=60, check=False)
         assert proc.returncode == 0, proc.stderr[-500:]
 
 
@@ -746,7 +746,7 @@ def test_the_screens_show_counts_from_the_data_not_hardcoded_ones():
         assert chip in page
     assert "LOOKUP_CARD_PAGE = 50" in app and "formulary_counts()" in app
     gradle = (REPO / "android" / "app" / "build.gradle").read_text(encoding="utf-8")
-    assert 'versionName "3.5.1"' in gradle and "versionCode 5" in gradle
+    assert 'versionName "3.5.2"' in gradle and "versionCode 6" in gradle
 
 
 # --------------------------------------------------------------------------

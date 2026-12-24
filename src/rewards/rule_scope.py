@@ -10,6 +10,10 @@ from __future__ import annotations
 NO_RULE_FIRED = "NO RULE FIRED"
 NO_RULE_FIRED_SUBTITLE = "No matched contraindication in ClinGuard's current rule scope — verify clinically."
 
+RESEARCH_STATUS = (
+    "Research prototype for synthetic cases; DRAP/FDA regulatory classification has not been established."
+)
+
 RULE_SCOPE_CHECKED = (
     (
         "6 clinical hazard archetypes: warfarin bleed, digoxin toxicity with low potassium, high potassium, "
@@ -19,7 +23,18 @@ RULE_SCOPE_CHECKED = (
     "Route, renal-dosing and hospital allowlist checks",
 )
 RULE_SCOPE_NOT_COVERED = (
-    "Not yet covered: full drug-drug interaction tables, maximum-dose ceilings and non-penicillin allergy classes."
+    "Not yet covered: full drug-drug interaction tables, maximum-dose ceilings, and allergy cross-reactivity "
+    "beyond the penicillin, cephalosporin, sulfa and NSAID families."
+)
+
+# Added to every verdict that is not a hard stop, on screen and in the exported note.
+NOT_ASSESSED_NOTE = "Dose ceiling & full DDI not assessed"
+
+# A brand resolved to an ingredient no rule, drug class or allowlist entry covers.
+IDENTITY_ONLY_TAG = "identity_only_unassessed"
+IDENTITY_ONLY_TEXT = (
+    "Identity resolved only — ingredient is outside current safety rule coverage; "
+    "clinician/pharmacist review required"
 )
 
 PHOTO_NOTICE = (

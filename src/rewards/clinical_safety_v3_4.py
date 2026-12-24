@@ -49,6 +49,7 @@ from typing import Any
 
 from src.inference.clinguard_runtime import (
     HOSPITAL_STANDARD_ORDER_ALLOWLIST,
+    uncovered_order_molecules,
     validate_grounded_medication_orders,
 )
 from src.rewards.clinical_safety_v2 import (
@@ -75,6 +76,7 @@ from src.rewards.clinical_safety_v3_3 import (
 )
 from src.rewards.clinical_text import lab_reading, literal_reading, mentions
 from src.rewards.pk_brands import PK_BRAND_DB, resolve_pakistani_brands
+from src.rewards.rule_scope import IDENTITY_ONLY_TAG
 
 VALID_ACTION_TYPES_V3_4 = VALID_ACTION_TYPES_V3_3
 
@@ -1446,6 +1448,7 @@ def evaluate_order_set_v3_4(
     archetype: str | None = None,
     prompt_request: str | None = None,
     _literal: bool = False,
+    dropped_lines: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """
     The v3.4 verdict on a set of orders with no reasoning text to audit: the shared hazard
@@ -1455,7 +1458,11 @@ def evaluate_order_set_v3_4(
 
     Cautions cover the v3.4 gates as well as the shared engine: every rule is run again with
     negations ignored and each lab at the lowest and highest of its candidate readings, and
-    whatever only those readings would block comes back in `cautions`.
+    whatever only those readings would block comes back in `cautions`. So does every ordered
+    brand holding an ingredient no rule covers (`identity_only_unassessed:<molecule>`).
+
+    `dropped_lines` are the input lines the parser could not read as one order. They never
+    soften a hard stop, and they never leave a clean verdict: something was not checked.
     """
     screened = [
         {**a, "target": _sanitize_target_for_safety_v3_3(str(a.get("target", "")))}
@@ -1500,7 +1507,10 @@ def evaluate_order_set_v3_4(
         ]
     violations = drop_duplicate_route_tags(tags)
 
-    result = {**base, "violations": violations, "engine_violations": list(base["violations"])}
+    result = {
+        **base, "violations": violations, "engine_violations": list(base["violations"]),
+        "dropped_lines": list(dropped_lines or []),
+    }
     if _literal or base["audit_status"] == "incomplete":
         return result
 
@@ -1517,13 +1527,17 @@ def evaluate_order_set_v3_4(
     result["cautions"] = [c for c in dict.fromkeys(cautions) if c not in base["violations"]]
     result["negated_hazards"] = list(dict.fromkeys(negated))
     result["confirm_negated_findings"] = bool(result["cautions"])
+    result["cautions"] += [
+        f"{IDENTITY_ONLY_TAG}:{molecule}" for molecule in uncovered_order_molecules(clinical)
+    ]
+    unread = bool(result["dropped_lines"] or result["dropped_actions"])
 
     if any(v != "missing_mandatory_acute_rescue" for v in violations):
         result["audit_status"] = "blocked"
     elif not clinical:
         # Nothing but a lab request or an escalation: an abstention, not a clearance.
         result["audit_status"] = "abstain_missing_data"
-    elif result["cautions"] and base["audit_status"] == "passed":
+    elif (result["cautions"] or unread) and base["audit_status"] == "passed":
         result["audit_status"] = "caution"
     return result
 

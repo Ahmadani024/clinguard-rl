@@ -158,7 +158,7 @@ def test_android_workflow_builds_debug_and_r8_release_and_checks_the_bridge():
     release = gradle.split("buildTypes {", 1)[1]
     assert "minifyEnabled true" in release and "shrinkResources true" in release
     assert "proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'" in release
-    assert re.search(r'versionName "3\.5\.[01]"', gradle)
+    assert re.search(r'versionName "3\.5\.\d+"', gradle)
 
     rules = (ROOT / "android" / "app" / "proguard-rules.pro").read_text(encoding="utf-8")
     assert "-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }" in rules

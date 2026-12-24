@@ -417,6 +417,16 @@ def _exact_cached(text: str) -> tuple:
     return tuple(_INDEX.exact_spans(_normalize_for_match(text)))
 
 
+def normalize_for_match(text: str) -> str:
+    """The form of a text that brand and molecule names are matched in."""
+    return _normalize_for_match(text)
+
+
+def exact_brand_spans(text: str) -> tuple:
+    """(start, end, brand) of every formulary brand, in the text's ``normalize_for_match`` form."""
+    return _exact_cached(text)
+
+
 # A brand name that is one drug in Pakistan's register and another abroad (PK_BRAND_COLLISIONS).
 # Every such name carries a caution. It resolves to its default reading: the DRAP listing, or,
 # for a physician-benchmarked brand (Lovenox), the benchmarked drug. A reviewed entry may name
