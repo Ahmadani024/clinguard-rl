@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pharmaceutical Product Prices</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50">
+<!-- Header -->
+<header class="bg-white shadow-sm">
+    <div class="max-w-7xl md:max-w-[98%] mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex justify-between items-center py-4">
+    <div class="flex items-center">
+    <div class="flex-shrink-0">
+    <img src="https://e.dra.gov.pk/images/eservices/logo.png" alt="DRAP Logo" class="h-16 block">
+    </div>
+    <div class="ml-3">
+    <h1 class="text-base md:text-3xl font-bold uppercase">Drug Regulatory Authority of Pakistan</h1>
+    <p class="text-sm md:text-md opacity-90 uppercase text-gray-500">PharmaPrice Index</p>
+    </div>
+    </div>
+    </div>
+    </div>
+</header>
+<!-- Main Content -->
+<main class="max-w-7xl md:max-w-[98%] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Page Title and Stats -->
+    <div class="mb-8">
+    <h2 class="text-2xl font-bold text-gray-900">Pharmaceutical Product Price Index</h2>
+    <p class="text-gray-600 mt-1">Browse and search current pharmaceutical product pricing</p>
+    </div>
+    <!-- Search and Filters -->
+    <div class="bg-white rounded-lg shadow mb-6">
+    <div class="p-4 border-b border-gray-200">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+    <form name="product-search" action="https://e.dra.gov.pk/public/price/find" method="post" class="flex space-x-2 flex-1">
+    <div class="flex items-center space-x-2 flex-1 max-w-md">
+    <input type="hidden" name="_token" value="w2cwu67wASVWHMuHvTW84frlE968J47WgOynB3PK" autocomplete="off">                    <!-- Search Input -->
+    <div class="relative flex-1">
+    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+    <i class="fas fa-search text-gray-400"></i>
+    </div>
+    <input
+    type="text"
+    name="query"
+    class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg bg-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
+    placeholder="Search products using name, registration number"
+    value=""
+    >
+    </div>
+    <!-- Search Button -->
+    <button
+    type="submit"
+    class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-1 focus:ring-primary-500"
+    >
+    Search
+    </button>
+    </div>
+    </form>
+    <div class="md:flex space-y-3 md:space-x-3 md:space-y-0">
+    <form method="GET" action="https://e.dra.gov.pk/public/price" id="categoryForm">
+    <select name="category" class="block w-full md:w-50 pl-3 pr-10 py-2 text-base border border-gray-300 focus:outline-none focus:ring-primary-500 focus:border-primary-500 rounded-lg" onchange="document.getElementById('categoryForm').submit()">
+    </select>
+    </form>
+    <form method="POST" action="https://e.dra.gov.pk/public/price" id="manufacturerForm">
+    <input type="hidden" name="_token" value="w2cwu67wASVWHMuHvTW84frlE968J47WgOynB3PK" autocomplete="off">                        <select name="manufacturer" class="block w-full md:w-50 pl-3 pr-10 py-2 text-base border border-gray-300 focus:outline-none focus:ring-primary-500 focus:border-primary-500 rounded-lg" onchange="document.getElementById('manufacturerForm').submit()">
+    </select>
+    </form>
+    </div>
+    </div>
+    </div>
+    </div>
+    <!-- Products Table -->
+    <div class="bg-white shadow rounded-lg overflow-hidden">
+    <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-gray-200">
+    <thead class="bg-gray-50">
+    <tr>
+    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+    Product Name
+    </th>
+    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+    Reg. Number
+    </th>
+    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+    Manufacturer
+    </th>
+    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+    Category
+    </th>
+    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+    Pack Size
+    </th>
+    <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+    Price
+    </th>
+    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+    Effective From
+    </th>
+    </tr>
+    </thead>
+    <tbody class="bg-white divide-y divide-gray-200">
+    <!-- Product 1 -->
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Tasigna Hard Capsule</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Nilotinib hydrochloride monohydrate  50mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    105591
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Nouveaux Pharma Limited</div>
+    <div class="text-sm text-gray-500">DSL: 073</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>72,754.47</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    12 Aug, 2025
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">BISOPROLOL TABLETS 10mg</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Each film coated tablet contains:BISOPROLOL FUMARATE  10mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    096261
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Atco Laboratories Limited</div>
+    <div class="text-sm text-gray-500">DML: 000188</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>531.49</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    23 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Listan AH Tablet</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Each film coated tablet contains:Amlodipine Besylate eq. to Amlodipine …… 10mg                                               Valsartan ……………….. 160mg                                    Hydrochlorothiazide ……. 25mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    098552
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Amarant Pharmaceuticals Private Limited</div>
+    <div class="text-sm text-gray-500">DML: 000584</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>511.44</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    23 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Fosbir 400/90 mg Tablet</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Each film coated tablet contains: Sofosbuvir........................400mg Ledipasvir........................90mg (As per Innovator&#039;s Specification)</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    095842
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Novamed Pharmaceuticals (Pvt.) Ltd</div>
+    <div class="text-sm text-gray-500">DML: 000590</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>49,634.86</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    23 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">AMID</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Each Tablet conatinsAmiodarone HCI….. 100mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    045973
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">CCL Pharmaceuticals (Pvt.) Ltd.</div>
+    <div class="text-sm text-gray-500">DML: 000052</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>203.46</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    23 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Daklana 30mg Tablets</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Daclatasvir30mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    085239
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Ferozsons Laboratories Limited</div>
+    <div class="text-sm text-gray-500">DML: 000038</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>5,401.15</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    22 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Lisozid tablets</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Each tablet contains:-             Lisinopril...20mg, Hydrochlorothiazide….12.5mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    077674
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Batala Pharmaceuticals</div>
+    <div class="text-sm text-gray-500">DML: 000477</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>791.88</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    01 Jul, 2025
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">XENGLU  25mg TABLET</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">EMPAGLIFLOZIN 25MG</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    093066
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Hilton Pharma (Pvt) Limited.</div>
+    <div class="text-sm text-gray-500">DML: 000136</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>2,346.05</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    22 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Corsafe VH Tablets 10/160/12.5mg</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">(Amlodipine (as Besylate) 10mg + Valsartan 160mg + Hydrochlorotiazide 12.5mg / Tab)</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    112688
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Bryon Pharmaceuticals (Pvt.) Ltd</div>
+    <div class="text-sm text-gray-500">DML: 000388</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>415.88</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    29 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Obsarox Tablet  500mg</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Each dispersible tablet contains:Deferasirox……………….500mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    100146
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Aspin Pharma</div>
+    <div class="text-sm text-gray-500">DML: 000045</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>17,599.58</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    23 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Sofomac LD Tablet</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Sofosbuvir + Ledipasvir 400 + 90mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    082275
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Macter International Limited</div>
+    <div class="text-sm text-gray-500">DML: 000141</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>60,719.94</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    23 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Velmon-H Tablets  80mg +25mg</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Telmisartan + Hydrochlorothiazide80mg +25mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    081159
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Martin Dow Limited</div>
+    <div class="text-sm text-gray-500">DML: 000267</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>2,378.00</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    22 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Dasavir Tablet 30mg</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Each film coated tablet contains:Daclatasvir dihydrochloride eq. toDaclatasvir…………………...... 30mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    088251
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Aspin Pharma</div>
+    <div class="text-sm text-gray-500">DML: 000045</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>5,549.14</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    23 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Arbi-A 100+5mg Tablet</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Each film coated tablet contains:Irbesartan ….. 100mg Amlodipine (as besylate) …….. 5mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    117982
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">PHARMEVO (PVT) LTD.</div>
+    <div class="text-sm text-gray-500">DML: 000504</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>880.67</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    01 Aug, 2025
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Savera Tablets 400mg</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Sofosbuvir400mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    080798
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Ferozsons Laboratories Limited</div>
+    <div class="text-sm text-gray-500">DML: 000038</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>11,704.67</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    22 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Telmikyt-A Tablet 80mg + 5mg</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Telmisartan + Amlodipine as Besylate</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    112701
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">High-Q Pharmaceuticals</div>
+    <div class="text-sm text-gray-500">DML: 000597</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>1,865.79</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    18 Aug, 2025
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">DasavirTablet  90mg</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Each film coated tablet contains:Daclatasvir dihydrochloride eq. toDaclatasvir  ........................... 90mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    094796
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Aspin Pharma</div>
+    <div class="text-sm text-gray-500">DML: 000045</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>13,533.95</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    23 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">CO-TIOCARDIS TABLET 80MG/25MG</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Each Bilayered Tablet Contains:HYDROCHLORTHIAZIDE  25MGTELMISARTAN  80MG</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    098770
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">Atco Laboratories Limited</div>
+    <div class="text-sm text-gray-500">DML: 000188</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>2,164.77</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    23 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Sofopas Tablets 90mg+400mg</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Ledipasvir+Sofosbuvir90mg+400mg</div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    082274
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">M/s. Genix Pharma (Pvt) Ltd.</div>
+    <div class="text-sm text-gray-500">DML: 000351</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>58,642.98</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    23 Jul, 2026
+    </td>
+    </tr>
+    <tr class="hover:bg-emerald-50">
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="flex items-top">
+    <div class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center
+    bg-emerald-100">
+    <i class="fas fa-pills
+    text-emerald-600"></i>
+    </div>
+    <div class="ml-4">
+    <div class="text-sm font-medium text-gray-900">Arimidex 1mg</div>
+    <div class="max-w-[200px] text-sm text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap hover:whitespace-normal hover:overflow-visible">Each film tablet contains: Anastrozole …………. 1mg   </div>
+    </div>
+    </div>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900">
+    021148
+    </td>
+    <td class="px-6 py-4 min-w-[300px]">
+    <div class="text-sm text-gray-900">AstraZeneca Pharmaceuticals Pakistan Private Limited</div>
+    <div class="text-sm text-gray-500">DSL: 290</div>
+    </td>
+    <td class="px-6 py-4 mx-auto text-center whitespace-nowrap">
+    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
+    bg-emerald-100 text-emerald-800">
+    Essential Drugs
+    </span>
+    </td>
+    <td class="px-6 py-4 text-center whitespace-nowrap text-sm text-gray-500">
+    28&#039;s
+    </td>
+    <td class="min-w-[150px] px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-medium text-right">
+    <span class="flex items-center justify-between">
+    <span>Rs</span>
+    <span>13,784.94</span>
+    </span>
+    </td>
+    <td class="min-w-[180px] text-center py-4 whitespace-nowrap text-sm text-gray-500">
+    19 Aug, 2026
+    </td>
+    </tr>
+    </tbody>
+    </table>
+    </div>
+    <div class="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6">
+    <!-- Mobile only -->
+    <div class="flex-1 flex justify-between sm:hidden">
+    <a
+    href="https://e.dra.gov.pk/public/price?page=556"
+    class="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 "
+    >
+    Previous
+    </a>
+    <a
+    href="https://e.dra.gov.pk/public/price?page=558"
+    class="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 "
+    >
+    Next
+    </a>
+    </div>
+    <!-- Desktop -->
+    <div class="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+    <div>
+    <p class="text-sm text-gray-700">
+    Showing page
+    <span class="font-medium">557</span>
+    of
+    <span class="font-medium">1114</span>
+    </p>
+    </div>
+    <div>
+    <nav class="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
+    <a
+    href="https://e.dra.gov.pk/public/price?page=556"
+    class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 "
+    >
+    <span class="sr-only">Previous</span>
+    <i class="fas fa-chevron-left"></i>
+    </a>
+    <a href="https://e.dra.gov.pk/public/price?page=1"
+    class="bg-white border-gray-300 text-gray-500 hover:bg-gray-50 inline-flex items-center px-4 py-2 border text-sm font-medium">
+    1
+    </a>
+    <span class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700">...</span>
+    <a href="https://e.dra.gov.pk/public/price?page=555"
+    class="bg-white border-gray-300 text-gray-500 hover:bg-gray-100
+    relative inline-flex items-center px-4 py-2 border text-sm font-medium">
+    555
+    </a>
+    <a href="https://e.dra.gov.pk/public/price?page=556"
+    class="bg-white border-gray-300 text-gray-500 hover:bg-gray-100
+    relative inline-flex items-center px-4 py-2 border text-sm font-medium">
+    556
+    </a>
+    <a href="https://e.dra.gov.pk/public/price?page=557"
+    class="z-10 bg-zinc-500 border-zinc-500 text-zinc-50
+    relative inline-flex items-center px-4 py-2 border text-sm font-medium">
+    557
+    </a>
+    <a href="https://e.dra.gov.pk/public/price?page=558"
+    class="bg-white border-gray-300 text-gray-500 hover:bg-gray-100
+    relative inline-flex items-center px-4 py-2 border text-sm font-medium">
+    558
+    </a>
+    <a href="https://e.dra.gov.pk/public/price?page=559"
+    class="bg-white border-gray-300 text-gray-500 hover:bg-gray-100
+    relative inline-flex items-center px-4 py-2 border text-sm font-medium">
+    559
+    </a>
+    <span class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700">...</span>
+    <a href="https://e.dra.gov.pk/public/price?page=1114"
+    class="bg-white border-gray-300 text-gray-500 hover:bg-gray-50 inline-flex items-center px-4 py-2 border text-sm font-medium">
+    1114
+    </a>
+    <a
+    href="https://e.dra.gov.pk/public/price?page=558"
+    class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 "
+    >
+    <span class="sr-only">Next</span>
+    <i class="fas fa-chevron-right"></i>
+    </a>
+    </nav>
+    </div>
+    </div>
+    </div>
+    </div>
+</main>
+<!-- Footer -->
+<footer class="relative bg-emerald-900 dark:bg-gradient-overlay text-white mt-12 w-full overflow-hidden">
+    <div class="absolute inset-0 bg-[url('https://e.dra.gov.pk/images/eservices/pattern.png')] bg-contain bg-center md:bg-left-bottom md:bg-repeat-y dark:bg-cover dark:bg-no-repeat dark:bg-gradient-overlay opacity-40 dark:opacity-100 pointer-events-none z-0"></div>
+    <div class="relative z-10 max-w-7xl md:max-w-[80%] mx-auto px-4 py-8">
+    <div class="grid grid-cols-1 md:grid-cols-10 gap-8">
+    <div class="col-span-1 md:col-span-3">
+    <h4 class="text-lg font-bold mb-4">Contact Us</h4>
+    <p class="mb-2">Drug Regulatory Authority of Pakistan</p>
+    <p class="mb-2">Prime Minister’s National Health Complex Park Road, Chak Shahzad, Islamabad</p>
+    <p>Toll Free: 0800-03727</p>
+    <img src="https://e.dra.gov.pk/images/eservices/logo-dark.png" alt="DRAP Logo" class="hidden md:block h-32 mt-10">
+    </div>
+    <div class="col-span-1 md:col-span-7">
+    <h4 class="text-lg font-bold mb-4">Field Offices</h4>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div>
+    <h4 class="text-lg font-semibold mb-4">Karachi</h4>
+    <p class="mb-1">2nd Floor, USAID Building, No 1V Block “B” Sindh Muslim Cooperative Housing Society, Karachi</p>
+    <p>Phone: +92-21-34390712, 13</p>
+    </div>
+    <div>
+    <h4 class="text-lg font-semibold mb-4">Peshawar</h4>
+    <p class="mb-2">1st Floor, Benevolent Fund Building Saddar Road, Peshawar</p>
+    <p>Phone: +92-91-9211749, 9212484</p>
+    </div>
+    <div>
+    <h4 class="text-lg font-semibold mb-4">Lahore</h4>
+    <p class="mb-2">6-BirdWood Road, Lahore</p>
+    <p>Phone: +92-42-99203335</p>
+    </div>
+    <div>
+    <h4 class="text-lg font-semibold mb-4">Quetta</h4>
+    <p class="mb-1">Bungalow No.10-E, Afzal Bungalows,</p>
+    <p class="mb-2">Opposite S.S.P Traffic Office, Spinny Road Quetta</p>
+    <p>Phone: +92-81-2443926</p>
+    </div>
+    <div>
+    <h4 class="text-lg font-semibold mb-4">Central Drugs Laboratory Karachi</h4>
+    <p class="mb-2">4-B, Block B, Sindhi Muslim Cooperative Housing Society, Karachi</p>
+    <p>Phone: +92-21-34392159, 92-21-34382979</p>
+    </div>
+    <div>
+    <h4 class="text-lg font-semibold mb-4">NCLB, Islamabad</h4>
+    <p class="mb-1">Prime Minister’s National Health Complex</p>
+    <p class="mb-2">Park Road, Chak Shahzad, Islamabad</p>
+    <p>Phone: +92-51-9255263</p>
+    </div>
+    </div>
+    </div>
+    </div>
+    <div class="border-t border-emerald-200/10 mt-8 pt-6 text-center text-sm">
+    <p>© 2026 Drug Regulatory Authority Pakistan. All rights reserved.</p>
+    </div>
+    </div>
+</footer>
+</body>
+</html>

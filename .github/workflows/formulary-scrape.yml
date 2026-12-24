@@ -1,0 +1,122 @@
+name: PK Formulary Scrape (DRAP)
+
+# Fetches public source data for the formulary. Started by hand only (Actions > this
+# workflow > Run workflow). It has no schedule, no push or pull-request trigger, never
+# runs on main and opens no pull request.
+#
+# probe / full  The DRAP PharmaPrice Index, politely and one request at a time. Commits
+#               nothing. A full run uploads one file as a run artifact: the parsed index,
+#               which scripts/scrape_pk_formulary.py build reads from
+#               data/formulary/drap_price_index_snapshot.jsonl.gz.
+# fda_ndc       The openFDA NDC bulk file, for the cross-market brand collision audit.
+#               The bulk file is read and thrown away. One small file is committed to the
+#               branch the run was started on: the NDC rows whose brand name is a formulary
+#               brand name (data/formulary/fda_ndc_brand_matches.json.gz).
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "probe = a few DRAP pages as a health check, full = whole DRAP index, fda_ndc = FDA rows for the collision audit"
+        required: true
+        default: "probe"
+        type: choice
+        options: [probe, full, fda_ndc]
+      pages:
+        description: "full mode only: page range to fetch, for example 400-700 (empty = all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: formulary-scrape
+  cancel-in-progress: false
+
+jobs:
+  fda_ndc:
+    if: github.ref != 'refs/heads/main' && github.event.inputs.mode == 'fda_ndc'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # this job only: it commits the one extract file named below
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Read the NDC bulk file and keep the rows that share a name with a formulary brand
+        run: python scripts/audit_cross_market_collisions.py extract --download
+
+      - name: Commit the extract (one small file; the bulk file is not kept)
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/formulary/fda_ndc_brand_matches.json.gz
+          if git diff --cached --quiet; then
+            echo "The extract is unchanged; nothing to commit."
+          else
+            git commit -m "data(formulary): openFDA NDC rows that share a name with a formulary brand"
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi
+
+  scrape:
+    if: github.ref != 'refs/heads/main' && github.event.inputs.mode != 'fda_ndc'
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Resolve mode
+        id: mode
+        env:
+          MODE: ${{ github.event.inputs.mode }}
+        run: |
+          case "$MODE" in probe|full) ;; *) echo "unknown mode: $MODE"; exit 1 ;; esac
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+
+      - name: Probe (a few pages, parsed and thrown away, to check the source and the parser)
+        if: steps.mode.outputs.mode == 'probe'
+        run: |
+          python scripts/scrape_pk_formulary.py fetch --pages "1,2,557,last" --delay 2
+          python scripts/scrape_pk_formulary.py parse --snapshot "$RUNNER_TEMP/probe_snapshot.jsonl.gz"
+
+      - name: Full scrape (cache stays out of git; only the record snapshot is kept)
+        if: steps.mode.outputs.mode == 'full'
+        env:
+          PAGES: ${{ github.event.inputs.pages }}
+        run: |
+          RANGE="$(printf '%s' "$PAGES" | tr -d '[:space:]')"
+          case "$RANGE" in ''|*[!0-9,-]*) RANGE="all" ;; esac
+          STATUS=0
+          python scripts/scrape_pk_formulary.py fetch --pages "$RANGE" --delay 1 || STATUS=$?
+          # Whatever was fetched is parsed and uploaded, so a stopped crawl still leaves what it read.
+          python scripts/scrape_pk_formulary.py parse
+          echo "fetch_status=$STATUS" >> "$GITHUB_ENV"
+
+      - name: Upload the parsed snapshot (an artifact of this run; nothing is committed)
+        if: steps.mode.outputs.mode == 'full'
+        uses: actions/upload-artifact@v4
+        with:
+          name: drap-price-index-snapshot
+          path: data/formulary/drap_price_index_snapshot.jsonl.gz
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Report a stopped crawl
+        if: env.fetch_status != '' && env.fetch_status != '0'
+        run: |
+          echo "The crawl stopped early (exit ${{ env.fetch_status }}); the partial snapshot was uploaded."
+          exit 1

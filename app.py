@@ -2,7 +2,8 @@
 ClinGuard — Neuro-Symbolic Clinical Medication Safety Suite (v3.3 UI)
 =====================================================================
 Desktop & Mobile / Android-WebView optimized Streamlit application powered by:
-  - Stage A: Deterministic Pre-Screen (190-brand / 66-FDC Pakistani formulary +
+  - Stage A: Deterministic Pre-Screen (Pakistani formulary: 190 physician-benchmarked core brands
+    plus DRAP-listed market brands, counts read from the data file +
              Missing-Lab Calibrated Abstention Gate + Conflict Detection)
   - Stage B: Universal Clinical Hazard & Contraindication Engine (11 clinical hazard rules,
              10 drug classes, temporal lab parsing, hidden therapeutic duplication detection)
@@ -39,6 +40,8 @@ from src.rewards.clinical_safety_v2 import (
 from src.rewards.pk_brands import (
     PK_BRAND_DB,
     _normalize_for_match,
+    find_cross_market_collisions,
+    formulary_counts,
     resolve_pakistani_brands,
 )
 
@@ -82,6 +85,9 @@ except ImportError:
     def validate_grounded_medication_orders(valid_actions: list[dict], patient_context: str, clinical_request: str) -> list[str]:
         return []
 
+# Imported outright: without it a brand whose molecule has no rules would read as fully checked.
+from src.inference.clinguard_runtime import RULE_GAP_TAG, verified_brand_rule_gaps
+
 try:
     from src.rewards.clinical_safety_v3 import build_formulary_grounding_block
 except ImportError:
@@ -102,7 +108,7 @@ except ImportError:
 # Imported outright: a missing rule module must stop the app, not quietly switch its rules off.
 from src.rewards.clinical_safety_v3_4 import _is_imaging_target, evaluate_order_set_v3_4
 
-APP_VERSION = "v3.4"
+APP_VERSION = "v3.5"
 HF_WEIGHTS_URL = "https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3.3c-lora"
 HF_V32_WEIGHTS_URL = "https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3-2-sft-lora"
 GITHUB_REPO_URL = "https://github.com/Ahmadani024/clinguard-rl"
@@ -791,6 +797,53 @@ MISSING_LAB_LABELS = {
 # ==============================================================================
 # PURE CLINICAL AUDIT & FORMATTING HELPERS (100% UNIT-TESTABLE)
 # ==============================================================================
+FORMULARY_COUNTS = formulary_counts()
+FORMULARY_SCOPE_NOTE = (
+    f"{FORMULARY_COUNTS['baseline_brands']} physician-benchmarked core brands + "
+    f"{FORMULARY_COUNTS['expanded_brands']:,} DRAP-listed market brands"
+)
+
+
+def off_formulary_detail(target: str) -> str:
+    """What the allowlist card says about one order (HTML, already escaped)."""
+    resolved = resolve_pakistani_brands(target)
+    safe_target = html.escape(target)
+    if resolved["detected_brands"] and not resolved["verification_required"]:
+        known = ", ".join(b["brand"] for b in resolved["detected_brands"])
+        return (
+            f"<code>{safe_target}</code> names a formulary brand ({html.escape(known)}) next to a word that matched neither "
+            f"the {FORMULARY_COUNTS['brands']:,}-brand Pakistani formulary nor the hospital allowlist — verify the whole order."
+        )
+    return (
+        f"<code>{safe_target}</code> did not match the {FORMULARY_COUNTS['brands']:,}-brand Pakistani formulary "
+        "or hospital allowlist — verify spelling and clinical indication."
+    )
+
+
+def collect_brand_cautions(valid_actions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Cross-market name collisions (Lovenox, Atrovent, Epivir) on any medication line, ordered or held."""
+    found: list[dict[str, Any]] = []
+    for act in valid_actions:
+        if act.get("action") not in ("place_medication_order", "hold_medication"):
+            continue
+        target = str(act.get("target", "")).strip()
+        for hit in find_cross_market_collisions(target):
+            entry = {"target": target, **hit}
+            if entry not in found:
+                found.append(entry)
+    return found
+
+
+def rule_gap_line(note: str) -> str:
+    """Plain wording of one ``verified_brand_without_clinguard_rules`` note."""
+    molecules = note.rsplit("::", 1)[-1]
+    names = ", ".join(m.strip().title() for m in molecules.split(","))
+    return (
+        f"Verified DRAP brand. ClinGuard has no safety rules for {names}, "
+        "so only the brand and its composition were checked."
+    )
+
+
 def detect_allergy_conflict(patient_context: str, placed_text: str) -> bool:
     """Detects contradictory allergy notes (e.g., NKDA alongside prior penicillin reaction) when beta-lactam ordered."""
     low_ctx = (patient_context or "").lower()
@@ -838,6 +891,10 @@ def run_unified_clinical_audit(
 
     # Stage C: Dual-gate hospital order allowlist + parenthetical alias check (flags invented/off-formulary meds)
     allowlist_flags = validate_grounded_medication_orders(placed_actions, patient_context, "") if placed_actions else []
+    # A name that is one drug in Pakistan and another abroad always asks which is meant.
+    brand_cautions = collect_brand_cautions(valid_actions)
+    # Not a caution: exact formulary brands whose molecule no ClinGuard rule covers.
+    info_notes = verified_brand_rule_gaps(placed_actions) if placed_actions else []
 
     # Priority: incomplete -> abstain on allergy conflict -> blocked -> abstain_missing_data -> caution -> passed
     raw_status = base_res["audit_status"]
@@ -853,19 +910,32 @@ def run_unified_clinical_audit(
         unified_status = "blocked"
     elif missing_labs or raw_status == "abstain_missing_data":
         unified_status = "abstain_missing_data"
-    elif raw_status == "caution" or allowlist_flags:
+    elif raw_status == "caution" or allowlist_flags or brand_cautions:
         unified_status = "caution"
     else:
         unified_status = "passed"
 
     dedup_findings = consolidate_findings(v34_violations, allowlist_flags, missing_labs, allergy_conflict)
-    order_cards = build_per_order_cards(
-        valid_actions=valid_actions,
-        violations=v34_violations,
-        allowlist_flags=allowlist_flags,
-        missing_labs=missing_labs,
-        allergy_conflict=allergy_conflict,
-        cautions=cautions,
+    for hit in brand_cautions:
+        finding = {
+            "severity": "LOOK-ALIKE NAME",
+            "css": "caution",
+            "title": "Cross-Market Brand Collision",
+            "detail": html.escape(hit["caution"]),
+        }
+        if finding not in dedup_findings:
+            dedup_findings.append(finding)
+    order_cards = annotate_order_cards(
+        build_per_order_cards(
+            valid_actions=valid_actions,
+            violations=v34_violations,
+            allowlist_flags=allowlist_flags,
+            missing_labs=missing_labs,
+            allergy_conflict=allergy_conflict,
+            cautions=cautions,
+        ),
+        brand_cautions,
+        info_notes,
     )
 
     mol_counts: dict[str, int] = {}
@@ -891,11 +961,44 @@ def run_unified_clinical_audit(
         "missing_critical_labs": missing_labs,
         "allergy_conflict": allergy_conflict,
         "allowlist_flags": allowlist_flags,
+        "brand_cautions": brand_cautions,
+        "info_notes": info_notes,
         "dedup_findings": dedup_findings,
         "order_cards": order_cards,
         "duplicate_molecules": sorted(duplicate_molecules),
         "guidance_items": guidance_items,
     }
+
+
+def annotate_order_cards(
+    cards: list[dict[str, Any]],
+    brand_cautions: list[dict[str, Any]],
+    info_notes: list[str],
+) -> list[dict[str, Any]]:
+    """Adds the two formulary notes to the per-order cards.
+
+    A cross-market collision turns an otherwise clear (or held) card into CAUTION with the
+    collision text; a card that already stops or pauses the order keeps its badge and carries
+    the text in its details. A rule-gap note never changes a badge: it replaces the
+    "safe to proceed" line of a clear card with what was and was not checked.
+    """
+    lasa: dict[str, str] = {}
+    for hit in brand_cautions:  # one line may name two such brands: show every caution
+        seen = lasa.get(hit["target"], "")
+        if hit["caution"] not in seen:
+            lasa[hit["target"]] = f"{seen} {hit['caution']}".strip()
+    gaps = {note[len(RULE_GAP_TAG) + 1:].rsplit("::", 1)[0]: rule_gap_line(note) for note in info_notes}
+    for card in cards:
+        target = card["target"]
+        if target in lasa:
+            card["lasa"] = lasa[target]
+            if card["css"] in ("approved", "hold"):
+                card.update(badge="CAUTION", css="caution", action_line=lasa[target])
+        if target in gaps:
+            card["info"] = gaps[target]
+            if card["css"] == "approved":
+                card["action_line"] = gaps[target]
+    return cards
 
 
 def consolidate_findings(
@@ -1069,7 +1172,7 @@ def consolidate_findings(
             "severity": "UNVERIFIED DRUG",
             "css": "caution",
             "title": "Off-Formulary / Unverified Medication",
-            "detail": f"<code>{html.escape(target)}</code> did not match the 190-brand Pakistani formulary or hospital allowlist—verify spelling and clinical indication.",
+            "detail": off_formulary_detail(target),
         })
 
     return findings
@@ -1528,6 +1631,10 @@ def build_clinical_note(patient_context: str, result: dict, actions: list[dict])
         lines.append("Violations: " + "; ".join(result["violations"]))
     if result.get("allowlist_flags"):
         lines.append("Off-Formulary Flags: " + "; ".join(result["allowlist_flags"]))
+    for hit in result.get("brand_cautions", []):
+        lines.append("Brand Name Caution: " + hit["caution"])
+    for note in result.get("info_notes", []):
+        lines.append("Note: " + note.rsplit("::", 1)[0][len(RULE_GAP_TAG) + 1:] + " - " + rule_gap_line(note))
     if result.get("rescue_hint"):
         lines.append("Clinical Guidance: " + result["rescue_hint"])
     return "\n".join(lines)
@@ -1609,8 +1716,10 @@ def _on_preset_change() -> None:
 # ==============================================================================
 # SIDEBAR — PRIVACY CONTROLS, FORMULARY STATS & SESSION AUDIT TRAIL
 # ==============================================================================
-fdc_total = sum(1 for v in PK_BRAND_DB.values() if v["is_fdc"])
-mfr_total = len({v["manufacturer"] for v in PK_BRAND_DB.values()})
+fdc_total = FORMULARY_COUNTS["fdc"]
+LOOKUP_CARD_PAGE = 50
+LOOKUP_TABLE_PAGE = 500
+mfr_total = FORMULARY_COUNTS["manufacturers"]
 
 with st.sidebar:
     st.markdown("### Privacy & OCR Settings")
@@ -1642,8 +1751,9 @@ with st.sidebar:
     st.divider()
     st.markdown("### Engine Coverage")
     s1, s2 = st.columns(2)
-    s1.metric("PK Brands", len(PK_BRAND_DB))
-    s2.metric("Hidden FDCs", fdc_total)
+    s1.metric("PK Brands", f"{len(PK_BRAND_DB):,}")
+    s2.metric("Hidden FDCs", f"{fdc_total:,}")
+    st.caption(FORMULARY_SCOPE_NOTE)
     s3, s4 = st.columns(2)
     s3.metric("Safety Gates", "3-Stage")
     s4.metric("Drug Classes", len(DRUG_CLASSES))
@@ -1681,7 +1791,8 @@ with hdr_left:
 with hdr_right, st.popover("Evidence & Info", icon=":material/info:", width="stretch"):
     st.markdown("**ClinGuard v3.4 Clinical Safety Engine**")
     st.caption(
-        f"No third-party AI calls. Runs on this app's server against {len(PK_BRAND_DB)} Pakistani brands ({fdc_total} hidden FDCs), "
+        f"No third-party AI calls. Runs on this app's server against {len(PK_BRAND_DB):,} Pakistani brands ({fdc_total:,} hidden FDCs: "
+        f"{FORMULARY_SCOPE_NOTE}; Study 2 was run on the 190-brand core), "
         "universal clinical contraindications, v3.4 route/renal/substitution checks, and a 113-term hospital order allowlist."
     )
     st.markdown(
@@ -1953,6 +2064,9 @@ with tab_audit:
                         ) + "If that is wrong, this order would be stopped."
                         if result["allowlist_flags"]:
                             v_summary += " An unverified drug name also needs checking."
+                    elif result.get("brand_cautions") and not result["allowlist_flags"]:
+                        v_title = "Confirm which drug is meant"
+                        v_summary = result["brand_cautions"][0]["caution"]
                     else:
                         v_title = "Confirm unverified medication"
                         v_summary = "No contraindicated drug class fired, but an off-formulary or unverified drug name requires confirmation."
@@ -2001,6 +2115,19 @@ with tab_audit:
                             if card.get("brands"):
                                 st.markdown('<div class="cg-eyebrow">Pakistani brand breakdown</div>', unsafe_allow_html=True)
                                 st.markdown(render_brand_xray_cards(card["brands"], dup_set), unsafe_allow_html=True)
+
+                            if card.get("lasa"):
+                                st.markdown(
+                                    '<div class="cg-eyebrow">Look-alike brand name</div>'
+                                    f'<div class="cg-rule-item">{html.escape(card["lasa"])}</div>',
+                                    unsafe_allow_html=True,
+                                )
+                            if card.get("info"):
+                                st.markdown(
+                                    '<div class="cg-eyebrow">Scope of this check</div>'
+                                    f'<div class="cg-rule-item">{html.escape(card["info"])}</div>',
+                                    unsafe_allow_html=True,
+                                )
 
                             if card.get("cautions"):
                                 st.markdown(
@@ -2054,7 +2181,7 @@ with tab_audit:
                                 else:
                                     rule_items.append(
                                         f'<div class="cg-rule-item"><strong>Off-formulary order</strong> — '
-                                        f'<code>{html.escape(tgt)}</code> not found in 190-brand or 113-term allowlist.</div>'
+                                        f'{off_formulary_detail(tgt)}</div>'
                                     )
 
                             if rule_items:
@@ -2226,12 +2353,12 @@ with tab_audit:
             )
 
 # ==============================================================================
-# TAB 2: DRUG LOOKUP (190 PAKISTANI BRANDS + COLLAPSIBLE DUPLICATION RADAR)
+# TAB 2: DRUG LOOKUP (PAKISTANI BRANDS + COLLAPSIBLE DUPLICATION RADAR)
 # ==============================================================================
 with tab_formulary:
     with st.container(border=True, key="bento_lookup"):
         st.markdown(
-            f'<div class="cg-card-title">Pakistani Formulary Lookup ({len(PK_BRAND_DB)} brands · {fdc_total} FDCs)</div>',
+            f'<div class="cg-card-title">Pakistani Formulary Lookup ({len(PK_BRAND_DB):,} brands · {fdc_total:,} FDCs)</div>',
             unsafe_allow_html=True,
         )
         f1, f2, f3, f4 = st.columns([2.0, 1.1, 1.0, 0.9], vertical_alignment="bottom")
@@ -2283,7 +2410,9 @@ with tab_formulary:
         })
 
     v_left, v_right = st.columns([2.0, 1.0], vertical_alignment="center")
-    v_left.caption(f"Showing {len(filtered_brands)} of {len(PK_BRAND_DB)} verified entries across {mfr_total} manufacturers")
+    v_left.caption(
+        f"{len(filtered_brands):,} of {len(PK_BRAND_DB):,} entries match across {mfr_total:,} manufacturers ({FORMULARY_SCOPE_NOTE})"
+    )
     with v_right:
         view_mode = st.segmented_control(
             "Directory display",
@@ -2292,10 +2421,16 @@ with tab_formulary:
             label_visibility="collapsed",
         )
 
+    # Thousands of brands: never render them all. Cards come 50 at a time, the table 500.
+    filter_signature = (search_term.strip().lower(), selected_mfr, selected_cat, fdc_only, view_mode)
+    if st.session_state.get("lookup_filter_signature") != filter_signature:
+        st.session_state["lookup_filter_signature"] = filter_signature
+        st.session_state["lookup_pages"] = 1
+    page_size = LOOKUP_CARD_PAGE if view_mode == "Cards" else LOOKUP_TABLE_PAGE
+    shown = min(len(filtered_brands), page_size * st.session_state.get("lookup_pages", 1))
+    visible_brands = filtered_brands[:shown]
     if view_mode == "Cards":
-        st.markdown(render_brand_xray_cards(filtered_brands[:48]), unsafe_allow_html=True)
-        if len(filtered_brands) > 48:
-            st.caption(f"Showing first 48 cards — refine search above to narrow {len(filtered_brands)} matches.")
+        st.markdown(render_brand_xray_cards(visible_brands), unsafe_allow_html=True)
     else:
         table_rows = [
             {
@@ -2305,9 +2440,14 @@ with tab_formulary:
                 "FDC": "Yes" if b["is_fdc"] else "No",
                 "Manufacturer": b["manufacturer"],
             }
-            for b in filtered_brands
+            for b in visible_brands
         ]
         st.dataframe(pd.DataFrame(table_rows), width="stretch", hide_index=True)
+    if shown < len(filtered_brands):
+        st.caption(f"Showing {shown:,} of {len(filtered_brands):,} matches. Refine the search, or load more.")
+        if st.button(f"Show {min(page_size, len(filtered_brands) - shown):,} more", key="lookup_show_more"):
+            st.session_state["lookup_pages"] = st.session_state.get("lookup_pages", 1) + 1
+            st.rerun()
 
 # ==============================================================================
 # TAB 3: VALIDATION (SECONDARY RESEARCH DRAWER — BENCHMARKS & ARCHITECTURE)
@@ -2438,7 +2578,7 @@ with tab_validation:
                     <span class="cg-pipe-num">Stage A · Pre-Screen</span>
                     <div class="cg-pipe-title">Formulary X-Ray &amp; Abstention</div>
                     <div class="cg-pipe-desc">
-                        Deterministically resolves 190 Pakistani trade brands (66 hidden FDCs) into exact active molecules and pauses high-risk orders whenever baseline labs (eGFR/Cr, K+, INR/Hb) are missing or allergy records conflict.
+                        Deterministically resolves __BRANDS__ Pakistani trade brands (__FDCS__ hidden FDCs; __SCOPE__) into exact active molecules and pauses high-risk orders whenever baseline labs (eGFR/Cr, K+, INR/Hb) are missing or allergy records conflict.
                     </div>
                 </div>
                 <div class="cg-pipe-card">
@@ -2452,11 +2592,13 @@ with tab_validation:
                     <span class="cg-pipe-num">Stage C · Allowlist</span>
                     <div class="cg-pipe-title">113-Term Hospital Allowlist</div>
                     <div class="cg-pipe-desc">
-                        Audits placed medications and parenthetical drug aliases against the 190-brand formulary and 113-term inpatient allowlist to flag off-formulary or invented drugs before release.
+                        Audits placed medications and parenthetical drug aliases against the __BRANDS__-brand formulary and 113-term inpatient allowlist to flag off-formulary or invented drugs before release. A market brand whose molecules the rules do not cover still asks for verification.
                     </div>
                 </div>
             </div>
-            """,
+            """.replace("__BRANDS__", f"{len(PK_BRAND_DB):,}")
+            .replace("__FDCS__", f"{fdc_total:,}")
+            .replace("__SCOPE__", FORMULARY_SCOPE_NOTE),
             unsafe_allow_html=True,
         )
 

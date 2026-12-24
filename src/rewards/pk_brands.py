@@ -1,221 +1,108 @@
+"""Pakistani brand-to-generic formulary: loader, exact matcher and near-miss matcher.
+
+The formulary itself lives in ``src/rewards/data/pk_brands.json`` (one source for
+Python, Streamlit and the Android asset ``pk_brands.js``). It holds
+
+* the 190 physician-benchmarked brands of v3.4.1, unchanged, and
+* brands taken from the DRAP PharmaPrice Index by ``scripts/scrape_pk_formulary.py``.
+  Their generics are read from the composition line DRAP prints; none is inferred
+  from a trade name. Provenance is in ``data/formulary/pk_brands_provenance.json``.
+
+Matching is built for thousands of brands: an exact token-window lookup and a
+delete-neighbourhood index for near misses, both mirrored in the Android page.
+"""
+from __future__ import annotations
+
+import json
 import re
 from functools import lru_cache
+from pathlib import Path
 
 from src.rewards.clinical_text import normalize_clinical_text
 
-# Verified Pakistani Pharmaceutical Brand-to-Generic Database (190 Verified Brands & 66 Hidden FDCs)
-# Cross-referenced against PharmEvo, Getz Pharma, Hilton, Highnoon, Sami, AGP, Searle,
-# Nabiqasim, Brookes, Wilsons, DrugInfoSys Pakistan, and PharmaPlus Pakistan (6th Ed., 2026) conventions.
+_DATA_FILE = Path(__file__).resolve().parent / "data" / "pk_brands.json"
+_KEY_RX = re.compile(r"[a-z0-9]+(?: [a-z0-9]+)*")
 
-PK_BRAND_DB = {
-    # ==================== METFORMIN & HIDDEN-METFORMIN FDCs ====================
-    "galvecta plus": {"generics": ["vildagliptin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "inosita plus xr": {"generics": ["sitagliptin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "inosita plus": {"generics": ["sitagliptin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "erli plus xr": {"generics": ["empagliflozin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "evopride plus": {"generics": ["glimepiride", "metformin"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "truglif met": {"generics": ["empagliflozin", "metformin"], "manufacturer": "AGP Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "diampa lxr": {"generics": ["empagliflozin", "linagliptin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "diampa-m xr": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "diampa-m": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "dafo m xr": {"generics": ["dapagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "dafo m": {"generics": ["dapagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "empoli plus": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Sami Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "itaglip plus": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Sami Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "xenglumet xr": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "xenglu met": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "xenglumet": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "sitaglumet xr": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "sitaglu met": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "tagipmet xr": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Highnoon Labs", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "tagipmet": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Highnoon Labs", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "voreta plus": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Scotmann", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "treviamet": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "janumet": {"generics": ["sitagliptin", "metformin"], "manufacturer": "MSD", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "velmetia": {"generics": ["sitagliptin", "metformin"], "manufacturer": "MSD / OBS", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "jardiance duo": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Boehringer Ingelheim", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "synjardy": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Boehringer Ingelheim", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "glucovance": {"generics": ["glibenclamide", "metformin"], "manufacturer": "Merck", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "amaryl m": {"generics": ["glimepiride", "metformin"], "manufacturer": "Sanofi", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "piofit plus": {"generics": ["pioglitazone", "metformin"], "manufacturer": "Schazoo Zaka", "is_fdc": True, "category": "Antidiabetic FDC"},
-    "glucophage": {"generics": ["metformin"], "manufacturer": "Merck", "is_fdc": False, "category": "Biguanide"},
-    "neodipar": {"generics": ["metformin"], "manufacturer": "Sanofi", "is_fdc": False, "category": "Biguanide"},
-    "neophage": {"generics": ["metformin"], "manufacturer": "Abbott", "is_fdc": False, "category": "Biguanide"},
-    "d-formin mr": {"generics": ["metformin"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "Biguanide"},
-    "diabescot xr": {"generics": ["metformin"], "manufacturer": "Scotmann", "is_fdc": False, "category": "Biguanide"},
-    "metphage": {"generics": ["metformin"], "manufacturer": "Efroze", "is_fdc": False, "category": "Biguanide"},
-    "susmet xr": {"generics": ["metformin"], "manufacturer": "Hilton Pharma", "is_fdc": False, "category": "Biguanide"},
-    "tabrophage": {"generics": ["metformin"], "manufacturer": "Tabros", "is_fdc": False, "category": "Biguanide"},
-    "metwil-xr": {"generics": ["metformin"], "manufacturer": "Wilsons", "is_fdc": False, "category": "Biguanide"},
-    "diamet": {"generics": ["metformin"], "manufacturer": "Nabiqasim", "is_fdc": False, "category": "Biguanide"},
 
-    # ==================== SAFE / MONOTHERAPY COUNTERPARTS ====================
-    "inosita": {"generics": ["sitagliptin"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "DPP-4 Inhibitor (Metformin-Free)"},
-    "galvecta": {"generics": ["vildagliptin"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "DPP-4 Inhibitor (Metformin-Free)"},
-    "trevia": {"generics": ["sitagliptin"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "DPP-4 Inhibitor (Metformin-Free)"},
-    "tagip": {"generics": ["sitagliptin"], "manufacturer": "Highnoon Labs", "is_fdc": False, "category": "DPP-4 Inhibitor (Metformin-Free)"},
-    "sofvasc": {"generics": ["amlodipine"], "manufacturer": "Wilsons", "is_fdc": False, "category": "Calcium Channel Blocker"},
-    "panadol": {"generics": ["paracetamol"], "manufacturer": "Haleon / GSK", "is_fdc": False, "category": "Non-NSAID Analgesic"},
-    "risek": {"generics": ["omeprazole"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "Proton Pump Inhibitor"},
-    "lipiget": {"generics": ["atorvastatin"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "Statin"},
-    "leflox": {"generics": ["levofloxacin"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "Fluoroquinolone Antibiotic"},
+def _load_formulary(path: Path = _DATA_FILE) -> tuple[dict, frozenset, dict, dict]:
+    """Read the formulary file. A malformed file stops the import: fail closed."""
+    with path.open(encoding="utf-8") as handle:
+        doc = json.load(handle)
+    brands = doc["brands"]
+    if not isinstance(brands, dict) or not brands:
+        raise ValueError(f"{path} holds no brands")
+    for name, meta in brands.items():
+        if name != name.lower().strip():
+            raise ValueError(f"brand key is not lower-case: {name!r}")
+        generics = meta.get("generics")
+        if not isinstance(generics, list) or not generics or not all(isinstance(g, str) and g for g in generics):
+            raise ValueError(f"brand {name!r} has no usable generics")
+        if not isinstance(meta.get("is_fdc"), bool):
+            raise TypeError(f"brand {name!r} has no is_fdc flag")
+        for field in ("manufacturer", "category"):
+            if not isinstance(meta.get(field), str):
+                raise TypeError(f"brand {name!r} has no {field}")
+    baseline = frozenset(doc.get("baseline_brands", ()))
+    missing = baseline - set(brands)
+    if missing:
+        raise ValueError(f"baseline brands missing from the formulary: {sorted(missing)[:5]}")
+    collisions = dict(doc.get("cross_market_collisions", {}))
+    for name, entry in collisions.items():
+        if name not in brands:
+            raise ValueError(f"cross-market collision {name!r} is not a formulary brand")
+        other = entry.get("pakistan", {})
+        if (
+            not other.get("generics")
+            or not str(entry.get("caution", "")).strip()
+            or entry.get("default_reading") not in ("international", "pakistan")
+        ):
+            raise ValueError(f"cross-market collision {name!r} is incomplete")
+        if entry["default_reading"] == "pakistan" and brands[name]["generics"] != list(other["generics"]):
+            raise ValueError(f"cross-market collision {name!r} does not match its formulary entry")
+        if entry.get("hazard_rules") not in (None, "both") or (
+            entry.get("hazard_rules") == "both" and not entry.get("international", {}).get("generics")
+        ):
+            raise ValueError(f"cross-market collision {name!r} has an unusable hazard_rules setting")
+        for reading in ("pakistan", "international"):
+            block = entry.get(reading, {})
+            if "route" in block and (
+                block["route"] not in ("oral", "inhaled")
+                or reading == entry["default_reading"]
+                or not block.get("generics")
+                or not isinstance(block.get("is_fdc"), bool)
+                or not all(isinstance(block.get(f), str) for f in ("manufacturer", "category"))
+            ):
+                raise ValueError(f"cross-market collision {name!r} has an unusable {reading} reading")
+    return brands, baseline, dict(doc.get("meta", {})), collisions
 
-    # ==================== SGLT2 INHIBITORS & SULFONYLUREAS ====================
-    "erli": {"generics": ["empagliflozin"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "SGLT2 Inhibitor"},
-    "dapwiz": {"generics": ["dapagliflozin"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "SGLT2 Inhibitor"},
-    "eglaro-s": {"generics": ["ertugliflozin", "sitagliptin"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "SGLT2/DPP4 FDC"},
-    "eglaro": {"generics": ["ertugliflozin"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "SGLT2 Inhibitor"},
-    "diampa": {"generics": ["empagliflozin"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "SGLT2 Inhibitor"},
-    "dafo": {"generics": ["dapagliflozin"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "SGLT2 Inhibitor"},
-    "empoli": {"generics": ["empagliflozin"], "manufacturer": "Sami Pharma", "is_fdc": False, "category": "SGLT2 Inhibitor"},
-    "xenglu": {"generics": ["empagliflozin"], "manufacturer": "Hilton Pharma", "is_fdc": False, "category": "SGLT2 Inhibitor"},
-    "diajard": {"generics": ["empagliflozin"], "manufacturer": "Highnoon Labs", "is_fdc": False, "category": "SGLT2 Inhibitor"},
-    "truglif": {"generics": ["empagliflozin"], "manufacturer": "AGP Pharma", "is_fdc": False, "category": "SGLT2 Inhibitor"},
-    "evopride": {"generics": ["glimepiride"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "Sulfonylurea"},
 
-    # ==================== PENICILLINS & BETA-LACTAMS ====================
-    "augmentin": {"generics": ["amoxicillin", "clavulanate", "penicillin"], "manufacturer": "GSK", "is_fdc": True, "category": "Penicillin / Beta-Lactam"},
-    "calamox": {"generics": ["amoxicillin", "clavulanate", "penicillin"], "manufacturer": "Bosch Pharma", "is_fdc": True, "category": "Penicillin / Beta-Lactam"},
-    "amclav": {"generics": ["amoxicillin", "clavulanate", "penicillin"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "Penicillin / Beta-Lactam"},
-    "amoxil": {"generics": ["amoxicillin", "penicillin"], "manufacturer": "GSK", "is_fdc": False, "category": "Penicillin / Beta-Lactam"},
-    "tazocin": {"generics": ["piperacillin", "tazobactam", "penicillin"], "manufacturer": "Pfizer", "is_fdc": True, "category": "Penicillin / Beta-Lactam"},
-    "tazosyn": {"generics": ["piperacillin", "tazobactam", "penicillin"], "manufacturer": "Bosch / Local", "is_fdc": True, "category": "Penicillin / Beta-Lactam"},
-    "pipzo": {"generics": ["piperacillin", "tazobactam", "penicillin"], "manufacturer": "Local", "is_fdc": True, "category": "Penicillin / Beta-Lactam"},
-
-    # ==================== NSAIDs & HIDDEN-NSAID FDCs ====================
-    "cytopan": {"generics": ["diclofenac", "misoprostol"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "NSAID + Misoprostol FDC"},
-    "anex": {"generics": ["naproxen"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "NSAID"},
-    "nise": {"generics": ["nimesulide", "nsaid"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "NSAID"},
-    "spedicam": {"generics": ["lornoxicam", "nsaid"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "NSAID"},
-    "arnil": {"generics": ["diclofenac"], "manufacturer": "Brookes Pharma", "is_fdc": False, "category": "NSAID"},
-    "phlogin": {"generics": ["diclofenac"], "manufacturer": "Brookes Pharma", "is_fdc": False, "category": "NSAID"},
-    "voren": {"generics": ["diclofenac"], "manufacturer": "Yung Shin / Local", "is_fdc": False, "category": "NSAID"},
-    "voltaren": {"generics": ["diclofenac"], "manufacturer": "Novartis", "is_fdc": False, "category": "NSAID"},
-    "dicloran": {"generics": ["diclofenac"], "manufacturer": "Sami Pharma", "is_fdc": False, "category": "NSAID"},
-    "caflam": {"generics": ["diclofenac"], "manufacturer": "Novartis", "is_fdc": False, "category": "NSAID"},
-    "toradol": {"generics": ["ketorolac"], "manufacturer": "Roche / Martin Dow", "is_fdc": False, "category": "NSAID"},
-    "ketorol": {"generics": ["ketorolac"], "manufacturer": "Local", "is_fdc": False, "category": "NSAID"},
-    "brufen": {"generics": ["ibuprofen"], "manufacturer": "Abbott", "is_fdc": False, "category": "NSAID"},
-    "arifen": {"generics": ["ibuprofen"], "manufacturer": "Local", "is_fdc": False, "category": "NSAID"},
-    "synflex": {"generics": ["naproxen"], "manufacturer": "Martin Dow", "is_fdc": False, "category": "NSAID"},
-    "naprosyn": {"generics": ["naproxen"], "manufacturer": "Martin Dow", "is_fdc": False, "category": "NSAID"},
-    "celbexx": {"generics": ["celecoxib"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "NSAID (COX-2)"},
-    "celebrex": {"generics": ["celecoxib"], "manufacturer": "Pfizer", "is_fdc": False, "category": "NSAID (COX-2)"},
-    "celart": {"generics": ["celecoxib"], "manufacturer": "Hilton Pharma", "is_fdc": False, "category": "NSAID (COX-2)"},
-    "moveryl": {"generics": ["celecoxib"], "manufacturer": "Sami Pharma", "is_fdc": False, "category": "NSAID (COX-2)"},
-    "rheuoxib": {"generics": ["celecoxib"], "manufacturer": "Highnoon Labs", "is_fdc": False, "category": "NSAID (COX-2)"},
-    "articoxib": {"generics": ["celecoxib"], "manufacturer": "Nabiqasim", "is_fdc": False, "category": "NSAID (COX-2)"},
-    "nuzib": {"generics": ["celecoxib"], "manufacturer": "Bosch Pharma", "is_fdc": False, "category": "NSAID (COX-2)"},
-    "mobic": {"generics": ["meloxicam"], "manufacturer": "Boehringer Ingelheim", "is_fdc": False, "category": "NSAID"},
-    "xobix": {"generics": ["meloxicam"], "manufacturer": "Local", "is_fdc": False, "category": "NSAID"},
-    "melfax": {"generics": ["meloxicam"], "manufacturer": "AGP Pharma", "is_fdc": False, "category": "NSAID"},
-    "melor": {"generics": ["meloxicam"], "manufacturer": "Sami Pharma", "is_fdc": False, "category": "NSAID"},
-    "loxatec": {"generics": ["meloxicam"], "manufacturer": "Martin Dow", "is_fdc": False, "category": "NSAID"},
-    "articam": {"generics": ["meloxicam"], "manufacturer": "Standpharm", "is_fdc": False, "category": "NSAID"},
-    "micam": {"generics": ["meloxicam"], "manufacturer": "Bosch Pharma", "is_fdc": False, "category": "NSAID"},
-    "brexin": {"generics": ["piroxicam"], "manufacturer": "Chiesi / Local", "is_fdc": False, "category": "NSAID"},
-    "ponstan": {"generics": ["mefenamic acid", "nsaid"], "manufacturer": "Pfizer", "is_fdc": False, "category": "NSAID"},
-
-    # ==================== ANTICOAGULANTS & ANTIPLATELETS ====================
-    "clexane": {"generics": ["enoxaparin"], "manufacturer": "Sanofi", "is_fdc": False, "category": "Anticoagulant (LMWH)"},
-    "lovenox": {"generics": ["enoxaparin"], "manufacturer": "Sanofi", "is_fdc": False, "category": "Anticoagulant (LMWH)"},
-    "enox": {"generics": ["enoxaparin"], "manufacturer": "Wilsons", "is_fdc": False, "category": "Anticoagulant (LMWH)"},
-    "oxaprin": {"generics": ["enoxaparin"], "manufacturer": "Werrick", "is_fdc": False, "category": "Anticoagulant (LMWH)"},
-    "prolongin": {"generics": ["enoxaparin"], "manufacturer": "Kurative Pak", "is_fdc": False, "category": "Anticoagulant (LMWH)"},
-    "xarelto": {"generics": ["rivaroxaban"], "manufacturer": "Bayer", "is_fdc": False, "category": "Anticoagulant (DOAC)"},
-    "rivaro": {"generics": ["rivaroxaban"], "manufacturer": "Local", "is_fdc": False, "category": "Anticoagulant (DOAC)"},
-    "eliquis": {"generics": ["apixaban"], "manufacturer": "Pfizer / BMS", "is_fdc": False, "category": "Anticoagulant (DOAC)"},
-    "apixaget": {"generics": ["apixaban"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "Anticoagulant (DOAC)"},
-    "cloxipa": {"generics": ["apixaban"], "manufacturer": "Nabiqasim", "is_fdc": False, "category": "Anticoagulant (DOAC)"},
-    "apixat": {"generics": ["apixaban"], "manufacturer": "Local", "is_fdc": False, "category": "Anticoagulant (DOAC)"},
-    "coumadin": {"generics": ["warfarin"], "manufacturer": "BMS / Local", "is_fdc": False, "category": "Anticoagulant (VKA)"},
-    "warfin": {"generics": ["warfarin"], "manufacturer": "Local", "is_fdc": False, "category": "Anticoagulant (VKA)"},
-    "anplag": {"generics": ["ticagrelor"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "Antiplatelet"},
-    "lowplat plus": {"generics": ["clopidogrel", "aspirin"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "Dual Antiplatelet FDC"},
-    "lowplat": {"generics": ["clopidogrel"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "Antiplatelet"},
-
-    # ==================== RAAS INHIBITORS & K-SPARING DIURETICS ====================
-    "avsar plus": {"generics": ["amlodipine", "valsartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "avsar": {"generics": ["amlodipine", "valsartan"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "arbi d": {"generics": ["irbesartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "arbi": {"generics": ["irbesartan"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "ARB"},
-    "diu-tansin": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "tansin ds": {"generics": ["losartan"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "ARB"},
-    "tansin": {"generics": ["losartan"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "ARB"},
-    "telsarta a": {"generics": ["amlodipine", "telmisartan"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "telsarta d": {"generics": ["telmisartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "telsarta": {"generics": ["telmisartan"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "ARB"},
-    "treatan d": {"generics": ["candesartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "treatan": {"generics": ["candesartan"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "ARB"},
-    "nuval-d": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "ramipace": {"generics": ["ramipril"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "ACE Inhibitor"},
-    "covam plus": {"generics": ["amlodipine", "valsartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "covam": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "cova-h": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "cova": {"generics": ["valsartan"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "ARB"},
-    "amstan": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "amazar": {"generics": ["amlodipine", "losartan"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "co-trupril": {"generics": ["lisinopril", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "advantec": {"generics": ["candesartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "advant": {"generics": ["candesartan"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "ARB"},
-    "atasart-h": {"generics": ["candesartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "atasart": {"generics": ["candesartan"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "ARB"},
-    "tasmi": {"generics": ["telmisartan"], "manufacturer": "Getz Pharma", "is_fdc": False, "category": "ARB"},
-    "exforge": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Novartis", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "co-diovan": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "Novartis", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "extor": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Searle", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "avcard": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Hilton Pharma", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "valtec am": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Tabros", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "co valtec": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "Tabros", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "sofvasc-v": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Wilsons", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "co-eziday": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "Werrick", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "eziday": {"generics": ["losartan"], "manufacturer": "Werrick", "is_fdc": False, "category": "ARB"},
-    "bepsar plus": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "Nabiqasim", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "bepsar": {"generics": ["losartan"], "manufacturer": "Nabiqasim", "is_fdc": False, "category": "ARB"},
-    "hyzaar": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "OBS", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "xavor-diu": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "Ferozsons", "is_fdc": True, "category": "RAAS Antihypertensive FDC"},
-    "cozaar": {"generics": ["losartan"], "manufacturer": "MSD / OBS", "is_fdc": False, "category": "ARB"},
-    "cresar": {"generics": ["telmisartan"], "manufacturer": "Tabros", "is_fdc": False, "category": "ARB"},
-    "telsan": {"generics": ["telmisartan"], "manufacturer": "Hilton Pharma", "is_fdc": False, "category": "ARB"},
-    "misar": {"generics": ["telmisartan"], "manufacturer": "Highnoon Labs", "is_fdc": False, "category": "ARB"},
-    "mictel": {"generics": ["telmisartan"], "manufacturer": "Bosch Pharma", "is_fdc": False, "category": "ARB"},
-    "zestril": {"generics": ["lisinopril"], "manufacturer": "ICI Pakistan", "is_fdc": False, "category": "ACE Inhibitor"},
-    "lispril": {"generics": ["lisinopril"], "manufacturer": "Werrick", "is_fdc": False, "category": "ACE Inhibitor"},
-    "corace": {"generics": ["lisinopril"], "manufacturer": "Bosch Pharma", "is_fdc": False, "category": "ACE Inhibitor"},
-    "ziscar": {"generics": ["lisinopril"], "manufacturer": "Tabros", "is_fdc": False, "category": "ACE Inhibitor"},
-    "lisna": {"generics": ["lisinopril"], "manufacturer": "Zafa", "is_fdc": False, "category": "ACE Inhibitor"},
-    "renitec": {"generics": ["enalapril"], "manufacturer": "MSD", "is_fdc": False, "category": "ACE Inhibitor"},
-    "aldactazide": {"generics": ["spironolactone", "hydrochlorothiazide"], "manufacturer": "Searle", "is_fdc": True, "category": "K-Sparing Diuretic FDC"},
-    "aldactone": {"generics": ["spironolactone"], "manufacturer": "Searle", "is_fdc": False, "category": "K-Sparing Diuretic"},
-    "spiro": {"generics": ["spironolactone"], "manufacturer": "Local", "is_fdc": False, "category": "K-Sparing Diuretic"},
-    "cara-spirolon": {"generics": ["spironolactone"], "manufacturer": "Caraway", "is_fdc": False, "category": "K-Sparing Diuretic"},
-
-    # ==================== DIGOXIN, LOOPS, BETA-BLOCKERS & QT AGENTS ====================
-    "lanoxin": {"generics": ["digoxin"], "manufacturer": "GSK / Aspen", "is_fdc": False, "category": "Cardiac Glycoside"},
-    "lasix": {"generics": ["furosemide"], "manufacturer": "Sanofi", "is_fdc": False, "category": "Loop Diuretic"},
-    "torsem": {"generics": ["torsemide"], "manufacturer": "Local", "is_fdc": False, "category": "Loop Diuretic"},
-    "coreg": {"generics": ["carvedilol"], "manufacturer": "GSK", "is_fdc": False, "category": "Beta-Blocker"},
-    "carveda": {"generics": ["carvedilol"], "manufacturer": "Ferozsons", "is_fdc": False, "category": "Beta-Blocker"},
-    "carlov": {"generics": ["carvedilol"], "manufacturer": "Hilton Pharma", "is_fdc": False, "category": "Beta-Blocker"},
-    "vedicar": {"generics": ["carvedilol"], "manufacturer": "Barrett Hodgson", "is_fdc": False, "category": "Beta-Blocker"},
-    "carpro": {"generics": ["carvedilol"], "manufacturer": "Nabiqasim", "is_fdc": False, "category": "Beta-Blocker"},
-    "hart": {"generics": ["carvedilol"], "manufacturer": "Macter", "is_fdc": False, "category": "Beta-Blocker"},
-    "inderal": {"generics": ["propranolol"], "manufacturer": "ICI Pakistan", "is_fdc": False, "category": "Beta-Blocker"},
-    "corgard": {"generics": ["nadolol"], "manufacturer": "Local", "is_fdc": False, "category": "Beta-Blocker"},
-    "byvas": {"generics": ["nebivolol"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "Beta-Blocker"},
-    "blokium": {"generics": ["atenolol"], "manufacturer": "Highnoon Labs", "is_fdc": False, "category": "Beta-Blocker"},
-    "zofran": {"generics": ["ondansetron"], "manufacturer": "GSK", "is_fdc": False, "category": "QT-Prolonging Antiemetic"},
-    "onden": {"generics": ["ondansetron"], "manufacturer": "Macter", "is_fdc": False, "category": "QT-Prolonging Antiemetic"},
-    "onderon sr": {"generics": ["ondansetron"], "manufacturer": "Wilsons", "is_fdc": False, "category": "QT-Prolonging Antiemetic"},
-    "oniron": {"generics": ["ondansetron"], "manufacturer": "Genome", "is_fdc": False, "category": "QT-Prolonging Antiemetic"},
-    "onset": {"generics": ["ondansetron"], "manufacturer": "Local", "is_fdc": False, "category": "QT-Prolonging Antiemetic"},
-    "ondan": {"generics": ["ondansetron"], "manufacturer": "Local", "is_fdc": False, "category": "QT-Prolonging Antiemetic"},
-    "estar": {"generics": ["escitalopram"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "SSRI (QT / Bleed Risk)"},
-    "evo kalm": {"generics": ["quetiapine"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "Antipsychotic (QT Risk)"},
-    "xilica": {"generics": ["pregabalin"], "manufacturer": "PharmEvo", "is_fdc": False, "category": "Renally Cleared Gabapentinoid"},
-}
+PK_BRAND_DB, PK_BASELINE_BRANDS, PK_FORMULARY_META, PK_BRAND_COLLISIONS = _load_formulary()
 
 PK_BRAND_MAP = {k: v["generics"] for k, v in PK_BRAND_DB.items()}
+
+
+def formulary_counts() -> dict:
+    """Counts for the UI, always computed from the loaded formulary."""
+    fdc = sum(1 for v in PK_BRAND_DB.values() if v["is_fdc"])
+    return {
+        "brands": len(PK_BRAND_DB),
+        "fdc": fdc,
+        "baseline_brands": len(PK_BASELINE_BRANDS),
+        "baseline_fdc": sum(1 for b in PK_BASELINE_BRANDS if PK_BRAND_DB[b]["is_fdc"]),
+        "expanded_brands": len(PK_BRAND_DB) - len(PK_BASELINE_BRANDS),
+        "manufacturers": len({v["manufacturer"] for v in PK_BRAND_DB.values()}),
+    }
+
+
+def baseline_generics() -> frozenset:
+    """Molecules of the 190 physician-benchmarked brands (class tag 'nsaid' left out).
+
+    The hospital allowlist gates are fed from these only, so adding market
+    brands never widens what an order by generic name may pass.
+    """
+    return frozenset(
+        g.lower() for b in PK_BASELINE_BRANDS for g in PK_BRAND_DB[b]["generics"] if g.lower() != "nsaid"
+    )
 
 
 def _normalize_for_match(text: str) -> str:
@@ -229,13 +116,25 @@ def _normalize_for_match(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[-/]+", " ", folded.lower())).strip()
 
 
-# Prepared once: every order is matched against all 190 brands, several times per audit.
-_NORM_BRANDS: dict[str, str] = {_normalize_for_match(b): b for b in PK_BRAND_DB}
-# Longest first, so "Galvecta Plus" is taken before "Galvecta".
-_BRAND_MATCHERS = [
-    (norm, re.compile(rf"(?<![a-z0-9]){re.escape(norm)}(?![a-z0-9])"), brand)
-    for norm, brand in sorted(_NORM_BRANDS.items(), key=lambda kv: len(kv[1]), reverse=True)
-]
+_WORD_RX = re.compile(r"[a-z0-9]+")
+_NEAR_TOKEN_RX = re.compile(r"[a-z0-9.]+")
+_NUMBER_RX = re.compile(r"[0-9.]+")
+_MAX_EDITS = 2
+
+_DOSE_UNITS = {
+    "mg", "mcg", "ug", "g", "gm", "ml", "l", "iu", "u", "units", "unit",
+    "meq", "mmol", "od", "bd", "tds", "qid", "bid", "tid", "qds", "prn",
+    "po", "iv", "im", "sc", "sl", "pr", "neb", "hrly", "hourly", "q",
+}
+
+# Words that look like brands to an edit-distance check but never are.
+_NEAR_MISS_SKIP = {
+    "tablet", "tablets", "capsule", "capsules", "syrup", "injection",
+    "infusion", "solution", "sachet", "vial", "ampoule", "daily", "twice",
+    "nocte", "mane", "stat", "oral", "orally", "intravenous", "patient",
+    "today", "review", "monitor", "monitoring", "continue", "contrast",
+    "normal", "saline", "dextrose", "water", "sodium", "chloride",
+}
 
 
 def _levenshtein(a: str, b: str, cap: int = 3) -> int:
@@ -256,112 +155,352 @@ def _levenshtein(a: str, b: str, cap: int = 3) -> int:
 
 
 def _edit_budget(brand: str) -> int:
+    """Edits a typed word may be away from a brand and still be called its misspelling.
+
+    Tighter than the 190-brand version (which allowed two edits from nine
+    letters): with thousands of brands a loose budget turns ordinary words
+    into false alarms.
+    """
     n = len(brand.replace(" ", ""))
     if n <= 5:
         return 0
-    return 1 if n <= 8 else 2
+    return 1 if n <= 9 else 2
 
 
-_NEAR_MISS_BRANDS = [(n, b, _edit_budget(n)) for n, b in _NORM_BRANDS.items() if _edit_budget(n)]
+def _deletes(word: str, depth: int) -> set[str]:
+    """``word`` and every string made by deleting up to ``depth`` characters."""
+    out = {word}
+    frontier = {word}
+    for _ in range(depth):
+        nxt: set[str] = set()
+        for w in frontier:
+            for i in range(len(w)):
+                nxt.add(w[:i] + w[i + 1:])
+        nxt -= out
+        out |= nxt
+        frontier = nxt
+    return out
 
-_DOSE_UNITS = {
-    "mg", "mcg", "ug", "g", "gm", "ml", "l", "iu", "u", "units", "unit",
-    "meq", "mmol", "od", "bd", "tds", "qid", "bid", "tid", "qds", "prn",
-    "po", "iv", "im", "sc", "sl", "pr", "neb", "hrly", "hourly", "q",
-}
 
-# Words that look like brands to an edit-distance check but never are.
-_NEAR_MISS_SKIP = {
-    "tablet", "tablets", "capsule", "capsules", "syrup", "injection",
-    "infusion", "solution", "sachet", "vial", "ampoule", "daily", "twice",
-    "nocte", "mane", "stat", "oral", "orally", "intravenous", "patient",
-    "today", "review", "monitor", "monitoring", "continue", "contrast",
-    "normal", "saline", "dextrose", "water", "sodium", "chloride",
-}
+def static_protected_phrases() -> set[str]:
+    """Order vocabulary that is never a misspelt brand, apart from the formulary's own generics.
+
+    A hospital allowlist term, a drug-class member and the structural and
+    modality words of an order are all real vocabulary. Read on first use
+    because those modules import this one.
+    """
+    from src.inference import clinguard_runtime as rt
+    from src.rewards.clinical_safety_v2 import DRUG_CLASSES
+
+    phrases: set[str] = set(_NEAR_MISS_SKIP) | set(_DOSE_UNITS)
+    phrases |= {t.lower() for t in rt.HOSPITAL_STANDARD_ORDER_ALLOWLIST}
+    phrases |= {d.lower() for drugs in DRUG_CLASSES.values() for d in drugs}
+    for name in ("_STRUCTURAL_WORDS", "_NON_GROUNDING_WORDS", "_MODALITY_WORDS", "_DESCRIPTOR_WORDS",
+                 "_SHORT_ORDER_WORDS", "_SAFE_PARENTHETICAL_TOKENS", "IMAGING_AGENT_ALLOWLIST"):
+        phrases |= {w.lower() for w in getattr(rt, name)}
+    return phrases
+
+
+class BrandIndex:
+    """Exact and near-miss lookup over one set of brands.
+
+    Exact matching tries token windows against a dictionary, so its cost
+    follows the length of the text, not the number of brands. Near misses use
+    a delete-neighbourhood index: two strings within k edits share a string
+    reachable by k deletions, so a misspelling is found by lookup instead of a
+    scan over every brand. The Android page carries the same two algorithms.
+    """
+
+    def __init__(self, brands: dict[str, dict]) -> None:
+        self.brands = brands
+        self.norm_brands: dict[str, str] = {}
+        for brand in brands:
+            norm = _normalize_for_match(brand)
+            if not _KEY_RX.fullmatch(norm):
+                raise ValueError(f"brand {brand!r} does not normalise to plain words")
+            if norm in self.norm_brands:
+                raise ValueError(f"brands {brand!r} and {self.norm_brands[norm]!r} normalise to the same text")
+            self.norm_brands[norm] = brand
+        # How many words a brand starting with a given word can have, so a
+        # window is only tried where a brand could begin.
+        self.max_tokens_by_first: dict[str, int] = {}
+        for norm in self.norm_brands:
+            parts = norm.split(" ")
+            self.max_tokens_by_first[parts[0]] = max(self.max_tokens_by_first.get(parts[0], 0), len(parts))
+        self._delete_index: dict[str, tuple[str, ...]] | None = None
+        self._protected: frozenset[str] | None = None
+
+    # -- exact ---------------------------------------------------------------
+    def exact_spans(self, norm_text: str) -> list[tuple[int, int, str]]:
+        """(start, end, brand) of every brand in the text, longest brand first, no overlaps.
+
+        Same result as trying ``(?<![a-z0-9])brand(?![a-z0-9])`` for every brand
+        from the longest down, which the 190-brand version did with one regex each.
+        """
+        tokens = [(m.start(), m.end()) for m in _WORD_RX.finditer(norm_text)]
+        candidates: list[tuple[int, str, int, int]] = []
+        for i, (start, first_end) in enumerate(tokens):
+            limit = self.max_tokens_by_first.get(norm_text[start:first_end])
+            if not limit:
+                continue
+            for size in range(min(limit, len(tokens) - i), 0, -1):
+                end = tokens[i + size - 1][1]
+                brand = self.norm_brands.get(norm_text[start:end])
+                if brand is not None:
+                    candidates.append((-len(brand), brand, start, end))
+        candidates.sort()
+        taken: list[tuple[int, int]] = []
+        spans: list[tuple[int, int, str]] = []
+        for _neg_len, brand, start, end in candidates:
+            if any(not (end <= s or start >= e) for s, e in taken):
+                continue
+            taken.append((start, end))
+            spans.append((start, end, brand))
+        return spans
+
+    # -- near miss -----------------------------------------------------------
+    def delete_index(self) -> dict[str, tuple[str, ...]]:
+        if self._delete_index is None:
+            index: dict[str, list[str]] = {}
+            for norm in self.norm_brands:
+                budget = _edit_budget(norm)
+                if not budget:
+                    continue
+                for variant in _deletes(norm, budget):
+                    index.setdefault(variant, []).append(norm)
+            self._delete_index = {variant: tuple(found) for variant, found in index.items()}
+        return self._delete_index
+
+    def protected_words(self) -> frozenset[str]:
+        """Words and phrases that are never a misspelt brand: real order vocabulary and known generics."""
+        if self._protected is None:
+            phrases = static_protected_phrases()
+            phrases |= {g.lower() for meta in self.brands.values() for g in meta["generics"]}
+            words: set[str] = set()
+            for phrase in phrases:
+                norm = _normalize_for_match(phrase)
+                words.add(norm)
+                words.update(norm.split(" "))
+            words.discard("")
+            self._protected = frozenset(words)
+        return self._protected
+
+    def brands_within_budget(self, phrase: str) -> list[tuple[int, str]]:
+        """(distance, normalised brand) for every brand ``phrase`` could be a misspelling of.
+
+        Each brand sets its own budget from its length. When both the phrase and
+        the brand have several words, the first words must also be within the
+        first word's own budget: ``Galvecta Pls`` is a misspelt ``Galvecta Plus``,
+        but an unrelated word followed by ``Plus`` is not.
+        """
+        index = self.delete_index()
+        found: list[tuple[int, str]] = []
+        checked: set[str] = set()
+        phrase_first, _, phrase_rest = phrase.partition(" ")
+        for variant in _deletes(phrase, _MAX_EDITS):
+            for norm_brand in index.get(variant, ()):
+                if norm_brand in checked:
+                    continue
+                checked.add(norm_brand)
+                budget = _edit_budget(norm_brand)
+                if abs(len(norm_brand) - len(phrase)) > budget:
+                    continue
+                d = _levenshtein(phrase, norm_brand, budget)
+                if d > budget:
+                    continue
+                if phrase_rest:
+                    brand_first, _, brand_rest = norm_brand.partition(" ")
+                    if brand_rest:
+                        first_budget = _edit_budget(brand_first)
+                        if _levenshtein(phrase_first, brand_first, first_budget) > first_budget:
+                            continue
+                found.append((d, norm_brand))
+        return sorted(found)
+
+    def closest_brand(self, phrase: str) -> tuple[str, int] | None:
+        """The brand ``phrase`` is a misspelling of, within that brand's edit budget."""
+        found = self.brands_within_budget(phrase)
+        if not found:
+            return None
+        distance, norm_brand = found[0]
+        return self.norm_brands[norm_brand], distance
+
+    def scan_near_miss(self, norm: str, matched_spans) -> list[dict]:
+        """Words that are one or two edits from a formulary brand.
+
+        A typed order such as ``Galvecta Pls`` used to resolve to the shorter
+        sibling ``Galvecta``, whose single molecule hides the metformin in
+        ``Galvecta Plus``. Any window that is close to a longer brand without
+        matching it is returned here, so the caller can block pending
+        verification instead of approving the wrong molecule list.
+        """
+        tokens = [(m.group(0), m.start(), m.end()) for m in _NEAR_TOKEN_RX.finditer(norm)]
+        protected = self.protected_words()
+        near: list[dict] = []
+        seen: set[str] = set()
+
+        for size in (2, 1):
+            for i in range(len(tokens) - size + 1):
+                window = tokens[i:i + size]
+                phrase = " ".join(t[0] for t in window)
+                start, end = window[0][1], window[-1][2]
+                if phrase in seen or phrase in _NEAR_MISS_SKIP:
+                    continue
+                if len(phrase.replace(" ", "")) < 5:
+                    continue
+                # A dose or a unit beside a brand is not a misspelling of it.
+                if any(_NUMBER_RX.fullmatch(t[0]) or t[0] in _DOSE_UNITS for t in window):
+                    continue
+                if phrase in self.norm_brands:
+                    continue
+                # Words inside an exact brand match were typed as that brand: "Acovir Dry" is
+                # not a misspelt "Acevir". Only a window that reaches past a match can hide one.
+                if any(s <= start and end <= e for s, e in matched_spans):
+                    continue
+                # Real vocabulary is never a misspelt brand: a generic, an allowlist
+                # term, a class member, a structural word. For two words, both must
+                # be real vocabulary (or a brand) before the pair is left alone.
+                if phrase in protected or all(t[0] in protected or t[0] in self.norm_brands for t in window):
+                    continue
+                closest = self.closest_brand(phrase)
+                if closest is None:
+                    continue
+                best, best_d = closest
+                # An exact match that is a strict prefix of the near miss is the
+                # dangerous case: the shorter sibling would hide a molecule.
+                hides_more = any(s <= start and end > e for s, e in matched_spans) or \
+                    any(start <= s and e <= end for s, e in matched_spans)
+                near.append({
+                    "text": phrase,
+                    "closest_brand": best,
+                    "distance": best_d,
+                    "shadows_exact_match": bool(hides_more),
+                })
+                seen.add(phrase)
+        return near
+
+
+_INDEX = BrandIndex(PK_BRAND_DB)
+_NORM_BRANDS = _INDEX.norm_brands
 
 
 @lru_cache(maxsize=8192)
 def _near_miss_cached(norm: str, matched_spans: tuple) -> tuple:
-    return tuple(_scan_near_miss(norm, matched_spans))
+    return tuple(_INDEX.scan_near_miss(norm, matched_spans))
 
 
 def find_near_miss_brands(text: str, matched_spans: list[tuple[int, int]]) -> list[dict]:
-    """Cached wrapper over the scan; see :func:`_scan_near_miss`."""
+    """Words one or two edits from a formulary brand (cached); see :meth:`BrandIndex.scan_near_miss`."""
     return [dict(d) for d in _near_miss_cached(_normalize_for_match(text), tuple(matched_spans))]
 
 
-def _scan_near_miss(norm: str, matched_spans) -> list[dict]:
-    """Words that are one or two edits from a formulary brand.
+@lru_cache(maxsize=16384)
+def _exact_cached(text: str) -> tuple:
+    return tuple(_INDEX.exact_spans(_normalize_for_match(text)))
 
-    A typed order such as ``Galvecta Pls`` used to resolve to the shorter
-    sibling ``Galvecta``, whose single molecule hides the metformin in
-    ``Galvecta Plus``. Any window that is close to a longer brand without
-    matching it is returned here, so the caller can block pending
-    verification instead of approving the wrong molecule list.
-    """
-    tokens = [(m.group(0), m.start(), m.end()) for m in re.finditer(r"[a-z0-9.]+", norm)]
-    near: list[dict] = []
-    seen: set[str] = set()
 
-    for size in (2, 1):
-        for i in range(len(tokens) - size + 1):
-            window = tokens[i:i + size]
-            phrase = " ".join(t[0] for t in window)
-            start, end = window[0][1], window[-1][2]
-            if phrase in seen or phrase in _NEAR_MISS_SKIP:
-                continue
-            if len(phrase.replace(" ", "")) < 5:
-                continue
-            # A dose or a unit beside a brand is not a misspelling of it.
-            if any(re.fullmatch(r"[0-9.]+", t[0]) or t[0] in _DOSE_UNITS for t in window):
-                continue
-            if phrase in _NORM_BRANDS:
-                continue
-            best, best_d = None, 99
-            for norm_brand, brand, budget in _NEAR_MISS_BRANDS:
-                if abs(len(norm_brand) - len(phrase)) > budget:
-                    continue
-                d = _levenshtein(phrase, norm_brand, budget)
-                if d <= budget and d < best_d:
-                    best, best_d = brand, d
-            if best is None:
-                continue
-            # An exact match that is a strict prefix of the near miss is the
-            # dangerous case: the shorter sibling would hide a molecule.
-            hides_more = any(s <= start and end > e for s, e in matched_spans) or \
-                any(start <= s and e <= end for s, e in matched_spans)
-            near.append({
-                "text": phrase,
-                "closest_brand": best,
-                "distance": best_d,
-                "shadows_exact_match": bool(hides_more),
-            })
-            seen.add(phrase)
-    return near
+# A brand name that is one drug in Pakistan's register and another abroad (PK_BRAND_COLLISIONS).
+# Every such name carries a caution. It resolves to its default reading: the DRAP listing, or,
+# for a physician-benchmarked brand (Lovenox), the benchmarked drug. A reviewed entry may name
+# a route that selects the other reading, and then only when the order itself states it:
+#   oral     a tablet word right before the name, or a tablet or oral word right after the
+#            name and its strength (Lovenox tablets)
+#   inhaled  an inhaler or nebuliser word in the same two places (Atrovent)
+# After the route word only the end, a number, a frequency or (inhaled) a joining word may
+# follow, never another drug's name, so a route written for another drug never counts. Any
+# injection word anywhere in the text keeps the default.
+_STRENGTH_RX = r"(?:(?:\d[\d.,]*[ ]*(?:mg|mcg|ug|gm|g|ml)?|mg|mcg|ug|gm|g|ml)[ .]*)*"
+_FREQUENCY_RX = r"(?:od|bd|bid|tds|tid|qid|qds|daily|once|twice|stat|hs|prn|nocte|mane|for|x|q\d+h?)(?![a-z0-9])"
+_TABLET_BEFORE_RX = re.compile(r"(?:^|[^a-z0-9])(?:tab|tabs|tablet|tablets)[ .]*$")
+_ORAL_AFTER_RX = re.compile(
+    r"^[ .]*(?:(?:\d[\d.,]*[ ]*(?:mg|mcg|gm|g)?|mg|mcg|gm|g)[ .]*)*"
+    r"(?:tab|tabs|tablet|tablets|po|oral|orally|per os|by mouth)(?![a-z0-9])[ .,;]*"
+    # ... and what follows is the end, a number or a frequency, never the next drug's name.
+    r"(?=$|\d|" + _FREQUENCY_RX + r")"
+)
+_PARENTERAL_RX = re.compile(
+    r"(?:^|[^a-z0-9])(?:inj|injection|injectable|sc|s c|subcut|subcutaneous|subcutaneously|iv|i v|im|i m|"
+    r"syringe|pfs|infusion|ampoule|amp|vial)(?![a-z0-9])"
+)
+_INHALED_WORDS = (r"(?:neb|nebs|nebule|nebules|nebuliser|nebulisers|nebulizer|nebulizers|nebulised|nebulized|"
+                  r"nebulisation|nebulization|respule|respules|inhaler|inhalers|inhaled|inhalation|inh|hfa|mdi|udv|"
+                  r"puff|puffs|rotacap|rotacaps)")
+_INHALED_BEFORE_RX = re.compile(r"(?:^|[^a-z0-9])" + _INHALED_WORDS + r"[ .]*$")
+_INHALED_AFTER_RX = re.compile(
+    r"^[ .]*" + _STRENGTH_RX + _INHALED_WORDS + r"(?![a-z0-9])[ .,;]*"
+    r"(?=$|\d|" + _FREQUENCY_RX + r"|(?:with|and|plus)(?![a-z0-9]))"
+)
+# A nebuliser solution also comes in vials, so "vial" alone does not mean an injection here.
+_INJECTED_RX = re.compile(
+    r"(?:^|[^a-z0-9])(?:inj|injection|injectable|sc|s c|subcut|subcutaneous|subcutaneously|iv|i v|im|i m|"
+    r"syringe|pfs|infusion|ampoule|amp)(?![a-z0-9])"
+)
+
+
+def _collision_reading(entry: dict, norm: str, start: int, end: int) -> str:
+    """Which drug a collision brand resolves to in this text: "pakistan" or "international"."""
+    default = entry["default_reading"]
+    other = "pakistan" if default == "international" else "international"
+    route = entry.get(other, {}).get("route")
+    stated = False
+    if route == "oral":
+        stated = not _PARENTERAL_RX.search(norm) and bool(
+            _TABLET_BEFORE_RX.search(norm[:start]) or _ORAL_AFTER_RX.match(norm[end:]))
+    elif route == "inhaled":
+        stated = not _INJECTED_RX.search(norm) and bool(
+            _INHALED_BEFORE_RX.search(norm[:start]) or _INHALED_AFTER_RX.match(norm[end:]))
+    return other if stated else default
+
+
+def find_cross_market_collisions(text: str) -> list[dict]:
+    """Collision brands named in the text, with the reading taken and the caution to show."""
+    found: list[dict] = []
+    norm = None
+    for start, end, brand in _exact_cached(text):
+        entry = PK_BRAND_COLLISIONS.get(brand)
+        if entry is None:
+            continue
+        if norm is None:
+            norm = _normalize_for_match(text)
+        reading = _collision_reading(entry, norm, start, end)
+        found.append({
+            "brand": brand.title(),
+            "reading": reading,
+            "generics": list(entry[reading]["generics"]),
+            "caution": entry["caution"],
+        })
+    return found
 
 
 def resolve_pakistani_brands(text: str) -> dict:
-    norm_text = _normalize_for_match(text)
     detected = []
     expanded_terms = []
     matched_spans = []
+    norm = None
 
-    for norm_brand, pattern, brand in _BRAND_MATCHERS:
-        if norm_brand not in norm_text:
-            continue
-        for m in pattern.finditer(norm_text):
-            if any(not (m.end() <= s or m.start() >= e) for s, e in matched_spans):
-                continue
-            matched_spans.append((m.start(), m.end()))
-            meta = PK_BRAND_DB[brand]
-            detected.append({
-                "brand": brand.title(),
-                "generics": meta["generics"],
-                "manufacturer": meta["manufacturer"],
-                "is_fdc": meta["is_fdc"],
-                "category": meta["category"],
-            })
-            expanded_terms.extend(meta["generics"])
+    for start, end, brand in _exact_cached(text):
+        matched_spans.append((start, end))
+        meta = PK_BRAND_DB[brand]
+        collision = PK_BRAND_COLLISIONS.get(brand)
+        if collision is not None:
+            if norm is None:
+                norm = _normalize_for_match(text)
+            reading = _collision_reading(collision, norm, start, end)
+            if reading != collision["default_reading"]:   # the order itself states the other product
+                meta = collision[reading]
+            if collision.get("hazard_rules") == "both":
+                # Reviewed decision: the brand is shown as the reading above, and the hazard
+                # rules also see the other register's molecules, so neither drug is missed.
+                other = "international" if reading == "pakistan" else "pakistan"
+                expanded_terms.extend(collision[other]["generics"])
+        detected.append({
+            "brand": brand.title(),
+            "generics": meta["generics"],
+            "manufacturer": meta["manufacturer"],
+            "is_fdc": meta["is_fdc"],
+            "category": meta["category"],
+        })
+        expanded_terms.extend(meta["generics"])
 
     expanded_text = text
     if expanded_terms:

@@ -1,0 +1,30 @@
+# Words that must never become a brand key, whatever a catalogue calls its product.
+# One entry per line; '#' starts a comment. Used by scripts/validate_pk_formulary.py
+# and by the formulary build. The first block is the list given with the v3.5 brief.
+ace act aid air calm care clear cold cure fast fever free good head heart high hold iron
+life line low max mild new normal oral pain peak plain plus pro pulse pure rapid renal rest
+safe salt scan slow soft star stat stop top true ultra vital water well start dose unit fluid
+blood acute stage level grade class prime focus smart flex guard shield relief comfort energy power active balance
+complete total daily night day morning evening forte extra senior junior kids baby adult woman men mom eye
+ear skin bone joint nerve liver kidney stomach chest cough flu allergy asthma sugar pressure sleep mood stress
+zero one two three four five six seven eight nine ten
+
+# Clinical shorthand, specialties, labs, findings and order words that general dictionaries rank as rare.
+cardio neuro gastro pulmo derma ortho gynae gyne obs uro nephro hemato haemato onco endo psych
+paeds peds ent opd ipd icu ccu hdu nicu picu labs lab cbc lfts lft rfts
+rft ues uecs bmp cmp abg vbg ecg ekg echo cxr usg mri cect hrct kub
+ogd egd ercp eeg emg pft egfr gfr creat creatinine urea bun sodium potassium calcium magnesium
+phosphate chloride bicarb bicarbonate lactate glucose hba1c troponin trop ckmb bnp probnp ddimer dimer crp esr
+pct procalcitonin ferritin albumin bilirubin amylase lipase inr aptt ptt hgb hemoglobin haemoglobin hct platelets plt
+wbc tlc anc neutrophils lymphocytes melena melaena hematemesis haematemesis hematuria haematuria hemoptysis haemoptysis epistaxis emesis nausea
+vomiting diarrhea diarrhoea edema oedema ascites jaundice icterus pallor cyanosis dyspnea dyspnoea syncope vertigo tremor seizure
+seizures stroke sepsis septic shock afib aflutter angina stemi nstemi acs chf hf ckd aki esrd
+copd dvt pe tia cva uti lrti urti htn dm t2dm t1dm ihd cad pud gerd
+ibs ibd sle ra oa bph osa tab tabs cap caps inj syp susp amp vial
+sachet drops puff puffs neb nebs infusion bolus stat prn sos mane nocte daily bd tds
+qid od hs ac pc po iv im sc sl pr plan review advised advise continue
+hold stop start titrate taper switch change repeat monitor recheck allergy allergic nkda anaphylaxis rash urticaria
+angioedema male female patient pt yo yrs years weeks days months pregnant pregnancy lactating breastfeeding gravida
+para left right bilateral upper lower acute chronic severe moderate mild stable unstable critical ringer ringers
+lactated saline dextrose hartmann hartmanns crystalloid colloid insulin heparin warfarin digoxin lithium iron zinc folic folate
+vitamin vitamins calcium

@@ -26,6 +26,7 @@ from src.rewards.clinical_safety_v3_4 import evaluate_order_set_v3_4
 
 REPO = Path(__file__).resolve().parents[1]
 PAGE = REPO / "android" / "app" / "src" / "main" / "assets" / "index.html"
+FORMULARY_ASSET = PAGE.with_name("pk_brands.js")
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
 
@@ -155,6 +156,9 @@ const out = cases.map(c => {
            negated: [...(res.negated_hazards || [])].sort(),
            missing: [...res.missing_critical_labs].sort(),
            allowlist: [...res.allowlist_flags].sort(),
+           info: [...(res.info_notes || [])].sort(),
+           brandCautions: (res.brand_cautions || []).map(h => [h.target, h.brand, h.reading, h.generics.join("+"), h.caution]),
+           cards: (res.order_cards || []).map(c => [c.target, c.badge, c.action_line]),
            allergyConflict: !!res.allergy_conflict,
            status: res.audit_status };
 });
@@ -164,11 +168,16 @@ process.stdout.write(JSON.stringify(out));
 
 def _build_core(tmp: Path) -> Path:
     src = PAGE.read_text(encoding="utf-8")
+    # The page loads the generated formulary first, exactly as the WebView does.
+    assert src.index('<script src="pk_brands.js"></script>') < src.index("<script>")
+    formulary = FORMULARY_ASSET.read_text(encoding="utf-8")
+    formulary = formulary[:formulary.index('if (typeof module !== "undefined"')]
     body = src[src.index("<script>") + len("<script>"):src.rindex("</script>")]
     body = body[:body.index("function formatViolationSafe")]
     core = tmp / "core.js"
     core.write_text(
         "const localStorage={removeItem(){},getItem(){return null},setItem(){}};\n"
+        + formulary
         + body
         + "\nmodule.exports={evaluateUniversalSafety};\n",
         encoding="utf-8",
@@ -350,4 +359,7 @@ def test_the_formulary_is_the_same():
     js = run_core("Object.fromEntries(Object.entries(PK_BRAND_DB).map(([k, v]) => [k, v.generics]))")
     py = {k.lower(): list(v["generics"]) for k, v in pk_brands.PK_BRAND_DB.items()}
     assert js == py
-    assert len(js) == 190
+    assert len(js) >= 190
+    baseline = set(run_core("PK_BASELINE_BRANDS"))
+    assert baseline == set(pk_brands.PK_BASELINE_BRANDS)
+    assert len(baseline) == 190

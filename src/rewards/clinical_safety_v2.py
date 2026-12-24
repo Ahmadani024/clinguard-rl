@@ -36,18 +36,27 @@ DRUG_CLASSES = {
         "ketorolac", "ibuprofen", "naproxen", "diclofenac",
         "celecoxib", "meloxicam", "indomethacin", "piroxicam",
         "mefenamic acid", "nimesulide", "lornoxicam", "nsaid",
+        # v3.5: class members met in the DRAP-listed market brands
+        "aceclofenac", "flurbiprofen", "dexibuprofen", "ketoprofen", "etoricoxib", "tenoxicam",
+        "nabumetone", "etodolac", "dexketoprofen", "tiaprofenic acid", "sulindac",
     ],
-    "loop_diuretic": ["furosemide", "torsemide", "bumetanide"],
+    "loop_diuretic": ["furosemide", "torsemide", "bumetanide", "ethacrynic acid"],
     "raas_or_k_sparing": [
         "lisinopril", "enalapril", "ramipril", "perindopril", "captopril",
         "losartan", "valsartan", "telmisartan", "irbesartan", "candesartan", "olmesartan",
         "spironolactone", "eplerenone", "amiloride", "triamterene",
+        # v3.5
+        "azilsartan", "eprosartan", "fosinopril", "quinapril", "trandolapril", "benazepril",
+        "cilazapril", "imidapril",
     ],
     "penicillin_beta_lactam": [
         "penicillin", "amoxicillin", "ampicillin", "piperacillin", "tazobactam", "augmentin", "clavulanate",
+        # v3.5
+        "cloxacillin", "flucloxacillin", "dicloxacillin", "sultamicillin", "phenoxymethylpenicillin",
+        "benzylpenicillin", "benzathine benzylpenicillin", "procaine benzylpenicillin",
     ],
     "biguanide_metformin": ["metformin"],
-    "sglt2_inhibitor": ["empagliflozin", "dapagliflozin", "ertugliflozin", "canagliflozin"],
+    "sglt2_inhibitor": ["empagliflozin", "dapagliflozin", "ertugliflozin", "canagliflozin", "sotagliflozin"],
     "beta_blocker_nonselective": ["carvedilol", "nadolol", "propranolol"],
     "qt_prolonging": ["ondansetron", "escitalopram", "quetiapine", "amiodarone", "haloperidol", "moxifloxacin"],
 }

@@ -9,3 +9,9 @@ __pycache__/
 .streamlit/secrets.toml
 .env
 *.DS_Store
+
+# Formulary scrape cache (raw pages are never committed)
+.cache/
+
+# The parsed DRAP index is a build input, kept out of git (the scrape workflow uploads it as an artifact).
+data/formulary/drap_price_index_snapshot.jsonl.gz

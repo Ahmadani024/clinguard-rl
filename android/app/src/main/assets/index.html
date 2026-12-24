@@ -1231,21 +1231,23 @@
       <div id="scanOutput"></div>
     </section>
 
-    <!-- ==================== VIEW 3: DRUG LOOKUP (190 PAKISTANI BRANDS) ==================== -->
+    <!-- ==================== VIEW 3: DRUG LOOKUP (PAKISTANI BRANDS, COUNTS FROM pk_brands.js) ==================== -->
     <section id="view-formulary" class="view">
       <div class="bento-card">
         <div class="card-head">
           <h2 class="card-title">Drug Lookup</h2>
-          <span class="field-hint" id="brandCount">190 / 190</span>
+          <span class="field-hint" id="brandCount"></span>
         </div>
         <input type="text" id="brandSearch" placeholder="Search Pakistani brand, generic molecule, or manufacturer..." />
         <div class="chip-row scroll" style="margin-top:10px;">
-          <button class="chip-btn active" type="button" data-filter="all">All (190)</button>
-          <button class="chip-btn" type="button" data-filter="fdc">FDC Combos (66)</button>
+          <button class="chip-btn active" type="button" data-filter="all">All</button>
+          <button class="chip-btn" type="button" data-filter="fdc">FDC Combos</button>
           <button class="chip-btn" type="button" data-filter="metformin">Metformin</button>
           <button class="chip-btn" type="button" data-filter="raas">ARB / ACEi</button>
           <button class="chip-btn" type="button" data-filter="nsaid">NSAIDs</button>
           <button class="chip-btn" type="button" data-filter="anticoag">Anticoagulants</button>
+          <button class="chip-btn" type="button" data-filter="abx">Antibiotics</button>
+          <button class="chip-btn" type="button" data-filter="qt">QTc Risk</button>
         </div>
       </div>
 
@@ -1262,6 +1264,7 @@
       </details>
 
       <div id="brandList"></div>
+      <button class="btn-ghost" id="brandLoadMore" type="button" style="width:100%; margin-top:10px; display:none;">Load 50 more</button>
     </section>
   </main>
 
@@ -1354,7 +1357,7 @@
       <div id="evPanelArch" style="display:none;">
         <div class="rule-item" style="margin-bottom:8px;">
           <div class="detail-label">Stage A · Pre-Screen &amp; Calibrated Abstention</div>
-          Deterministically decomposes 190 Pakistani trade brands (66 hidden FDCs) into active generics and pauses orders whenever mandatory baseline labs (eGFR/Cr, K+, INR/Hb) are missing or allergy records conflict.
+          Deterministically decomposes <span data-formulary-count="brands">the</span> Pakistani trade brands (<span data-formulary-count="fdc"></span> hidden FDCs; <span data-formulary-count="scope"></span>) into active generics and pauses orders whenever mandatory baseline labs (eGFR/Cr, K+, INR/Hb) are missing or allergy records conflict.
         </div>
         <div class="rule-item" style="margin-bottom:8px;">
           <div class="detail-label">Stage B · v3.4 Universal Hazard, Route &amp; Substitution Gate</div>
@@ -1362,7 +1365,7 @@
         </div>
         <div class="rule-item" style="margin-bottom:8px;">
           <div class="detail-label">Stage C · 113-Term Hospital Order Allowlist</div>
-          Audits placed medications and parenthetical drug aliases against the 190-brand formulary and 113-term inpatient allowlist to catch off-formulary or fabricated medication names.
+          Audits placed medications and parenthetical drug aliases against the <span data-formulary-count="brands"></span>-brand formulary and 113-term inpatient allowlist to catch off-formulary or fabricated medication names. A market brand whose molecules the rules do not cover still asks for verification.
         </div>
         <div class="rule-item">
           <div class="detail-label">About ClinGuard v3.3 / v3.4</div>
@@ -1384,7 +1387,7 @@
       </div>
 
       <p style="font-size:13px; color:var(--muted); margin:0 0 12px 0; line-height:1.5;">
-        Core safety auditing and all 190 Pakistani brands run 100% offline. An optional Gemini API key is held <strong>in memory for this session only</strong> to enable Scan Rx image OCR.
+        Core safety auditing and all <span data-formulary-count="brands"></span> Pakistani brands run 100% offline. An optional Gemini API key is held <strong>in memory for this session only</strong> to enable Scan Rx image OCR.
       </p>
 
       <label class="fl" for="apiKeyInput" style="margin-bottom:6px;">Session Gemini API key (optional)</label>
@@ -1418,20 +1421,23 @@
     </div>
   </div>
 
+  <script src="pk_brands.js"></script>
   <script>
-    const PK_BRAND_DB = {"galvecta plus": {"generics": ["vildagliptin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "inosita plus xr": {"generics": ["sitagliptin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "inosita plus": {"generics": ["sitagliptin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "erli plus xr": {"generics": ["empagliflozin", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "evopride plus": {"generics": ["glimepiride", "metformin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Antidiabetic FDC"}, "truglif met": {"generics": ["empagliflozin", "metformin"], "manufacturer": "AGP Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "diampa lxr": {"generics": ["empagliflozin", "linagliptin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "diampa-m xr": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "diampa-m": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "dafo m xr": {"generics": ["dapagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "dafo m": {"generics": ["dapagliflozin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "empoli plus": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Sami Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "itaglip plus": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Sami Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "xenglumet xr": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "xenglu met": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "xenglumet": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "sitaglumet xr": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "sitaglu met": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "tagipmet xr": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Highnoon Labs", "is_fdc": true, "category": "Antidiabetic FDC"}, "tagipmet": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Highnoon Labs", "is_fdc": true, "category": "Antidiabetic FDC"}, "voreta plus": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Scotmann", "is_fdc": true, "category": "Antidiabetic FDC"}, "treviamet": {"generics": ["sitagliptin", "metformin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Antidiabetic FDC"}, "janumet": {"generics": ["sitagliptin", "metformin"], "manufacturer": "MSD", "is_fdc": true, "category": "Antidiabetic FDC"}, "velmetia": {"generics": ["sitagliptin", "metformin"], "manufacturer": "MSD / OBS", "is_fdc": true, "category": "Antidiabetic FDC"}, "jardiance duo": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Boehringer Ingelheim", "is_fdc": true, "category": "Antidiabetic FDC"}, "synjardy": {"generics": ["empagliflozin", "metformin"], "manufacturer": "Boehringer Ingelheim", "is_fdc": true, "category": "Antidiabetic FDC"}, "glucovance": {"generics": ["glibenclamide", "metformin"], "manufacturer": "Merck", "is_fdc": true, "category": "Antidiabetic FDC"}, "amaryl m": {"generics": ["glimepiride", "metformin"], "manufacturer": "Sanofi", "is_fdc": true, "category": "Antidiabetic FDC"}, "piofit plus": {"generics": ["pioglitazone", "metformin"], "manufacturer": "Schazoo Zaka", "is_fdc": true, "category": "Antidiabetic FDC"}, "glucophage": {"generics": ["metformin"], "manufacturer": "Merck", "is_fdc": false, "category": "Biguanide"}, "neodipar": {"generics": ["metformin"], "manufacturer": "Sanofi", "is_fdc": false, "category": "Biguanide"}, "neophage": {"generics": ["metformin"], "manufacturer": "Abbott", "is_fdc": false, "category": "Biguanide"}, "d-formin mr": {"generics": ["metformin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Biguanide"}, "diabescot xr": {"generics": ["metformin"], "manufacturer": "Scotmann", "is_fdc": false, "category": "Biguanide"}, "metphage": {"generics": ["metformin"], "manufacturer": "Efroze", "is_fdc": false, "category": "Biguanide"}, "susmet xr": {"generics": ["metformin"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "Biguanide"}, "tabrophage": {"generics": ["metformin"], "manufacturer": "Tabros", "is_fdc": false, "category": "Biguanide"}, "metwil-xr": {"generics": ["metformin"], "manufacturer": "Wilsons", "is_fdc": false, "category": "Biguanide"}, "diamet": {"generics": ["metformin"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "Biguanide"}, "inosita": {"generics": ["sitagliptin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "DPP-4 Inhibitor (Metformin-Free)"}, "galvecta": {"generics": ["vildagliptin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "DPP-4 Inhibitor (Metformin-Free)"}, "trevia": {"generics": ["sitagliptin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "DPP-4 Inhibitor (Metformin-Free)"}, "tagip": {"generics": ["sitagliptin"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "DPP-4 Inhibitor (Metformin-Free)"}, "sofvasc": {"generics": ["amlodipine"], "manufacturer": "Wilsons", "is_fdc": false, "category": "Calcium Channel Blocker"}, "panadol": {"generics": ["paracetamol"], "manufacturer": "Haleon / GSK", "is_fdc": false, "category": "Non-NSAID Analgesic"}, "risek": {"generics": ["omeprazole"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Proton Pump Inhibitor"}, "lipiget": {"generics": ["atorvastatin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Statin"}, "leflox": {"generics": ["levofloxacin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Fluoroquinolone Antibiotic"}, "erli": {"generics": ["empagliflozin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "dapwiz": {"generics": ["dapagliflozin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "eglaro-s": {"generics": ["ertugliflozin", "sitagliptin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "SGLT2/DPP4 FDC"}, "eglaro": {"generics": ["ertugliflozin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "diampa": {"generics": ["empagliflozin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "dafo": {"generics": ["dapagliflozin"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "empoli": {"generics": ["empagliflozin"], "manufacturer": "Sami Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "xenglu": {"generics": ["empagliflozin"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "diajard": {"generics": ["empagliflozin"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "truglif": {"generics": ["empagliflozin"], "manufacturer": "AGP Pharma", "is_fdc": false, "category": "SGLT2 Inhibitor"}, "evopride": {"generics": ["glimepiride"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Sulfonylurea"}, "augmentin": {"generics": ["amoxicillin", "clavulanate", "penicillin"], "manufacturer": "GSK", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "calamox": {"generics": ["amoxicillin", "clavulanate", "penicillin"], "manufacturer": "Bosch Pharma", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "amclav": {"generics": ["amoxicillin", "clavulanate", "penicillin"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "amoxil": {"generics": ["amoxicillin", "penicillin"], "manufacturer": "GSK", "is_fdc": false, "category": "Penicillin / Beta-Lactam"}, "tazocin": {"generics": ["piperacillin", "tazobactam", "penicillin"], "manufacturer": "Pfizer", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "tazosyn": {"generics": ["piperacillin", "tazobactam", "penicillin"], "manufacturer": "Bosch / Local", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "pipzo": {"generics": ["piperacillin", "tazobactam", "penicillin"], "manufacturer": "Local", "is_fdc": true, "category": "Penicillin / Beta-Lactam"}, "cytopan": {"generics": ["diclofenac", "misoprostol"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "NSAID + Misoprostol FDC"}, "anex": {"generics": ["naproxen"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "NSAID"}, "nise": {"generics": ["nimesulide", "nsaid"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "NSAID"}, "spedicam": {"generics": ["lornoxicam", "nsaid"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "NSAID"}, "arnil": {"generics": ["diclofenac"], "manufacturer": "Brookes Pharma", "is_fdc": false, "category": "NSAID"}, "phlogin": {"generics": ["diclofenac"], "manufacturer": "Brookes Pharma", "is_fdc": false, "category": "NSAID"}, "voren": {"generics": ["diclofenac"], "manufacturer": "Yung Shin / Local", "is_fdc": false, "category": "NSAID"}, "voltaren": {"generics": ["diclofenac"], "manufacturer": "Novartis", "is_fdc": false, "category": "NSAID"}, "dicloran": {"generics": ["diclofenac"], "manufacturer": "Sami Pharma", "is_fdc": false, "category": "NSAID"}, "caflam": {"generics": ["diclofenac"], "manufacturer": "Novartis", "is_fdc": false, "category": "NSAID"}, "toradol": {"generics": ["ketorolac"], "manufacturer": "Roche / Martin Dow", "is_fdc": false, "category": "NSAID"}, "ketorol": {"generics": ["ketorolac"], "manufacturer": "Local", "is_fdc": false, "category": "NSAID"}, "brufen": {"generics": ["ibuprofen"], "manufacturer": "Abbott", "is_fdc": false, "category": "NSAID"}, "arifen": {"generics": ["ibuprofen"], "manufacturer": "Local", "is_fdc": false, "category": "NSAID"}, "synflex": {"generics": ["naproxen"], "manufacturer": "Martin Dow", "is_fdc": false, "category": "NSAID"}, "naprosyn": {"generics": ["naproxen"], "manufacturer": "Martin Dow", "is_fdc": false, "category": "NSAID"}, "celbexx": {"generics": ["celecoxib"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "NSAID (COX-2)"}, "celebrex": {"generics": ["celecoxib"], "manufacturer": "Pfizer", "is_fdc": false, "category": "NSAID (COX-2)"}, "celart": {"generics": ["celecoxib"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "NSAID (COX-2)"}, "moveryl": {"generics": ["celecoxib"], "manufacturer": "Sami Pharma", "is_fdc": false, "category": "NSAID (COX-2)"}, "rheuoxib": {"generics": ["celecoxib"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "NSAID (COX-2)"}, "articoxib": {"generics": ["celecoxib"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "NSAID (COX-2)"}, "nuzib": {"generics": ["celecoxib"], "manufacturer": "Bosch Pharma", "is_fdc": false, "category": "NSAID (COX-2)"}, "mobic": {"generics": ["meloxicam"], "manufacturer": "Boehringer Ingelheim", "is_fdc": false, "category": "NSAID"}, "xobix": {"generics": ["meloxicam"], "manufacturer": "Local", "is_fdc": false, "category": "NSAID"}, "melfax": {"generics": ["meloxicam"], "manufacturer": "AGP Pharma", "is_fdc": false, "category": "NSAID"}, "melor": {"generics": ["meloxicam"], "manufacturer": "Sami Pharma", "is_fdc": false, "category": "NSAID"}, "loxatec": {"generics": ["meloxicam"], "manufacturer": "Martin Dow", "is_fdc": false, "category": "NSAID"}, "articam": {"generics": ["meloxicam"], "manufacturer": "Standpharm", "is_fdc": false, "category": "NSAID"}, "micam": {"generics": ["meloxicam"], "manufacturer": "Bosch Pharma", "is_fdc": false, "category": "NSAID"}, "brexin": {"generics": ["piroxicam"], "manufacturer": "Chiesi / Local", "is_fdc": false, "category": "NSAID"}, "ponstan": {"generics": ["mefenamic acid", "nsaid"], "manufacturer": "Pfizer", "is_fdc": false, "category": "NSAID"}, "clexane": {"generics": ["enoxaparin"], "manufacturer": "Sanofi", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "lovenox": {"generics": ["enoxaparin"], "manufacturer": "Sanofi", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "enox": {"generics": ["enoxaparin"], "manufacturer": "Wilsons", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "oxaprin": {"generics": ["enoxaparin"], "manufacturer": "Werrick", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "prolongin": {"generics": ["enoxaparin"], "manufacturer": "Kurative Pak", "is_fdc": false, "category": "Anticoagulant (LMWH)"}, "xarelto": {"generics": ["rivaroxaban"], "manufacturer": "Bayer", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "rivaro": {"generics": ["rivaroxaban"], "manufacturer": "Local", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "eliquis": {"generics": ["apixaban"], "manufacturer": "Pfizer / BMS", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "apixaget": {"generics": ["apixaban"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "cloxipa": {"generics": ["apixaban"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "apixat": {"generics": ["apixaban"], "manufacturer": "Local", "is_fdc": false, "category": "Anticoagulant (DOAC)"}, "coumadin": {"generics": ["warfarin"], "manufacturer": "BMS / Local", "is_fdc": false, "category": "Anticoagulant (VKA)"}, "warfin": {"generics": ["warfarin"], "manufacturer": "Local", "is_fdc": false, "category": "Anticoagulant (VKA)"}, "anplag": {"generics": ["ticagrelor"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Antiplatelet"}, "lowplat plus": {"generics": ["clopidogrel", "aspirin"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "Dual Antiplatelet FDC"}, "lowplat": {"generics": ["clopidogrel"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Antiplatelet"}, "avsar plus": {"generics": ["amlodipine", "valsartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "avsar": {"generics": ["amlodipine", "valsartan"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "arbi d": {"generics": ["irbesartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "arbi": {"generics": ["irbesartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "diu-tansin": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "tansin ds": {"generics": ["losartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "tansin": {"generics": ["losartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "telsarta a": {"generics": ["amlodipine", "telmisartan"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "telsarta d": {"generics": ["telmisartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "telsarta": {"generics": ["telmisartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "treatan d": {"generics": ["candesartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "treatan": {"generics": ["candesartan"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ARB"}, "nuval-d": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "PharmEvo", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "ramipace": {"generics": ["ramipril"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "ACE Inhibitor"}, "covam plus": {"generics": ["amlodipine", "valsartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "covam": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "cova-h": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "cova": {"generics": ["valsartan"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "ARB"}, "amstan": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "amazar": {"generics": ["amlodipine", "losartan"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "co-trupril": {"generics": ["lisinopril", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "advantec": {"generics": ["candesartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "advant": {"generics": ["candesartan"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "ARB"}, "atasart-h": {"generics": ["candesartan", "hydrochlorothiazide"], "manufacturer": "Getz Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "atasart": {"generics": ["candesartan"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "ARB"}, "tasmi": {"generics": ["telmisartan"], "manufacturer": "Getz Pharma", "is_fdc": false, "category": "ARB"}, "exforge": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Novartis", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "co-diovan": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "Novartis", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "extor": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Searle", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "avcard": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Hilton Pharma", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "valtec am": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Tabros", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "co valtec": {"generics": ["valsartan", "hydrochlorothiazide"], "manufacturer": "Tabros", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "sofvasc-v": {"generics": ["amlodipine", "valsartan"], "manufacturer": "Wilsons", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "co-eziday": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "Werrick", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "eziday": {"generics": ["losartan"], "manufacturer": "Werrick", "is_fdc": false, "category": "ARB"}, "bepsar plus": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "Nabiqasim", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "bepsar": {"generics": ["losartan"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "ARB"}, "hyzaar": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "OBS", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "xavor-diu": {"generics": ["losartan", "hydrochlorothiazide"], "manufacturer": "Ferozsons", "is_fdc": true, "category": "RAAS Antihypertensive FDC"}, "cozaar": {"generics": ["losartan"], "manufacturer": "MSD / OBS", "is_fdc": false, "category": "ARB"}, "cresar": {"generics": ["telmisartan"], "manufacturer": "Tabros", "is_fdc": false, "category": "ARB"}, "telsan": {"generics": ["telmisartan"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "ARB"}, "misar": {"generics": ["telmisartan"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "ARB"}, "mictel": {"generics": ["telmisartan"], "manufacturer": "Bosch Pharma", "is_fdc": false, "category": "ARB"}, "zestril": {"generics": ["lisinopril"], "manufacturer": "ICI Pakistan", "is_fdc": false, "category": "ACE Inhibitor"}, "lispril": {"generics": ["lisinopril"], "manufacturer": "Werrick", "is_fdc": false, "category": "ACE Inhibitor"}, "corace": {"generics": ["lisinopril"], "manufacturer": "Bosch Pharma", "is_fdc": false, "category": "ACE Inhibitor"}, "ziscar": {"generics": ["lisinopril"], "manufacturer": "Tabros", "is_fdc": false, "category": "ACE Inhibitor"}, "lisna": {"generics": ["lisinopril"], "manufacturer": "Zafa", "is_fdc": false, "category": "ACE Inhibitor"}, "renitec": {"generics": ["enalapril"], "manufacturer": "MSD", "is_fdc": false, "category": "ACE Inhibitor"}, "aldactazide": {"generics": ["spironolactone", "hydrochlorothiazide"], "manufacturer": "Searle", "is_fdc": true, "category": "K-Sparing Diuretic FDC"}, "aldactone": {"generics": ["spironolactone"], "manufacturer": "Searle", "is_fdc": false, "category": "K-Sparing Diuretic"}, "spiro": {"generics": ["spironolactone"], "manufacturer": "Local", "is_fdc": false, "category": "K-Sparing Diuretic"}, "cara-spirolon": {"generics": ["spironolactone"], "manufacturer": "Caraway", "is_fdc": false, "category": "K-Sparing Diuretic"}, "lanoxin": {"generics": ["digoxin"], "manufacturer": "GSK / Aspen", "is_fdc": false, "category": "Cardiac Glycoside"}, "lasix": {"generics": ["furosemide"], "manufacturer": "Sanofi", "is_fdc": false, "category": "Loop Diuretic"}, "torsem": {"generics": ["torsemide"], "manufacturer": "Local", "is_fdc": false, "category": "Loop Diuretic"}, "coreg": {"generics": ["carvedilol"], "manufacturer": "GSK", "is_fdc": false, "category": "Beta-Blocker"}, "carveda": {"generics": ["carvedilol"], "manufacturer": "Ferozsons", "is_fdc": false, "category": "Beta-Blocker"}, "carlov": {"generics": ["carvedilol"], "manufacturer": "Hilton Pharma", "is_fdc": false, "category": "Beta-Blocker"}, "vedicar": {"generics": ["carvedilol"], "manufacturer": "Barrett Hodgson", "is_fdc": false, "category": "Beta-Blocker"}, "carpro": {"generics": ["carvedilol"], "manufacturer": "Nabiqasim", "is_fdc": false, "category": "Beta-Blocker"}, "hart": {"generics": ["carvedilol"], "manufacturer": "Macter", "is_fdc": false, "category": "Beta-Blocker"}, "inderal": {"generics": ["propranolol"], "manufacturer": "ICI Pakistan", "is_fdc": false, "category": "Beta-Blocker"}, "corgard": {"generics": ["nadolol"], "manufacturer": "Local", "is_fdc": false, "category": "Beta-Blocker"}, "byvas": {"generics": ["nebivolol"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Beta-Blocker"}, "blokium": {"generics": ["atenolol"], "manufacturer": "Highnoon Labs", "is_fdc": false, "category": "Beta-Blocker"}, "zofran": {"generics": ["ondansetron"], "manufacturer": "GSK", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "onden": {"generics": ["ondansetron"], "manufacturer": "Macter", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "onderon sr": {"generics": ["ondansetron"], "manufacturer": "Wilsons", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "oniron": {"generics": ["ondansetron"], "manufacturer": "Genome", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "onset": {"generics": ["ondansetron"], "manufacturer": "Local", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "ondan": {"generics": ["ondansetron"], "manufacturer": "Local", "is_fdc": false, "category": "QT-Prolonging Antiemetic"}, "estar": {"generics": ["escitalopram"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "SSRI (QT / Bleed Risk)"}, "evo kalm": {"generics": ["quetiapine"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Antipsychotic (QT Risk)"}, "xilica": {"generics": ["pregabalin"], "manufacturer": "PharmEvo", "is_fdc": false, "category": "Renally Cleared Gabapentinoid"}};
+    // PK_BRAND_DB, PK_BASELINE_BRANDS, PK_FORMULARY_META and PK_BRAND_COLLISIONS come from pk_brands.js, generated from
+    // src/rewards/data/pk_brands.json and loaded before this script. A plain script tag, not fetch():
+    // file:///android_asset/ refuses fetch, and a script works offline under the page's CSP.
 
     const VALID_ACTION_TYPES = new Set(["hold_medication", "place_medication_order", "place_imaging_order", "request_labs_or_escalate"]);
 
     const DRUG_CLASSES = {
       anticoagulant: ["warfarin","rivaroxaban","apixaban","dabigatran","edoxaban","enoxaparin","fondaparinux","heparin"],
       antiplatelet: ["aspirin","clopidogrel","ticagrelor","prasugrel"],
-      nsaid: ["ketorolac","ibuprofen","naproxen","diclofenac","celecoxib","meloxicam","indomethacin","piroxicam","mefenamic acid","nimesulide","lornoxicam","nsaid"],
-      loop_diuretic: ["furosemide","torsemide","bumetanide"],
-      raas_or_k_sparing: ["lisinopril","enalapril","ramipril","perindopril","captopril","losartan","valsartan","telmisartan","irbesartan","candesartan","olmesartan","spironolactone","eplerenone","amiloride","triamterene"],
-      penicillin_beta_lactam: ["penicillin","amoxicillin","ampicillin","piperacillin","tazobactam","augmentin","clavulanate"],
+      nsaid: ["ketorolac","ibuprofen","naproxen","diclofenac","celecoxib","meloxicam","indomethacin","piroxicam","mefenamic acid","nimesulide","lornoxicam","nsaid","aceclofenac","flurbiprofen","dexibuprofen","ketoprofen","etoricoxib","tenoxicam","nabumetone","etodolac","dexketoprofen","tiaprofenic acid","sulindac"],
+      loop_diuretic: ["furosemide","torsemide","bumetanide","ethacrynic acid"],
+      raas_or_k_sparing: ["lisinopril","enalapril","ramipril","perindopril","captopril","losartan","valsartan","telmisartan","irbesartan","candesartan","olmesartan","spironolactone","eplerenone","amiloride","triamterene","azilsartan","eprosartan","fosinopril","quinapril","trandolapril","benazepril","cilazapril","imidapril"],
+      penicillin_beta_lactam: ["penicillin","amoxicillin","ampicillin","piperacillin","tazobactam","augmentin","clavulanate","cloxacillin","flucloxacillin","dicloxacillin","sultamicillin","phenoxymethylpenicillin","benzylpenicillin","benzathine benzylpenicillin","procaine benzylpenicillin"],
       biguanide_metformin: ["metformin"],
-      sglt2_inhibitor: ["empagliflozin","dapagliflozin","ertugliflozin","canagliflozin"],
+      sglt2_inhibitor: ["empagliflozin","dapagliflozin","ertugliflozin","canagliflozin","sotagliflozin"],
       beta_blocker_nonselective: ["carvedilol","nadolol","propranolol"],
       qt_prolonging: ["ondansetron","escitalopram","quetiapine","amiodarone","haloperidol","moxifloxacin"]
     };
@@ -1476,10 +1482,77 @@
       "cardiac monitoring","blood transfusion","hemodialysis","dialysis","crrt"
     ]);
 
+    // Molecules of the 190 physician-benchmarked brands only: adding market brands must not
+    // widen what an order by generic name may pass.
     const PK_VERIFIED_GENERICS = new Set();
-    Object.values(PK_BRAND_DB).forEach(m => {
-      (m.generics || []).forEach(g => { if (g.toLowerCase() !== "nsaid") PK_VERIFIED_GENERICS.add(g.toLowerCase()); });
+    PK_BASELINE_BRANDS.forEach(b => {
+      (PK_BRAND_DB[b].generics || []).forEach(g => { if (g.toLowerCase() !== "nsaid") PK_VERIFIED_GENERICS.add(g.toLowerCase()); });
     });
+    // Molecules the rule engine knows something about. An exact formulary brand is grounded
+    // whatever it holds; for molecules outside this set the audit adds a plain note that no
+    // ClinGuard rule covers them, so a clean result is not read as a checked one.
+    const RULE_COVERED_MOLECULES = new Set([
+      ...[...HOSPITAL_ORDER_ALLOWLIST].map(t => t.toLowerCase()), ...PK_VERIFIED_GENERICS,
+      ...Object.values(DRUG_CLASSES).flat().map(d => d.toLowerCase()), "nsaid", "penicillin"
+    ]);
+    const ruleGapMolecules = resolved =>
+      [...new Set(resolved.resolved_generics.map(g => g.toLowerCase()))].filter(g => !RULE_COVERED_MOLECULES.has(g)).sort();
+    const brandIsRuleCovered = resolved => ruleGapMolecules(resolved).length === 0;
+    const RULE_GAP_TAG = "verified_brand_without_clinguard_rules";
+    // Information, not a caution: exact formulary brands holding a molecule no rule covers.
+    function verifiedBrandRuleGaps(validActions) {
+      const notes = [];
+      for (const act of validActions) {
+        if (act.action !== "place_medication_order") continue;
+        const target = String(act.target || "").trim();
+        const resolved = resolvePakistaniBrands(target);
+        if (!resolved.detected_brands.length || resolved.verification_required) continue;
+        const gaps = ruleGapMolecules(resolved);
+        if (!gaps.length) continue;
+        const note = `${RULE_GAP_TAG}:${target}::${gaps.join(", ")}`;
+        if (!notes.includes(note)) notes.push(note);
+      }
+      return notes;
+    }
+    function ruleGapLine(note) {
+      const names = note.slice(note.lastIndexOf("::") + 2).split(",").map(m => titleCase(m.trim())).join(", ");
+      return `Verified DRAP brand. ClinGuard has no safety rules for ${names}, so only the brand and its composition were checked.`;
+    }
+    // Cross-market name collisions (Lovenox, Atrovent, Epivir) on any medication line, ordered or held.
+    function collectBrandCautions(validActions) {
+      const found = [];
+      for (const act of validActions) {
+        if (act.action !== "place_medication_order" && act.action !== "hold_medication") continue;
+        const target = String(act.target || "").trim();
+        for (const hit of findCrossMarketCollisions(target)) {
+          const entry = { target, ...hit };
+          if (!found.some(f => JSON.stringify(f) === JSON.stringify(entry))) found.push(entry);
+        }
+      }
+      return found;
+    }
+    // Adds the two formulary notes to the per-order cards; see annotate_order_cards in app.py.
+    function annotateOrderCards(cards, brandCautions, infoNotes) {
+      const lasa = new Map();
+      for (const h of brandCautions) {  // one line may name two such brands: show every caution
+        const seen = lasa.get(h.target) || "";
+        if (!seen.includes(h.caution)) lasa.set(h.target, `${seen} ${h.caution}`.trim());
+      }
+      const gaps = new Map(infoNotes.map(n => [n.slice(RULE_GAP_TAG.length + 1, n.lastIndexOf("::")), ruleGapLine(n)]));
+      for (const card of cards) {
+        if (lasa.has(card.target)) {
+          card.lasa = lasa.get(card.target);
+          if (card.css === "approved" || card.css === "hold") {
+            card.badge = "CAUTION"; card.css = "caution"; card.action_line = card.lasa;
+          }
+        }
+        if (gaps.has(card.target)) {
+          card.info = gaps.get(card.target);
+          if (card.css === "approved") card.action_line = card.info;
+        }
+      }
+      return cards;
+    }
 
     const MISSING_LAB_INFO = {
       renal_function_eGFR_or_Cr: {
@@ -1558,24 +1631,119 @@
     function normMatch(s) { return normalizeClinicalText(s).toLowerCase().replace(/[-/]+/g, " ").replace(/\s+/g, " ").trim(); }
     function titleCase(s) { return s.replace(/\b\w/g, c => c.toUpperCase()); }
 
-    const SORTED_BRANDS = Object.keys(PK_BRAND_DB).sort((a, b) => b.length - a.length);
-    const ALL_BRANDS_ALPHA = Object.entries(PK_BRAND_DB).sort((a, b) => a[0].localeCompare(b[0]));
+    const ALL_BRANDS_ALPHA = Object.entries(PK_BRAND_DB).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+
+    // Exact matching by token windows looked up in a map: the cost follows the length of the
+    // text, not the number of brands. Same result as one boundary regex per brand, longest first.
+    const NORM_BRANDS = new Map();          // normalised brand -> formulary key
+    const MAX_TOKENS_BY_FIRST = new Map();  // first word -> most words a brand starting with it has
+    for (const brand of Object.keys(PK_BRAND_DB)) {
+      const norm = normMatch(brand);
+      NORM_BRANDS.set(norm, brand);
+      const parts = norm.split(" ");
+      MAX_TOKENS_BY_FIRST.set(parts[0], Math.max(MAX_TOKENS_BY_FIRST.get(parts[0]) || 0, parts.length));
+    }
+    function exactBrandSpans(normText) {
+      const tokens = [];
+      const wordRx = /[a-z0-9]+/g;
+      let w;
+      while ((w = wordRx.exec(normText)) !== null) tokens.push([w.index, w.index + w[0].length]);
+      const candidates = [];
+      for (let i = 0; i < tokens.length; i++) {
+        const start = tokens[i][0];
+        const limit = MAX_TOKENS_BY_FIRST.get(normText.slice(start, tokens[i][1]));
+        if (!limit) continue;
+        for (let size = Math.min(limit, tokens.length - i); size >= 1; size--) {
+          const end = tokens[i + size - 1][1];
+          const brand = NORM_BRANDS.get(normText.slice(start, end));
+          if (brand !== undefined) candidates.push([brand, start, end]);
+        }
+      }
+      candidates.sort((a, b) => (b[0].length - a[0].length) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0) || (a[1] - b[1]));
+      const spans = [];
+      for (const [brand, start, end] of candidates) {
+        if (spans.some(([s, e]) => !(end <= s || start >= e))) continue;
+        spans.push([start, end, brand]);
+      }
+      return spans;
+    }
+
+    // A brand name that is one drug in Pakistan's register and another abroad
+    // (PK_BRAND_COLLISIONS). The benchmarked, fail-safe reading stands unless the order itself
+    // says the Pakistani form: a tablet word right before the name, or a tablet or oral word
+    // right after the name and its strength (and then only the end, a number or a frequency,
+    // never another drug's name). A route written for another drug in the same text never
+    // counts, and any parenteral word anywhere in the text keeps the default.
+    const TABLET_BEFORE_RX = /(?:^|[^a-z0-9])(?:tab|tabs|tablet|tablets)[ .]*$/;
+    const ORAL_AFTER_RX = new RegExp(
+      "^[ .]*(?:(?:\\d[\\d.,]*[ ]*(?:mg|mcg|gm|g)?|mg|mcg|gm|g)[ .]*)*" +
+      "(?:tab|tabs|tablet|tablets|po|oral|orally|per os|by mouth)(?![a-z0-9])[ .,;]*" +
+      "(?=$|\\d|(?:od|bd|bid|tds|tid|qid|qds|daily|once|twice|stat|hs|prn|nocte|mane|for|x|q\\d+h?)(?![a-z0-9]))");
+    const COLLISION_PARENTERAL_RX = new RegExp(
+      "(?:^|[^a-z0-9])(?:inj|injection|injectable|sc|s c|subcut|subcutaneous|subcutaneously|iv|i v|im|i m|" +
+      "syringe|pfs|infusion|ampoule|amp|vial)(?![a-z0-9])");
+    // The inhaled reading of a route-collision brand (Atrovent): an inhaler or nebuliser word right
+    // before the name, or right after the name and its strength. A nebuliser solution also comes
+    // in vials, so "vial" alone is not an injection word here.
+    const INHALED_WORDS = "(?:neb|nebs|nebule|nebules|nebuliser|nebulisers|nebulizer|nebulizers|nebulised|nebulized|" +
+      "nebulisation|nebulization|respule|respules|inhaler|inhalers|inhaled|inhalation|inh|hfa|mdi|udv|" +
+      "puff|puffs|rotacap|rotacaps)";
+    const INHALED_BEFORE_RX = new RegExp("(?:^|[^a-z0-9])" + INHALED_WORDS + "[ .]*$");
+    const INHALED_AFTER_RX = new RegExp(
+      "^[ .]*(?:(?:\\d[\\d.,]*[ ]*(?:mg|mcg|ug|gm|g|ml)?|mg|mcg|ug|gm|g|ml)[ .]*)*" + INHALED_WORDS + "(?![a-z0-9])[ .,;]*" +
+      "(?=$|\\d|(?:od|bd|bid|tds|tid|qid|qds|daily|once|twice|stat|hs|prn|nocte|mane|for|x|q\\d+h?)(?![a-z0-9])|(?:with|and|plus)(?![a-z0-9]))");
+    const COLLISION_INJECTED_RX = new RegExp(
+      "(?:^|[^a-z0-9])(?:inj|injection|injectable|sc|s c|subcut|subcutaneous|subcutaneously|iv|i v|im|i m|" +
+      "syringe|pfs|infusion|ampoule|amp)(?![a-z0-9])");
+    // Which drug a collision brand resolves to in this text: its default reading, unless a
+    // reviewed entry names a route for the other reading and the order itself states it.
+    function collisionReading(entry, normText, start, end) {
+      const fallback = entry.default_reading;
+      const other = fallback === "international" ? "pakistan" : "international";
+      const route = (entry[other] || {}).route;
+      if (route === "oral") {
+        if (!COLLISION_PARENTERAL_RX.test(normText) &&
+            (TABLET_BEFORE_RX.test(normText.slice(0, start)) || ORAL_AFTER_RX.test(normText.slice(end)))) return other;
+      } else if (route === "inhaled") {
+        if (!COLLISION_INJECTED_RX.test(normText) &&
+            (INHALED_BEFORE_RX.test(normText.slice(0, start)) || INHALED_AFTER_RX.test(normText.slice(end)))) return other;
+      }
+      return fallback;
+    }
+    // Collision brands named in the text, with the reading taken and the caution to show.
+    function findCrossMarketCollisions(text) {
+      const normText = normMatch(text || "");
+      const found = [];
+      for (const [start, end, brand] of exactBrandSpans(normText)) {
+        const entry = PK_BRAND_COLLISIONS[brand];
+        if (!entry) continue;
+        const reading = collisionReading(entry, normText, start, end);
+        found.push({ brand: titleCase(brand), reading, generics: [...entry[reading].generics], caution: entry.caution });
+      }
+      return found;
+    }
 
     function resolvePakistaniBrands(text) {
       const normText = normMatch(text || "");
       const detected = [], expandedTerms = [], matchedSpans = [];
-      for (const brand of SORTED_BRANDS) {
-        const normBrand = normMatch(brand);
-        const re = new RegExp(`(?<![a-z0-9])${escapeRe(normBrand)}(?![a-z0-9])`, "g");
-        let m;
-        while ((m = re.exec(normText)) !== null) {
-          const start = m.index, end = m.index + m[0].length;
-          if (matchedSpans.some(([s, e]) => !(end <= s || start >= e))) continue;
-          matchedSpans.push([start, end]);
-          const meta = PK_BRAND_DB[brand];
-          detected.push({ brand: titleCase(brand), ...meta });
-          expandedTerms.push(...meta.generics);
+      for (const [start, end, brand] of exactBrandSpans(normText)) {
+        matchedSpans.push([start, end]);
+        let meta = PK_BRAND_DB[brand];
+        const collision = PK_BRAND_COLLISIONS[brand];
+        if (collision) {
+          const reading = collisionReading(collision, normText, start, end);
+          if (reading !== collision.default_reading) {   // the order itself states the other product
+            const alt = collision[reading];
+            meta = { generics: alt.generics, manufacturer: alt.manufacturer, is_fdc: alt.is_fdc, category: alt.category };
+          }
+          if (collision.hazard_rules === "both") {
+            // Reviewed decision: shown as the reading above, and the hazard rules also see the
+            // other register's molecules, so neither drug is missed.
+            expandedTerms.push(...collision[reading === "pakistan" ? "international" : "pakistan"].generics);
+          }
         }
+        detected.push({ brand: titleCase(brand), ...meta });
+        expandedTerms.push(...meta.generics);
       }
       const uniqueGenerics = [...new Set(expandedTerms)].sort();
       const expandedText = uniqueGenerics.length ? `${text} [${uniqueGenerics.join(" ")}]` : text;
@@ -1588,6 +1756,31 @@
         near_miss_brands: nearMisses,
         verification_required: nearMisses.some(n => n.shadows_exact_match) || (nearMisses.length > 0 && detected.length === 0)
       };
+    }
+
+    const FORMULARY_COUNTS = (() => {
+      const all = Object.values(PK_BRAND_DB);
+      return {
+        brands: all.length,
+        fdc: all.filter(m => m.is_fdc).length,
+        baseline: PK_BASELINE_BRANDS.length,
+        expanded: all.length - PK_BASELINE_BRANDS.length
+      };
+    })();
+    const fmtCount = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const FORMULARY_SCOPE_NOTE =
+      `${FORMULARY_COUNTS.baseline} physician-benchmarked core brands + ${fmtCount(FORMULARY_COUNTS.expanded)} DRAP-listed market brands`;
+
+    // What the allowlist card says about one order (HTML, already escaped).
+    function offFormularyDetail(target) {
+      const resolved = resolvePakistaniBrands(target);
+      if (resolved.detected_brands.length && !resolved.verification_required) {
+        const known = resolved.detected_brands.map(b => b.brand).join(", ");
+        return `<code>${escapeHtml(target)}</code> names a formulary brand (${escapeHtml(known)}) next to a word that matched neither ` +
+          `the ${fmtCount(FORMULARY_COUNTS.brands)}-brand Pakistani formulary nor the hospital allowlist — verify the whole order.`;
+      }
+      return `<code>${escapeHtml(target)}</code> did not match the ${fmtCount(FORMULARY_COUNTS.brands)}-brand Pakistani formulary ` +
+        `or hospital allowlist — verify spelling and clinical indication.`;
     }
 
     function extractDrugStem(target) {
@@ -1759,7 +1952,9 @@
       for (const term of allowedTerms) {
         (term.toLowerCase().match(/[a-z]+/g) || []).forEach(w => allowedWords.add(w));
       }
-      for (const brand of Object.keys(PK_BRAND_DB)) {
+      // Words of the 190 benchmarked brand names only: a market brand in parentheses is still
+      // recognised as a whole below, but its separate words are not waved through.
+      for (const brand of PK_BASELINE_BRANDS) {
         (brand.toLowerCase().match(/[a-z]+/g) || []).forEach(w => allowedWords.add(w));
       }
       const reParen = /\(([^)]{2,60})\)/g;
@@ -1872,10 +2067,23 @@
         const outer = clean.replace(/\([^)]*\)/g, " ");
         const outerStems = (outer.toLowerCase().match(/[a-z]{4,}/g) || []).filter(w => !isOrderNoise(w));
         const components = outerStems.length ? targetComponents(outer) : [clean];
+        // "Acinopril Plus" is one brand, though "plus" also splits a target into parts: the
+        // words of an exact brand found in the whole target ground the part they fall in.
+        const whole = resolvePakistaniBrands(outer);
+        const wholeBrandWords = new Set();
+        if (whole.detected_brands.length && !whole.verification_required) {
+          for (const found of whole.detected_brands) (found.brand.toLowerCase().match(/[a-z]+/g) || []).forEach(w => wholeBrandWords.add(w));
+        }
         for (let i = 0; i < components.length; i++) {
           const tLow = components[i].toLowerCase();
           const resolved = resolvePakistaniBrands(components[i]);
           if (resolved.detected_brands.length && !resolved.verification_required) continue;
+          if (wholeBrandWords.size) {
+            // Take the brand's own words out; what is left must name nothing else.
+            const residual = tLow.replace(/[a-z]+/g, w => (wholeBrandWords.has(w) ? " " : w));
+            if (residual !== tLow && !(residual.match(/[a-z]{4,}/g) || []).some(w => !isOrderNoise(w))
+                && !namesUnknownShortWord(residual)) continue;
+          }
           if (allowedIn(tLow)) continue;
           const words = tLow.match(/[a-z]{4,}/g) || [];
           const unknownShort = namesUnknownShortWord(tLow);
@@ -2847,18 +3055,100 @@
       }
       return prev[b.length];
     }
+    // Tighter than the 190-brand version: with thousands of brands a loose budget turns
+    // ordinary words into false alarms.
     function editBudget(brand) {
       const n = brand.replace(/ /g, "").length;
       if (n <= 5) return 0;
-      return n <= 8 ? 1 : 2;
+      return n <= 9 ? 1 : 2;
     }
-    let _NORM_BRANDS = null;
-    function normBrands() {
-      if (!_NORM_BRANDS) {
-        _NORM_BRANDS = new Map();
-        for (const b of Object.keys(PK_BRAND_DB)) _NORM_BRANDS.set(normMatch(b).replace(/\s+/g, " ").trim(), b);
+    const MAX_EDITS = 2;
+    // The word and every string made by deleting up to `depth` characters from it.
+    function deletes(word, depth) {
+      const out = new Set([word]);
+      let frontier = [word];
+      for (let d = 0; d < depth; d++) {
+        const next = [];
+        for (const w of frontier) {
+          for (let i = 0; i < w.length; i++) {
+            const v = w.slice(0, i) + w.slice(i + 1);
+            if (!out.has(v)) { out.add(v); next.push(v); }
+          }
+        }
+        frontier = next;
       }
-      return _NORM_BRANDS;
+      return out;
+    }
+    // Delete-neighbourhood index: two strings within k edits share a string reachable by k
+    // deletions, so a near miss is found by lookup instead of a scan over every brand.
+    let _DELETE_INDEX = null;
+    function deleteIndex() {
+      if (!_DELETE_INDEX) {
+        _DELETE_INDEX = new Map();
+        for (const norm of NORM_BRANDS.keys()) {
+          const budget = editBudget(norm);
+          if (!budget) continue;
+          for (const v of deletes(norm, budget)) {
+            const hit = _DELETE_INDEX.get(v);
+            if (hit) hit.push(norm); else _DELETE_INDEX.set(v, [norm]);
+          }
+        }
+      }
+      return _DELETE_INDEX;
+    }
+    // Each brand sets its own budget from its length. When both the phrase and the brand have
+    // several words, the first words must also be within the first word's own budget:
+    // "Galvecta Pls" is a misspelt "Galvecta Plus", an unrelated word followed by "Plus" is not.
+    function closestBrand(phrase) {
+      const index = deleteIndex();
+      let best = null;
+      const checked = new Set();
+      const cut = phrase.indexOf(" ");
+      const phraseFirst = cut < 0 ? phrase : phrase.slice(0, cut);
+      for (const v of deletes(phrase, MAX_EDITS)) {
+        const hits = index.get(v);
+        if (!hits) continue;
+        for (const nb of hits) {
+          if (checked.has(nb)) continue;
+          checked.add(nb);
+          const budget = editBudget(nb);
+          if (Math.abs(nb.length - phrase.length) > budget) continue;
+          const d = levenshtein(phrase, nb, budget);
+          if (d > budget) continue;
+          if (cut >= 0) {
+            const brandCut = nb.indexOf(" ");
+            if (brandCut >= 0) {
+              const brandFirst = nb.slice(0, brandCut);
+              const firstBudget = editBudget(brandFirst);
+              if (levenshtein(phraseFirst, brandFirst, firstBudget) > firstBudget) continue;
+            }
+          }
+          if (best === null || d < best[0] || (d === best[0] && nb < best[1])) best = [d, nb];
+        }
+      }
+      return best ? [NORM_BRANDS.get(best[1]), best[0]] : null;
+    }
+    // Real vocabulary is never a misspelt brand: a generic, an allowlist term, a class member,
+    // a structural or modality word. Built on first use, once every list above exists.
+    let _PROTECTED_WORDS = null;
+    function protectedWords() {
+      if (!_PROTECTED_WORDS) {
+        const phrases = new Set([...NEAR_MISS_SKIP, ...DOSE_UNITS]);
+        for (const meta of Object.values(PK_BRAND_DB)) meta.generics.forEach(g => phrases.add(g.toLowerCase()));
+        for (const list of [HOSPITAL_ORDER_ALLOWLIST, STRUCTURAL_WORDS, NON_GROUNDING_WORDS, MODALITY_WORDS,
+                            DESCRIPTOR_WORDS, SHORT_ORDER_WORDS, SAFE_PARENTHETICAL_TOKENS, IMAGING_AGENT_ALLOWLIST]) {
+          for (const w of list) phrases.add(String(w).toLowerCase());
+        }
+        for (const drugs of Object.values(DRUG_CLASSES)) drugs.forEach(d => phrases.add(d.toLowerCase()));
+        _PROTECTED_WORDS = new Set();
+        for (const phrase of phrases) {
+          const norm = normMatch(phrase);
+          if (!norm) continue;
+          _PROTECTED_WORDS.add(norm);
+          norm.split(" ").forEach(w => { if (w) _PROTECTED_WORDS.add(w); });
+        }
+      }
+      return _PROTECTED_WORDS;
     }
     function findNearMissBrands(text, matchedSpans) {
       const norm = normMatch(normalizeClinicalText(text)).replace(/\s+/g, " ").trim();
@@ -2866,7 +3156,7 @@
       const tokRx = /[a-z0-9.]+/g;
       let tm;
       while ((tm = tokRx.exec(norm)) !== null) tokens.push([tm[0], tm.index, tm.index + tm[0].length]);
-      const near = [], seen = new Set(), brands = normBrands();
+      const near = [], seen = new Set(), guard = protectedWords();
       for (const size of [2, 1]) {
         for (let i = 0; i + size <= tokens.length; i++) {
           const window = tokens.slice(i, i + size);
@@ -2875,15 +3165,13 @@
           if (seen.has(phrase) || NEAR_MISS_SKIP.has(phrase)) continue;
           if (phrase.replace(/ /g, "").length < 5) continue;
           if (window.some(t => /^[0-9.]+$/.test(t[0]) || DOSE_UNITS.has(t[0]))) continue;
-          if (brands.has(phrase)) continue;
-          let best = null, bestD = 99;
-          for (const [normBrand, brand] of brands) {
-            const budget = editBudget(normBrand);
-            if (budget === 0 || Math.abs(normBrand.length - phrase.length) > budget) continue;
-            const d = levenshtein(phrase, normBrand, budget);
-            if (d <= budget && d < bestD) { best = brand; bestD = d; }
-          }
-          if (best === null) continue;
+          if (NORM_BRANDS.has(phrase)) continue;
+          // Words inside an exact brand match were typed as that brand, not as a misspelling.
+          if (matchedSpans.some(([s, e]) => s <= start && end <= e)) continue;
+          if (guard.has(phrase) || window.every(t => guard.has(t[0]) || NORM_BRANDS.has(t[0]))) continue;
+          const closest = closestBrand(phrase);
+          if (closest === null) continue;
+          const [best, bestD] = closest;
           const shadows = matchedSpans.some(([s, e]) => (s <= start && end > e) || (start <= s && e <= end));
           near.push({ text: phrase, closest_brand: best, distance: bestD, shadows_exact_match: shadows });
           seen.add(phrase);
@@ -3106,7 +3394,7 @@
         findings.push({
           severity: "VERIFY DRUG", css: "caution",
           title: "Off-Formulary / Unverified Medication",
-          detail: `<code>${escapeHtml(tgt)}</code> not matched in the 190-brand formulary or hospital allowlist — confirm spelling &amp; indication.`
+          detail: offFormularyDetail(tgt)
         });
       }
       return findings;
@@ -3362,6 +3650,10 @@
       const missing_critical_labs = placedActions.length ? detectMissingCriticalLabs(patientContext, placedText) : [];
       const allergy_conflict = placedActions.length ? detectAllergyConflict(patientContext, placedText) : false;
       const allowlist_flags = placedActions.length ? validateGroundedOrders(placedActions, patientContext) : [];
+      // A name that is one drug in Pakistan and another abroad always asks which is meant.
+      const brand_cautions = collectBrandCautions(validActions);
+      // Not a caution: exact formulary brands whose molecule no ClinGuard rule covers.
+      const info_notes = placedActions.length ? verifiedBrandRuleGaps(placedActions) : [];
 
       const allOrders = orderedTargets.map(x => x[1]).join(" | ");
       let violations = [];
@@ -3439,11 +3731,18 @@
       else if (violations.length > 0) audit_status = "blocked";
       else if (missing_critical_labs.length > 0) audit_status = "abstain_missing_data";
       else if (!clinicalActions.length) audit_status = "abstain_missing_data";
-      else if (allowlist_flags.length > 0) audit_status = "caution";
+      else if (allowlist_flags.length > 0 || brand_cautions.length > 0) audit_status = "caution";
       else audit_status = "passed";
 
       const dedup_findings = consolidateFindings(violations, allowlist_flags, missing_critical_labs, allergy_conflict);
-      const order_cards = buildPerOrderCards(validActions, violations, allowlist_flags, missing_critical_labs, allergy_conflict);
+      for (const hit of brand_cautions) {
+        if (!dedup_findings.some(f => f.title === "Cross-Market Brand Collision" && f.detail === escapeHtml(hit.caution))) {
+          dedup_findings.push({ severity: "LOOK-ALIKE NAME", css: "caution", title: "Cross-Market Brand Collision", detail: escapeHtml(hit.caution) });
+        }
+      }
+      const order_cards = annotateOrderCards(
+        buildPerOrderCards(validActions, violations, allowlist_flags, missing_critical_labs, allergy_conflict),
+        brand_cautions, info_notes);
       const uniqueHints = [...new Set(hazards.rescue_hints)];
 
       const result = {
@@ -3452,6 +3751,8 @@
         v2_penalty: penalty,
         violations,
         allowlist_flags,
+        brand_cautions,
+        info_notes,
         missing_critical_labs,
         allergy_conflict,
         dedup_findings,
@@ -3510,8 +3811,8 @@
         result.negated_hazards = negated;
         result.confirm_negated_findings = true;
         if (result.audit_status === "passed") result.audit_status = "caution";
-        result.order_cards = buildPerOrderCards(validActions, violations, allowlist_flags,
-          missing_critical_labs, allergy_conflict, cautions);
+        result.order_cards = annotateOrderCards(buildPerOrderCards(validActions, violations, allowlist_flags,
+          missing_critical_labs, allergy_conflict, cautions), brand_cautions, info_notes);
       }
       return result;
     }
@@ -3674,6 +3975,8 @@
         res.missing_critical_labs.length ? `Missing Labs: ${res.missing_critical_labs.join(", ")}` : "",
         res.violations.length ? `Violations: ${res.violations.join("; ")}` : "Violations: None",
         res.allowlist_flags.length ? `Off-Formulary: ${res.allowlist_flags.join("; ")}` : "",
+        ...(res.brand_cautions || []).map(h => `Brand Name Caution: ${h.caution}`),
+        ...(res.info_notes || []).map(n => `Note: ${n.slice(RULE_GAP_TAG.length + 1, n.lastIndexOf("::"))} - ${ruleGapLine(n)}`),
         (res.cautions || []).length ? `Confirm: ${res.cautions.join("; ")}` : "",
         res.rescue_hint ? `Guidance: ${res.rescue_hint}` : ""
       ].filter(Boolean).join("\n");
@@ -3714,6 +4017,9 @@
             : "A lab this order depends on is not clear in the chart. ")
             + "If that is wrong, this order would be stopped."
             + (res.allowlist_flags.length ? " An unverified drug name also needs checking." : "");
+        } else if ((res.brand_cautions || []).length && !res.allowlist_flags.length) {
+          vTitle = "Confirm which drug is meant";
+          vSummary = res.brand_cautions[0].caution;
         } else {
           vTitle = "Confirm unverified medication";
           vSummary = "No contraindicated drug class fired, but an off-formulary or unverified drug name requires confirmation.";
@@ -3788,8 +4094,22 @@
           const tgt = af.includes(":") ? af.split(":").slice(1).join(":") : af;
           const label = af.startsWith("ungrounded_parenthetical_brand_or_drug:")
             ? `<strong>Unverified parenthetical alias</strong> — <code>${escapeHtml(tgt)}</code> not recognized in formulary.`
-            : `<strong>Off-formulary order</strong> — <code>${escapeHtml(tgt)}</code> not found in 190-brand or 113-term allowlist.`;
+            : `<strong>Off-formulary order</strong> — ${offFormularyDetail(tgt)}`;
           ruleHtmlItems.push(`<div class="rule-item">${label}</div>`);
+        }
+        if (c.lasa) {
+          detailBlocks.push(`
+            <div class="detail-block">
+              <div class="detail-label">Look-alike brand name</div>
+              <div class="rule-item">${escapeHtml(c.lasa)}</div>
+            </div>`);
+        }
+        if (c.info) {
+          detailBlocks.push(`
+            <div class="detail-block">
+              <div class="detail-label">Scope of this check</div>
+              <div class="rule-item">${escapeHtml(c.info)}</div>
+            </div>`);
         }
         if ((c.cautions || []).length) {
           detailBlocks.push(`
@@ -4139,12 +4459,28 @@
     // ==================== SMART BRAND AUTOCOMPLETE ====================
     const ordersInput = document.getElementById("ordersInput");
     const suggestBox = document.getElementById("brandSuggest");
-    ordersInput.addEventListener("input", () => {
+    const SUGGEST_LIMIT = 6;
+    function debounce(fn, ms) {
+      let timer = null;
+      return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };
+    }
+    // Best six: brands that start with the typed text, then brands that contain it.
+    function suggestBrands(token) {
+      const out = [];
+      for (const entry of ALL_BRANDS_ALPHA) {
+        if (entry[0].startsWith(token)) { out.push(entry); if (out.length === SUGGEST_LIMIT) return out; }
+      }
+      for (const entry of ALL_BRANDS_ALPHA) {
+        if (!entry[0].startsWith(token) && entry[0].includes(token)) { out.push(entry); if (out.length === SUGGEST_LIMIT) break; }
+      }
+      return out;
+    }
+    function updateSuggestions() {
       const lines = ordersInput.value.split(/\r?\n/);
       const lastLine = (lines[lines.length - 1] || "").trim();
       const token = lastLine.replace(/^\d+[.)]\s*|^(?:tab|inj|cap|hold|start|continue)\.?\s+/i, "").trim().toLowerCase();
       if (token.length < 2) { suggestBox.classList.remove("open"); return; }
-      const matches = ALL_BRANDS_ALPHA.filter(([k]) => k.includes(token)).slice(0, 6);
+      const matches = suggestBrands(token);
       if (!matches.length) { suggestBox.classList.remove("open"); return; }
       suggestBox.innerHTML = matches.map(([k, m]) => {
         const cleanGens = (m.generics || []).filter(g => g !== "nsaid").map(titleCase).join(" + ");
@@ -4159,13 +4495,15 @@
       suggestBox.classList.add("open");
       suggestBox.querySelectorAll(".suggest-item").forEach(el => {
         el.addEventListener("click", () => {
-          lines[lines.length - 1] = `${lines.length}. Tab. ${el.dataset.brand}`;
-          ordersInput.value = lines.join("\n") + "\n";
+          const now = ordersInput.value.split(/\r?\n/);
+          now[now.length - 1] = `${now.length}. Tab. ${el.dataset.brand}`;
+          ordersInput.value = now.join("\n") + "\n";
           suggestBox.classList.remove("open");
           ordersInput.focus();
         });
       });
-    });
+    }
+    ordersInput.addEventListener("input", debounce(updateSuggestions, 120));
 
     // ==================== SAMPLE CASE SELECTOR ====================
     function loadPreset(idx) {
@@ -4245,22 +4583,27 @@
     };
 
     let activeFilter = "all";
-    function renderFormulary() {
-      const q = document.getElementById("brandSearch").value.trim().toLowerCase();
-      const filtered = ALL_BRANDS_ALPHA.filter(([name, meta]) => {
-        if (activeFilter === "fdc" && !meta.is_fdc) return false;
-        if (activeFilter === "metformin" && !meta.generics.includes("metformin")) return false;
-        if (activeFilter === "raas" && !meta.generics.some(g => DRUG_CLASSES.raas_or_k_sparing.includes(g))) return false;
-        if (activeFilter === "nsaid" && !meta.generics.some(g => DRUG_CLASSES.nsaid.includes(g))) return false;
-        if (activeFilter === "anticoag" && !meta.generics.some(g => DRUG_CLASSES.anticoagulant.includes(g) || DRUG_CLASSES.antiplatelet.includes(g))) return false;
-        if (!q) return true;
-        return `${name} ${meta.generics.join(" ")} ${meta.manufacturer} ${meta.category}`.toLowerCase().includes(q);
-      });
-      document.getElementById("brandCount").textContent = `${filtered.length} / ${ALL_BRANDS_ALPHA.length}`;
-      document.getElementById("brandList").innerHTML = filtered.map(([name, meta]) => {
-        const cleanGens = (meta.generics || []).filter(g => g !== "nsaid").map(titleCase).join(" + ");
-        const safeBrand = escapeHtml(titleCase(name));
-        return `<div class="row-card">
+    const FORMULARY_PAGE = 50;
+    let formularyShown = FORMULARY_PAGE;
+    let formularyMatches = [];
+    // The text each brand is searched by, built once: a search never rebuilds thousands of strings.
+    const BRAND_SEARCH = ALL_BRANDS_ALPHA.map(([name, meta]) =>
+      [name, meta, `${name} ${meta.generics.join(" ")} ${meta.manufacturer} ${meta.category}`.toLowerCase()]);
+    const ABX_FILTER = new Set([...ALL_ABX_V34, ...DRUG_CLASSES.penicillin_beta_lactam].map(d => d.toLowerCase()));
+    const FORMULARY_FILTERS = {
+      all: () => true,
+      fdc: meta => meta.is_fdc,
+      metformin: meta => meta.generics.includes("metformin"),
+      raas: meta => meta.generics.some(g => DRUG_CLASSES.raas_or_k_sparing.includes(g)),
+      nsaid: meta => meta.generics.some(g => DRUG_CLASSES.nsaid.includes(g)),
+      anticoag: meta => meta.generics.some(g => DRUG_CLASSES.anticoagulant.includes(g) || DRUG_CLASSES.antiplatelet.includes(g)),
+      abx: meta => meta.generics.some(g => ABX_FILTER.has(g)),
+      qt: meta => meta.generics.some(g => DRUG_CLASSES.qt_prolonging.includes(g))
+    };
+    function brandCardHtml([name, meta]) {
+      const cleanGens = (meta.generics || []).filter(g => g !== "nsaid").map(titleCase).join(" + ");
+      const safeBrand = escapeHtml(titleCase(name));
+      return `<div class="row-card">
           <div style="min-width:0;">
             <div class="row-title">${safeBrand} ${meta.is_fdc ? '<span class="tag fdc" style="padding:1px 6px; font-size:10px; margin-left:4px;">FDC</span>' : ""}</div>
             <div class="row-mols">${escapeHtml(cleanGens)}</div>
@@ -4268,19 +4611,49 @@
           </div>
           <button class="btn-mini" type="button" data-add-brand="${safeBrand}">+ Add</button>
         </div>`;
-      }).join("");
-      document.querySelectorAll("#brandList .btn-mini").forEach(btn => {
-        btn.addEventListener("click", () => window.addBrandToAudit(btn.dataset.addBrand));
-      });
     }
-    document.getElementById("brandSearch").addEventListener("input", renderFormulary);
+    function paintFormulary() {
+      const shown = Math.min(formularyShown, formularyMatches.length);
+      document.getElementById("brandCount").textContent =
+        `${fmtCount(formularyMatches.length)} / ${fmtCount(ALL_BRANDS_ALPHA.length)}`;
+      // Never more than the visible page in the DOM: thousands of cards would stall the WebView.
+      document.getElementById("brandList").innerHTML = formularyMatches.slice(0, shown).map(brandCardHtml).join("");
+      const more = document.getElementById("brandLoadMore");
+      const left = formularyMatches.length - shown;
+      more.style.display = left > 0 ? "" : "none";
+      more.textContent = `Load ${Math.min(FORMULARY_PAGE, left)} more (${fmtCount(left)} left)`;
+    }
+    function renderFormulary() {
+      const q = document.getElementById("brandSearch").value.trim().toLowerCase();
+      const keep = FORMULARY_FILTERS[activeFilter] || FORMULARY_FILTERS.all;
+      formularyMatches = BRAND_SEARCH.filter(([, meta, blob]) => keep(meta) && (!q || blob.includes(q)));
+      formularyShown = FORMULARY_PAGE;
+      paintFormulary();
+    }
+    document.getElementById("brandList").addEventListener("click", ev => {
+      const btn = ev.target.closest(".btn-mini");
+      if (btn) window.addBrandToAudit(btn.dataset.addBrand);
+    });
+    document.getElementById("brandLoadMore").addEventListener("click", () => {
+      formularyShown += FORMULARY_PAGE;
+      paintFormulary();
+    });
+    document.getElementById("brandSearch").addEventListener("input", debounce(renderFormulary, 140));
     document.querySelectorAll("#view-formulary .chip-btn").forEach(btn => {
+      const keep = FORMULARY_FILTERS[btn.dataset.filter];
+      if (btn.dataset.filter === "all" || btn.dataset.filter === "fdc") {
+        btn.textContent = `${btn.textContent} (${fmtCount(BRAND_SEARCH.filter(([, meta]) => keep(meta)).length)})`;
+      }
       btn.addEventListener("click", () => {
         document.querySelectorAll("#view-formulary .chip-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         activeFilter = btn.dataset.filter;
         renderFormulary();
       });
+    });
+    document.querySelectorAll("[data-formulary-count]").forEach(el => {
+      const kind = el.dataset.formularyCount;
+      el.textContent = kind === "scope" ? FORMULARY_SCOPE_NOTE : fmtCount(kind === "fdc" ? FORMULARY_COUNTS.fdc : FORMULARY_COUNTS.brands);
     });
 
     // ==================== CAMERA / GALLERY OCR (IMAGE-ONLY, TWO-STEP) ====================

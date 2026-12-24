@@ -40,6 +40,12 @@ dev = [
   "pytest>=8.0.0",
   "build>=1.2.0",
 ]
+# Only for rebuilding the formulary (scripts/scrape_pk_formulary.py build): the
+# ordinary-word check of the name collision filter. The runtime needs neither.
+formulary = [
+  "english-words>=2.0.0",
+  "wordfreq>=3.0.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/Ahmadani024/clinguard-rl"
@@ -50,3 +56,7 @@ Demo = "https://clinguard.streamlit.app"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["src*"]
+
+# The Pakistani formulary is data, not code: ship it inside the wheel next to its loader.
+[tool.setuptools.package-data]
+"src.rewards" = ["data/*.json"]

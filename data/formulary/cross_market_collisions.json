@@ -1,0 +1,34 @@
+{
+ "_about": "Reviewed decisions on brand names that mean one drug in Pakistan's DRAP register and another abroad. The collisions themselves are found by auditing the formulary against the US FDA NDC directory (scripts/audit_cross_market_collisions.py, report in docs/cross_market_brand_collisions.md); every audited collision gets a caution and resolves to the DRAP listing unless an entry here says otherwise. An entry may set default_reading, a switch_route (the route wording that selects the other reading), hazard_rules \"both\" (the other reading's molecules are checked by the hazard rules as well), the caution wording, and, for a physician-benchmarked brand, the DRAP listing. Whatever an entry states about either register is checked against the audit by the build.",
+ "collisions": {
+  "lovenox": {
+   "default_reading": "international",
+   "switch_route": "oral",
+   "decided": "Maintainer, 2026-12-22: enoxaparin stays the default so the LMWH rules are never missed; a tablet or oral order reads as the DRAP product; caution on every line, in the maintainer's wording.",
+   "international": {"generics": ["enoxaparin"], "note": "Enoxaparin injection (sold as Clexane in Pakistan)"},
+   "pakistan": {
+    "generics": ["levofloxacin"],
+    "manufacturer": "Don Valley",
+    "category": "Fluoroquinolone Antibiotic",
+    "is_fdc": false,
+    "drap_product": "Lovenox Tablet",
+    "drap_reg_numbers": ["069370", "069371"]
+   },
+   "caution": "Cross-market brand collision: Lovenox is Levofloxacin (Don Valley) in Pakistan DRAP and Enoxaparin internationally — confirm generic name."
+  },
+  "atrovent": {
+   "default_reading": "pakistan",
+   "switch_route": "inhaled",
+   "decided": "Maintainer, 2026-12-22: inhaled or nebulised reads as ipratropium (the Boehringer Ingelheim product used in Pakistani hospitals), injected as atropine (DRAP 009094), unspecified as the DRAP listing; caution on every route."
+  },
+  "anacin": {
+   "default_reading": "pakistan",
+   "hazard_rules": "both",
+   "decided": "Maintainer, 2026-12-22: shown as ciprofloxacin, as DRAP lists it, and the hazard rules of the FDA-listed aspirin + caffeine are applied as well, so neither drug's hazards are missed; caution on every line."
+  },
+  "epivir": {
+   "default_reading": "pakistan",
+   "decided": "Maintainer, 2026-12-22: emtricitabine + tenofovir, as DRAP lists it, stays the default; caution on every line."
+  }
+ }
+}

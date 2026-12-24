@@ -104,8 +104,10 @@ def test_android_asset_security_and_formulary_guard():
     assert "function validateActions(" in txt
     assert "INCOMPLETE — No orders to audit" in txt
     assert "let sessionGeminiKey" in txt
-    # Verify embedded PK_BRAND_DB JSON matches Python's 190-brand formulary
-    m = txt.split("const PK_BRAND_DB = ", 1)[1].split(";\n", 1)[0]
+    # The formulary ships beside the page as a generated script and must equal Python's
+    assert '<script src="pk_brands.js"></script>' in txt
+    asset = android_html.with_name("pk_brands.js").read_text(encoding="utf-8")
+    m = asset.split("const PK_BRAND_DB = ", 1)[1].split(";\n", 1)[0]
     android_db = json.loads(m)
     assert android_db == PK_BRAND_DB
 
