@@ -3,7 +3,7 @@
 All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [3.5.2] - Unreleased (pre-submission audit fixes)
+## [3.5.2] - 2026-12-25 (clinical safety hardening)
 
 No locked split, physician file, formulary entry or trained model changes in this entry. All 2,284 locked reference verdicts are unchanged.
 
@@ -29,7 +29,7 @@ No locked split, physician file, formulary entry or trained model changes in thi
 
 ### Added
 - `scripts/recompute_published_statistics.py` recomputes every study figure from committed files; `tests/test_published_statistics.py` pins them.
-- `tests/test_healthacon_audit_probes.py`: each audit finding as a test in Python, Android JS and Streamlit.
+- `tests/test_clinical_audit_probes.py`: each audit finding as a test in Python, Android JS and Streamlit.
 - `.gitattributes`, slash- and line-ending-safe comparisons, and a Windows job in CI.
 
 ## [3.5.1] - 2026-12-25

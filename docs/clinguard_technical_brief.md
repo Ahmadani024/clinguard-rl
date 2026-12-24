@@ -30,7 +30,7 @@ certainty were set aside). Source: `src/rewards/data/pk_brands.json`,
 map to active ingredients. **2,868** fall wholly inside the active rule vocabulary; the other
 **3,835 (57.2%)** hold an ingredient outside it and trigger "Identity only — clinician review
 required" until additional rules are clinically validated (`src/rewards/drug_vocabulary.py`,
-`tests/test_healthacon_audit_probes.py`).
+`tests/test_clinical_audit_probes.py`).
 
 A second local failure mode is the cross-market look-alike. All 6,703 names were compared with the
 US FDA NDC directory (139,050 product records): 78 names appear in both, 67 hold the same
@@ -74,7 +74,7 @@ graders.
 | v3.4.1 | Property tests | "No silent clear": on generated clauses and the shipped cases, a note that would block when read literally never returns "passed", in Python and in the Android page | `tests/test_no_silent_clear_invariant.py`, `tests/test_negation_grammar_property.py`, `tests/test_lab_candidate_invariant.py` |
 | v3.5 | Data audit | Formulary and look-alike audit of section 1; the 190 benchmarked brands are unchanged | `tests/test_formulary_expansion.py` |
 | v3.5.1 | Engineering checks | Full suite in CI on Python 3.11 and 3.12 with Node 20, lint and security scan, container health check as a non-root user, R8 release build with a check that the JavaScript bridge survives shrinking, and a CPU dry run of the v3.4 training notebook | `.github/workflows/ci.yml`, `.github/workflows/build-android-apk.yml`, `scripts/verify_release_shrinking.py` |
-| v3.5.2 | Regression probes | Every finding of the pre-submission audit is a test in Python, in the Android page's JavaScript under Node, and in the Streamlit app | `tests/test_healthacon_audit_probes.py` |
+| v3.5.2 | Regression probes | Every finding of the December 2026 clinical safety audit is a test in Python, in the Android page's JavaScript under Node, and in the Streamlit app | `tests/test_clinical_audit_probes.py` |
 
 What this arc does and does not show:
 

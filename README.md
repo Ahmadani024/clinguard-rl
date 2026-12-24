@@ -42,7 +42,7 @@ A two-page summary with every figure cited to its file is in [`docs/clinguard_te
 | **v3.4.1** | Clinical-text reader, negation grammar, lab parser, allowlist and security hardening | No (verifier, UI and security only) |
 | **v3.5** | Full DRAP formulary (6,703 brands) and the DRAP against openFDA brand-collision audit | No (formulary only) |
 | **v3.5.1** | v3.4 training notebook and CLI parity, full CI, container and release-build checks | No |
-| **v3.5.2** | Pre-submission audit fixes: lab comparators, documented-drug allergies, duplicate generics, mixed hold and start lines, uncovered ingredients shown as a caution, and corrected study statistics | No |
+| **v3.5.2** | Clinical safety hardening: lab comparators, documented-drug allergies, duplicate generics, mixed hold and start lines, uncovered ingredients shown as a caution, and corrected study statistics | No |
 
 ---
 

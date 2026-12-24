@@ -3,7 +3,7 @@
 One list of hospital medicines, one table of synonyms and four allergy families. The
 hazard engine uses them for duplicate detection and for the documented-allergy check, the
 runtime uses the hospital list to ground an order, and the Android page carries the same
-tables (tests/test_healthacon_audit_probes.py holds them equal).
+tables (tests/test_clinical_audit_probes.py holds them equal).
 
 This module imports nothing from the engine, so any of its parts can use it.
 """

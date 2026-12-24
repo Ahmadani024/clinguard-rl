@@ -1,4 +1,4 @@
-"""Every finding of the pre-submission audit (25 December 2026), as a probe on all three surfaces.
+"""Every finding of the December 2026 clinical safety audit, as a probe on all three surfaces.
 
 Each probe runs through the Streamlit app's full audit (``app.run_unified_clinical_audit``) and
 through the Android page's own JavaScript under Node, and both must give the same verdict, the
