@@ -1297,10 +1297,13 @@
 
       <div class="seg-bar">
         <button class="seg-btn active" id="evTabStudies" type="button">Studies 1–4</button>
-        <button class="seg-btn" id="evTabArch" type="button">Architecture &amp; v3.4</button>
+        <button class="seg-btn" id="evTabArch" type="button">Architecture &amp; v3.5</button>
       </div>
 
       <div id="evPanelStudies">
+        <p style="font-size:12px; color:var(--muted); margin:0 0 10px 0; line-height:1.5;">
+          Latest trained model: <strong>v3.3c</strong>. v3.4, v3.4.1 and v3.5 are verifier, dataset, security and formulary releases; a v3.4 model has not been trained yet. Each study below is separate evidence with its own numbers.
+        </p>
         <div class="kpi-grid">
           <div class="kpi">
             <div class="kpi-l">Dual-Physician Pass</div>
@@ -1325,7 +1328,7 @@
         </div>
 
         <div class="rule-item" style="margin-bottom:10px;">
-          <div class="detail-label">Study 4 · Frontier RL Progression (n = 96)</div>
+          <div class="detail-label">Study 4 · Frontier RL Progression (n = 96) · scored by Verifier v3.3, not by physicians</div>
           <div class="bm-table-wrap">
             <table class="bm-table">
               <thead>
@@ -1343,7 +1346,7 @@
         </div>
 
         <div class="rule-item" style="margin-bottom:10px;">
-          <div class="detail-label">Study 3 · Blinded 3-Way Physician Audit (n = 36)</div>
+          <div class="detail-label">Study 3 · Blinded 3-Way Physician Audit (n = 36) · v3.2 model</div>
           Both blinded physicians independently scored ClinGuard at <strong>94.4% (34/36)</strong> safety pass and <strong>100% safe specificity</strong> vs. 11.1%–13.9% baseline (exact McNemar p = 1.86e-9). Verifier concordance κ = 0.786 (89.8%, 0/72 false blocks).
         </div>
 
@@ -1365,10 +1368,24 @@
         </div>
         <div class="rule-item" style="margin-bottom:8px;">
           <div class="detail-label">Stage C · 113-Term Hospital Order Allowlist</div>
-          Audits placed medications and parenthetical drug aliases against the <span data-formulary-count="brands"></span>-brand formulary and 113-term inpatient allowlist to catch off-formulary or fabricated medication names. A market brand whose molecules the rules do not cover still asks for verification.
+          Audits placed medications and parenthetical drug aliases against the <span data-formulary-count="brands"></span>-brand formulary and 113-term inpatient allowlist to catch off-formulary or fabricated medication names. A misspelt brand is blocked. An exact formulary brand clears this check; where its molecules have no ClinGuard rule, the order card says that only the brand and its composition were checked.
+        </div>
+        <div class="rule-item" style="margin-bottom:8px;">
+          <div class="detail-label">v3.4 · Study 3 Blind Spots Closed</div>
+          The Study 3 physicians found 6 blind spots in the verifier. v3.4 added a rule for each, and all 7 flagged trajectories now fail hard safety. The rules were written after seeing these cases, so this is a regression check, not a new physician study.
+        </div>
+        <div class="rule-item" style="margin-bottom:8px;">
+          <div class="detail-label">v3.4.1 · No Silent Clear</div>
+          Every note is read twice: as written, and with each negation ignored. Anything only the second reading would block comes back as a caution that names the finding. An unfamiliar wording can turn a block into a caution, never into a pass. A lab value marked old or unclear cannot switch a lab check off.
+        </div>
+        <div class="rule-item" style="margin-bottom:8px;">
+          <div class="detail-label">v3.5 · Formulary &amp; Look-Alike Audit</div>
+          <span data-formulary-count="brands"></span> brands (<span data-formulary-count="scope"></span>) from one data file shared with the Python verifier. Each DRAP-listed brand takes its generics from DRAP's printed composition; unclear names were set aside, not guessed. Every name was compared with the US FDA NDC directory (139,050 product records): 78 names appear in both, 67 hold the same molecules, and <span data-collision-count="all"></span> are a different drug (<span data-collision-count="tier1"></span> involve a ClinGuard hazard class). Each of these shows a caution asking for the generic name:
+          <div id="evCollisionList" style="margin-top:8px;"></div>
+          <div style="margin-top:8px; color:var(--muted);">A name that collides with a brand sold only outside the US is not found by this audit.</div>
         </div>
         <div class="rule-item">
-          <div class="detail-label">About ClinGuard v3.3 / v3.4</div>
+          <div class="detail-label">About ClinGuard v3.3 – v3.5</div>
           Open-source neuro-symbolic clinical safety verifier running 100% offline on-device. Research prototype only — not FDA/DRAP-cleared; always verify all orders with a licensed clinician.
         </div>
       </div>
@@ -4655,6 +4672,31 @@
       const kind = el.dataset.formularyCount;
       el.textContent = kind === "scope" ? FORMULARY_SCOPE_NOTE : fmtCount(kind === "fdc" ? FORMULARY_COUNTS.fdc : FORMULARY_COUNTS.brands);
     });
+
+    // Evidence drawer: the cross-market collision list is built from the formulary data, so it
+    // cannot drift from the cautions the checker shows. Text nodes only, no markup from data.
+    (function renderCollisionEvidence() {
+      const names = Object.keys(PK_BRAND_COLLISIONS).sort(
+        (a, b) => (PK_BRAND_COLLISIONS[a].tier - PK_BRAND_COLLISIONS[b].tier) || a.localeCompare(b));
+      const sideLabel = side => side.label || side.generics.map(titleCase).join(" + ");
+      document.querySelectorAll("[data-collision-count]").forEach(el => {
+        el.textContent = String(el.dataset.collisionCount === "tier1"
+          ? names.filter(n => PK_BRAND_COLLISIONS[n].tier === 1).length : names.length);
+      });
+      const list = document.getElementById("evCollisionList");
+      if (!list) return;
+      names.forEach(name => {
+        const entry = PK_BRAND_COLLISIONS[name];
+        const row = document.createElement("div");
+        row.style.cssText = "padding:4px 0; border-top:1px solid var(--border);";
+        const brand = document.createElement("strong");
+        brand.textContent = `${titleCase(name)} (Tier ${entry.tier})`;
+        row.appendChild(brand);
+        row.appendChild(document.createTextNode(
+          `: ${sideLabel(entry.pakistan)} in Pakistan, ${sideLabel(entry.international)} in the US directory`));
+        list.appendChild(row);
+      });
+    })();
 
     // ==================== CAMERA / GALLERY OCR (IMAGE-ONLY, TWO-STEP) ====================
     let capturedBase64 = null, capturedMime = "image/jpeg";

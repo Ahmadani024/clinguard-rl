@@ -3,6 +3,26 @@
 All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - v3.5.1 (training pipeline, verification, documentation)
+
+No verifier rule, formulary entry, locked split or physician file changes in this entry. No model was trained: v3.3c is still the latest trained model.
+
+### Added
+- `ClinGuard_v3_4_T4_Training.ipynb`: an 8-cell Colab T4 notebook for the v3.4 run (setup and Drive checkpoints, pinned installs, Hugging Face sign-in, CPU pre-flight, SFT, Dr. GRPO, held-out evaluation, optional Hub upload that is off by default). Each stage runs `src/training/train_clinguard_v3_4.py` as a subprocess. It has been dry-run on CPU only.
+- `src/training/colab_v3_4.py` (notebook helpers) and a `--stage preflight` check in the trainer: split row counts, formulary size, the 7 physician-flagged Study 3 trajectories, gold rows and the training configuration, with no GPU.
+- `scripts/verify_release_shrinking.py`: reads the R8 mapping and the release APK and fails if a JavaScript bridge method the page calls was renamed or removed, or if the packaged page or formulary differs from the repository.
+- `docs/clinguard_technical_brief.md`.
+- `tests/test_ci_container_release.py`, `tests/test_evidence_surfaces.py`, and new cases in `tests/test_training_v3_4.py`.
+
+### Changed
+- `src/training/train_clinguard_v3_4.py` brought level with the v3.3c recipe: SFT at its own learning rate (`--sft-lr 1.5e-4`; it previously reused the RL rate), minority-domain balancing (240 → 375 rows), completion-only SFT that stops if the response mask is missing (`--allow-full-sequence-sft` to override), Dr. GRPO with `beta 0.0` at `5e-6`, greedy evaluation, resumable stages, per-step progress. Configuration arguments are adapted to the pinned `transformers 5.18.0` / `trl 1.15.0`, which reject two arguments the earlier script passed. The evaluation summary adds caution and negated-finding rates and a per-blind-spot breakdown. `train_clinguard_v3.py` is untouched.
+- `requirements-train.txt` pins `unsloth` and `unsloth_zoo` and is the single source for the notebook's install steps.
+- CI (`ci.yml`): the full test suite on Python 3.11 and 3.12 with Node 20 and warnings shown, `ruff` and `bandit` at pinned versions, the trainer pre-flight, and a container job that builds the image and checks `/_stcore/health`, the non-root user, a read-only application directory and the formulary inside the image. The token is read-only.
+- Android CI (`build-android-apk.yml`): also runs on pull requests that touch `android/`, builds the R8-shrunk release APK after the debug one and runs the bridge check.
+- `Dockerfile`: application files owned by root and read-only to the `clinguard` user (uid 10001), Streamlit config and figures copied in, usage statistics off, `HOME` set. `.dockerignore` keeps tests, datasets, notebooks and the blind answer keys out of the image.
+- Evidence screens only (Streamlit `Validation` tab and `Evidence & Info` popover, Android `Evidence` drawer): v3.4.1 and v3.5 added, counts read from the data, each study labelled with the model and grader it is about, and the Stage C description corrected (an exact formulary brand clears the grounding check). The order-checking screens are unchanged.
+- README rewritten from the repository's own reports. Corrected: the allowlist has 113 terms (not 94) and the licence badge now matches `LICENSE` (MIT).
+
 ## [Unreleased] - Formulary v3.5.0
 
 ### Added

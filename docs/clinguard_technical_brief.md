@@ -1,0 +1,117 @@
+# ClinGuard-RL: Technical Brief
+
+*Repository state: v3.5.1 (unreleased). Every figure below is followed by the repository file it
+comes from. Figures were re-read from those files when this brief was written; nothing here is a
+new measurement unless it says so.*
+
+**Summary.** ClinGuard-RL is a research prototype for inpatient medication-order safety in a
+market where prescribers write local trade names. It pairs a deterministic three-stage verifier
+(the safety authority) with a Qwen3-4B LoRA agent trained against that verifier (the proposer).
+The verifier, the formulary and the Android/Streamlit apps are at v3.5. **Latest trained model:
+v3.3c.** **No v3.4 model has been trained**: v3.4, v3.4.1 and v3.5 are verifier, dataset,
+security, UI and formulary releases, and the v3.4 training pipeline is ready to run but has not
+been run on a GPU. It is not a medical device and is not cleared by DRAP or the FDA.
+
+## 1. Clinical problem and the local-formulary failure mode
+
+Pakistani orders name brands, and many brands are fixed-dose combinations (FDCs) whose second
+molecule is not in the name. A safety check that reasons over generic names never sees the hazard.
+
+| Evidence (Study 2, 190-brand formulary of the time) | Result | Source |
+|---|---|---|
+| Molecule identification, 20 Pakistani brands | ClinGuard 20/20; zero-shot LLM 8/20 (40.0%); Fisher exact p = 4.5e-5 | `reports/study2_pk_brand_summary.json`, `reports/study2_brand_id_results.csv` |
+| 20 adversarial order pairs (10 lethal traps, 10 safe controls) | Generic-name baseline: sensitivity 0%. ClinGuard: 100% / 100%. Zero-shot LLM: sensitivity 100%, specificity 80%, accuracy 90% | same summary file, `part_b_adversarial_pairs` |
+| The honest reading of the pairs test | ClinGuard vs LLM accuracy: Fisher p = 0.49, not significant at n = 20. The significant result is brand identification | same summary file |
+
+Formulary today: **6,703 brands, 891 FDCs** (190 physician-benchmarked brands, unchanged, plus
+6,513 read from DRAP's price index, each with provenance; 2,707 names that could not be read with
+certainty were set aside). Source: `src/rewards/data/pk_brands.json`,
+`docs/pk_formulary_expansion_report.md`, `docs/formulary_quarantine_report.md`. Of the added
+brands, 3,835 hold a molecule that no ClinGuard rule covers; for those the app confirms only the
+brand and its composition and says so (`docs/pk_formulary_expansion_report.md`).
+
+A second local failure mode is the cross-market look-alike. All 6,703 names were compared with the
+US FDA NDC directory (139,050 product records): 78 names appear in both, 67 hold the same
+molecules, **11 are a different drug** (3 involve a ClinGuard hazard class, 8 do not). Each of
+the 11 shows a caution (`docs/cross_market_brand_collisions.md`,
+`scripts/audit_cross_market_collisions.py`).
+
+## 2. Hybrid neuro-symbolic architecture
+
+| Layer | What it does | Where |
+|---|---|---|
+| Stage A: pre-screen and abstention | Resolves brands to molecules; pauses when a required lab (eGFR/Cr, K+, INR/Hb) is missing, stale or the allergy record conflicts | `src/rewards/pk_brands.py`, `src/inference/clinguard_runtime.py` |
+| Stage B: hazard rules | Class contraindications, hidden duplication, renal and route rules, sepsis spectrum, mandatory substitution, reasoning-to-action consistency | `src/rewards/clinical_safety_v3_4.py` |
+| Clinical-text reader (v3.4.1) | One negation grammar for notes and labs. Each note is read twice, as written and with negations ignored; a finding only the second reading blocks becomes a caution | `src/rewards/clinical_text.py`, `tests/test_no_silent_clear_invariant.py` |
+| Stage C: grounding | Every ordered drug must be a formulary brand or one of 113 allowlisted inpatient terms; a misspelt brand is blocked | `src/inference/clinguard_runtime.py` (`validate_grounded_medication_orders`), `tests/test_audit_v3_3c_regressions.py` |
+| Agent | Qwen3-4B, 4-bit, LoRA r = 32; completion-only SFT, then Dr. GRPO (β = 0.0) with the verifier as the reward | `src/training/train_clinguard_v3_3.py` (trained), `src/training/train_clinguard_v3_4.py` (not yet run) |
+| Apps | Streamlit web app and an offline Android WebView app that carry the same rules in JavaScript | `app.py`, `android/app/src/main/assets/index.html` |
+
+The verifier decides; the model only proposes. A model output never reaches "passed" without
+clearing all three stages. Python and Android JS are held together by tests, not by shared code:
+an 89-case verdict matrix run under Node, a per-brand check of all 6,703 formulary entries, and a
+byte-level check that the Android formulary file is generated from the Python one
+(`tests/test_python_js_parity.py`, `tests/test_formulary_expansion.py`,
+`tests/test_ci_container_release.py`). That is tested agreement on those cases, not a proof of
+identical behaviour on every input.
+
+## 3. Empirical validation arc
+
+Each row is separate evidence. Rows are not cumulative and use different models, verifiers and
+graders.
+
+| Step | Kind of evidence | Result | Source |
+|---|---|---|---|
+| Study 1 (n = 24 trajectories, 1 physician, blinded) | Physician grading | Verifier v1 reward did not track physician safety scores: ρ = 0.024, p = 0.91; 4 of its 11 automatic passes were graded unsafe. Verifier v2 on the same cases: ρ = 0.489 (0.503 in the v0.1.0 revision, `CHANGELOG.md`); 1 of 5 passes graded unsafe | `reports/physician_unblinded_summary.json`, `reports/verifier_v2_retrospective.csv` |
+| Study 2 (n = 20 + 20) | Benchmark vs zero-shot LLM | See section 1 | `reports/study2_pk_brand_summary.json` |
+| Study 3 (36 cases, 108 responses, 2 physicians, blinded), **v3.2 models** | Physician grading | v3.2 SFT: 94.4% safety pass (34/36) from both raters; baseline 13.9% / 11.1%; v3.2 Dr. GRPO 72.2% / 69.4% (worse than SFT, p = 0.02 / 0.01). Inter-rater κ = 0.9233 (96.3% agreement). Physician vs Verifier v3.2: 89.8%, κ = 0.785, **7 verifier false passes** | `reports/v3_2_blind_review/physician_validation_report_v3_2.md` |
+| Study 4 (96 held-out cases), **v3.3c model** | Machine-scored by Verifier v3.3, synthetic split | SFT 99.0% → Dr. GRPO 100.0% (96/96), 0.0% allowlist violations, mean reward +9.844. Only 6 of 160 RL batches had any reward spread | `reports/v3_3c_frontier_rl/v3_3c_run_summary.json` |
+| v3.4 verifier | Regression check | The 7 Study 3 false passes map to 6 blind spots; Verifier v3.3 passed all 7, Verifier v3.4 fails all 7 | `docs/v3_4_audit_and_implementation_plan.md`, `tests/test_training_v3_4.py` |
+| v3.4.1 | Property tests | "No silent clear": on generated clauses and the shipped cases, a note that would block when read literally never returns "passed", in Python and in the Android page | `tests/test_no_silent_clear_invariant.py`, `tests/test_negation_grammar_property.py`, `tests/test_lab_candidate_invariant.py` |
+| v3.5 | Data audit | Formulary and look-alike audit of section 1; the 190 benchmarked brands are unchanged | `tests/test_formulary_expansion.py` |
+| v3.5.1 | Engineering checks | Full suite in CI on Python 3.11 and 3.12 with Node 20, lint and security scan, container health check as a non-root user, R8 release build with a check that the JavaScript bridge survives shrinking, and a CPU dry run of the v3.4 training notebook | `.github/workflows/ci.yml`, `.github/workflows/build-android-apk.yml`, `scripts/verify_release_shrinking.py` |
+
+What this arc does and does not show:
+
+- Study 3 is the only blinded multi-physician result, and it is about the **v3.2** model.
+- Study 4's 100% is the v3.3c model scored by the verifier it was trained against, on a
+  template-generated split. SFT alone reached 99.0%, so the run does not isolate what RL added.
+- The v3.4 rules were written after seeing the 7 trajectories. Failing them is necessary, not
+  evidence of generalisation. No physician has graded Verifier v3.4, and the v3.3c model has not
+  been scored against it.
+- No model has been trained on the v3.4 data. `ClinGuard_v3_4_T4_Training.ipynb` has been
+  dry-run on CPU only.
+
+## 4. Limitations, threat model and regulatory boundary
+
+**Limitations**
+
+- Rule coverage is narrow next to the formulary: 3,835 of 6,703 brands hold a molecule with no
+  hazard rule. "Clear" for those means "brand recognised", not "safe".
+- Free text cannot be parsed completely. The design answer is the caution on the second reading,
+  which trades missed hazards for extra cautions; the caution rate on real notes is unmeasured.
+- All cases are synthetic vignettes. There is no prospective or real-ward evaluation, the
+  physician studies are small (n = 24, n = 36) and the raters are few.
+- The look-alike audit covers the US directory only. Brands sold only in the UK, the Gulf or
+  India are not checked. The audit report marks the Tier 1 default readings as needing clinical
+  sign-off.
+- DRAP compositions are taken as printed; a registry error becomes a formulary error.
+- Speed was measured on a development machine (0.05 ms brand lookup, 3.1 ms full audit, medians;
+  `docs/pk_formulary_expansion_report.md`). The tests enforce under 1 ms and under 15 ms.
+- Not run for this release: GPU training, a physical phone, a signed release APK.
+
+**Threat model**
+
+| Threat | Control | Residual risk |
+|---|---|---|
+| Unsafe or invented order from the model | Verifier decides; Stage C grounding; fail-closed "incomplete" state for empty or malformed input | Hazards outside the rule set |
+| Hazard hidden by wording | Dual reading, caution instead of pass | Wordings that hide a hazard from both readings |
+| Patient data leaving the device | Rules and formulary run locally; OCR is opt-in and sends only the photo; Android backups off, history off by default (`SECURITY.md`) | A user who enables OCR sends an order image to a third party |
+| WebView compromise | Asset loader on a fixed local origin, file access off, bridge limited to four methods, CSP with `object-src 'none'` | CSP still allows inline scripts (`'unsafe-inline'`) |
+| Supply chain | Version-pinned training stack and lint tools, read-only CI token, formulary validator, private answer keys excluded from the container image | Web-app dependencies are lower-bounded, not pinned |
+| Benchmark leakage | Locked splits and raw physician CSVs are not edited; new work uses new versioned files | Synthetic templates share structure across train and test |
+
+**Regulatory boundary.** Research software. Not validated as a medical device, not cleared by
+DRAP, the FDA or any other regulator, and not for clinical use without review by a licensed
+physician. Its intended role, if it were ever validated, is a second check that flags and
+explains; it must never be the only check on an order.

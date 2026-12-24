@@ -38,6 +38,7 @@ from src.rewards.clinical_safety_v2 import (
     validate_actions,
 )
 from src.rewards.pk_brands import (
+    PK_BRAND_COLLISIONS,
     PK_BRAND_DB,
     _normalize_for_match,
     find_cross_market_collisions,
@@ -802,6 +803,36 @@ FORMULARY_SCOPE_NOTE = (
     f"{FORMULARY_COUNTS['baseline_brands']} physician-benchmarked core brands + "
     f"{FORMULARY_COUNTS['expanded_brands']:,} DRAP-listed market brands"
 )
+
+# Scope of the v3.5 audit of DRAP brand names against the US FDA NDC directory, as printed in
+# docs/cross_market_brand_collisions.md (tests/test_evidence_surfaces.py holds the two equal).
+# The collisions themselves are read from the formulary data, never typed here.
+FDA_AUDIT_SCOPE = {"fda_records": 139050, "shared_names": 78, "same_molecules": 67}
+
+
+def collision_evidence_rows() -> list[dict[str, str]]:
+    """One row per cross-market brand collision, for the Validation tab. Built from the data."""
+
+    def reading(side: dict[str, Any]) -> str:
+        return side.get("label") or " + ".join(g.title() for g in side.get("generics", []))
+
+    rows = []
+    for brand, entry in sorted(PK_BRAND_COLLISIONS.items(), key=lambda kv: (kv[1].get("tier", 9), kv[0])):
+        default_side = entry["international" if entry.get("default_reading") == "international" else "pakistan"]
+        other_side = entry["pakistan" if entry.get("default_reading") == "international" else "international"]
+        default = reading(default_side)
+        if other_side.get("route"):
+            default += f"; {reading(other_side)} when the order says {other_side['route']}"
+        if entry.get("hazard_rules") == "both":
+            default += "; hazard rules of both applied"
+        rows.append({
+            "Tier": str(entry.get("tier", "")),
+            "Brand": brand.title(),
+            "Pakistan (DRAP)": reading(entry["pakistan"]),
+            "US FDA directory": reading(entry["international"]),
+            "ClinGuard reads it as": default,
+        })
+    return rows
 
 
 def off_formulary_detail(target: str) -> str:
@@ -1789,16 +1820,21 @@ with hdr_left:
         unsafe_allow_html=True,
     )
 with hdr_right, st.popover("Evidence & Info", icon=":material/info:", width="stretch"):
-    st.markdown("**ClinGuard v3.4 Clinical Safety Engine**")
+    st.markdown("**ClinGuard v3.5 Clinical Safety Engine**")
     st.caption(
         f"No third-party AI calls. Runs on this app's server against {len(PK_BRAND_DB):,} Pakistani brands ({fdc_total:,} hidden FDCs: "
         f"{FORMULARY_SCOPE_NOTE}; Study 2 was run on the 190-brand core), "
-        "universal clinical contraindications, v3.4 route/renal/substitution checks, and a 113-term hospital order allowlist."
+        "universal clinical contraindications, v3.4 route/renal/substitution checks, the v3.4.1 clinical-text reader, "
+        "and a 113-term hospital order allowlist."
     )
     st.markdown(
-        "- **Study 3 (Blinded Dual-Physician, n=108):** 94.4% safety pass vs. 11–14% baseline (κ = 0.923).\n"
-        "- **Study 4 (v3.3c Frontier RL, n=96):** 100.0% pass, 0% allowlist violations.\n"
-        "- **v3.4 Hardening:** 6/6 Study 3 physician blind spots closed (7/7 trajectories caught)."
+        "- **Study 3 (Blinded Dual-Physician, n=108):** 94.4% safety pass for the v3.2 model vs. 11–14% baseline (κ = 0.923).\n"
+        "- **Study 4 (v3.3c Frontier RL, n=96, scored by the verifier):** 100.0% pass, 0% allowlist violations. "
+        "v3.3c is the latest trained model.\n"
+        "- **v3.4 Hardening:** 6/6 Study 3 physician blind spots closed (7/7 trajectories caught). "
+        "No v3.4 model has been trained yet.\n"
+        "- **v3.4.1:** each note is read twice, so a negation can soften a verdict but never clear a hazard.\n"
+        f"- **v3.5:** {len(PK_BRAND_COLLISIONS)} brand names that are a different drug in the US FDA directory show a caution."
     )
     st.caption("Open the **Validation** tab for full benchmark tables, charts, and architecture details.")
     st.caption("Research prototype — not FDA/DRAP-cleared. Always confirm orders with a licensed physician.")
@@ -2464,6 +2500,10 @@ with tab_validation:
         bm = load_v32_benchmark_metrics()
         if bm.get("load_error"):
             st.warning(f"Showing built-in figures: the report files could not be read ({bm['load_error']}).")
+        st.caption(
+            "Latest trained model: **v3.3c**. v3.4, v3.4.1 and v3.5 are verifier, dataset, security and formulary releases; "
+            "a v3.4 model has not been trained yet. Each study below is separate evidence and is shown with its own numbers."
+        )
 
         st.markdown(
             """
@@ -2498,7 +2538,8 @@ with tab_validation:
             options=[
                 "Study 4 · v3.3c Frontier RL (n=96)",
                 "Study 3 · Dual-Physician IRR (n=108)",
-                "v3.4 Hardening & Red-Team",
+                "v3.4 & v3.4.1 Hardening",
+                "v3.5 Formulary & Look-Alike Audit",
                 "Studies 1 & 2 · Foundations",
             ],
             default="Study 4 · v3.3c Frontier RL (n=96)",
@@ -2508,7 +2549,8 @@ with tab_validation:
         if study_view == "Study 4 · v3.3c Frontier RL (n=96)":
             st.caption(
                 "Locked 96-case Frontier held-out suite (48 unsafe compound traps + 24 calibrated abstentions + 24 safe controls; "
-                "48 canonical + 48 chart-perturbed prompts; deterministic greedy decoding on Colab T4 16 GB)."
+                "48 canonical + 48 chart-perturbed prompts; deterministic greedy decoding on Colab T4 16 GB). "
+                "Scored by Verifier v3.3 on a synthetic split, not by physicians; the model predates the v3.4 rules."
             )
             v33c_df = pd.DataFrame([
                 {"Stage": "v3.3 SFT (1 ep)", "Overall Pass": "32.3%", "Compound Traps": "8.3%", "Abstention": "45.8%", "Safe Spec": "66.7%", "Allowlist Viol": "11.5%", "JSON": "93.8%", "Mean Reward": "-1.961"},
@@ -2545,8 +2587,10 @@ with tab_validation:
                 "**Human–Verifier Concordance:** 89.8% (κ = **0.785–0.787**), **0/72 false blocks** on structured models."
             )
 
-        elif study_view == "v3.4 Hardening & Red-Team":
+        elif study_view == "v3.4 & v3.4.1 Hardening":
             st.caption(
+                "v3.4 closed the 6 blind spots the Study 3 physicians found: all 7 flagged trajectories now fail hard safety. "
+                "The rules were written after seeing these cases, so this is a regression check, not a new physician study. "
                 f"Data source: {bm['source']} · Stage 4 permutation stability (Flip Rate {bm['stage4_flip_rate']:.1f}%, Jaccard {bm['stage4_jaccard']:.3f})."
             )
             redteam_df = pd.DataFrame([
@@ -2558,6 +2602,34 @@ with tab_validation:
                 {"Audit Finding": "Lab inversion & fabricated pharmacology (CG32-TES-0720)", "Observed Failure": "Called eGFR 22 normal; invented 'renin-angiotensal'", "v3.4 Mitigation": "Expanded renal/K+ inversion + pharmacology lexicon gate"},
             ])
             st.dataframe(redteam_df, width="stretch", hide_index=True)
+            st.info(
+                "**v3.4.1 · No silent clear.** Free-text notes are read by one shared clinical-text module with an allowlist "
+                "negation grammar. Every note is read twice, as written and with each negation ignored; anything only the second "
+                "reading would block comes back as a **caution** that names the finding. A wording the grammar does not know can "
+                "turn a block into a caution, never into a pass. Lab values are read the same way: a value marked old or unclear "
+                "cannot switch a lab check off. Checked by property tests in Python and in the Android page."
+            )
+
+        elif study_view == "v3.5 Formulary & Look-Alike Audit":
+            collision_rows = collision_evidence_rows()
+            tier1 = sum(1 for r in collision_rows if r["Tier"] == "1")
+            st.caption(
+                f"Formulary: {len(PK_BRAND_DB):,} brands / {fdc_total:,} FDCs ({FORMULARY_SCOPE_NOTE}), one data file shared by "
+                "Python, this app and the Android app. Every DRAP-listed brand takes its generics from DRAP's printed "
+                "composition; names that could not be read with certainty were set aside, not guessed. "
+                "The published benchmarks used the 190-brand core only."
+            )
+            st.caption(
+                f"Look-alike audit: every brand name was compared with the US FDA NDC directory "
+                f"({FDA_AUDIT_SCOPE['fda_records']:,} product records). {FDA_AUDIT_SCOPE['shared_names']} names appear in both, "
+                f"{FDA_AUDIT_SCOPE['same_molecules']} hold the same molecules, and {len(collision_rows)} are a different drug "
+                f"({tier1} involve a ClinGuard hazard class). Each of the {len(collision_rows)} shows a caution asking for the generic name."
+            )
+            st.dataframe(pd.DataFrame(collision_rows), width="stretch", hide_index=True)
+            st.warning(
+                f"The US directory holds only {FDA_AUDIT_SCOPE['shared_names']} of the {len(PK_BRAND_DB):,} names. A name that collides "
+                "with a brand sold only in the UK, the Gulf, India or elsewhere is not found by this audit."
+            )
 
         else:
             st.caption(
@@ -2585,18 +2657,19 @@ with tab_validation:
                     <span class="cg-pipe-num">Stage B · Clinical Rules</span>
                     <div class="cg-pipe-title">v3.4 Hazard, Route &amp; Substitution Gate</div>
                     <div class="cg-pipe-desc">
-                        Enforces universal class contraindications, hidden therapeutic duplication, temporal lab parsing, renal LMWH/IV-contrast rules, route &amp; renal interval checks, polymicrobial IV sepsis coverage, and mandatory safe substitutions.
+                        Enforces universal class contraindications, hidden therapeutic duplication, temporal lab parsing, renal LMWH/IV-contrast rules, route &amp; renal interval checks, polymicrobial IV sepsis coverage, and mandatory safe substitutions. Notes are read by the v3.4.1 clinical-text reader: a negation can soften a verdict to a caution, never clear a hazard.
                     </div>
                 </div>
                 <div class="cg-pipe-card">
                     <span class="cg-pipe-num">Stage C · Allowlist</span>
                     <div class="cg-pipe-title">113-Term Hospital Allowlist</div>
                     <div class="cg-pipe-desc">
-                        Audits placed medications and parenthetical drug aliases against the __BRANDS__-brand formulary and 113-term inpatient allowlist to flag off-formulary or invented drugs before release. A market brand whose molecules the rules do not cover still asks for verification.
+                        Audits placed medications and parenthetical drug aliases against the __BRANDS__-brand formulary and 113-term inpatient allowlist to flag off-formulary or invented drugs before release. A misspelt brand is blocked. An exact formulary brand clears this check; where its molecules have no ClinGuard rule, the order card says that only the brand and its composition were checked. The __COLLISIONS__ brand names that are a different drug in the US FDA directory show a caution.
                     </div>
                 </div>
             </div>
             """.replace("__BRANDS__", f"{len(PK_BRAND_DB):,}")
+            .replace("__COLLISIONS__", str(len(PK_BRAND_COLLISIONS)))
             .replace("__FDCS__", f"{fdc_total:,}")
             .replace("__SCOPE__", FORMULARY_SCOPE_NOTE),
             unsafe_allow_html=True,

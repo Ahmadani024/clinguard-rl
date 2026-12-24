@@ -5,8 +5,18 @@ on:
     branches: [ main ]
     paths:
       - "android/**"
+      - "scripts/verify_release_shrinking.py"
+      - ".github/workflows/build-android-apk.yml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "android/**"
+      - "scripts/verify_release_shrinking.py"
       - ".github/workflows/build-android-apk.yml"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-apk:
@@ -39,4 +49,40 @@ jobs:
           name: ClinGuard-debug-APK
           path: ClinGuard-debug.apk
           archive: false
+          retention-days: 30
+
+      # The debug build is not shrunk. The release build runs R8 (minifyEnabled, shrinkResources
+      # and proguard-rules.pro), which is where a renamed or removed JavaScript bridge method
+      # would show. No keystore is configured here, so the APK is unsigned: it proves the build
+      # and the shrinking, and is not an installable release.
+      - name: Build Release APK with R8 shrinking (unsigned)
+        run: gradle -p android assembleRelease --no-daemon
+
+      - name: Check that the WebView bridge and the offline assets survive R8
+        run: |
+          ls -l android/app/build/outputs/apk/release/ android/app/build/outputs/mapping/release/
+          python3 scripts/verify_release_shrinking.py \
+            --mapping android/app/build/outputs/mapping/release/mapping.txt \
+            --apk android/app/build/outputs/apk/release/app-release-unsigned.apk | tee release-shrinking-report.txt
+          {
+            echo "### Android build"
+            echo ""
+            echo "| APK | Bytes |"
+            echo "|---|---:|"
+            echo "| Debug | $(stat -c %s android/app/build/outputs/apk/debug/app-debug.apk) |"
+            echo "| Release, R8-shrunk, unsigned | $(stat -c %s android/app/build/outputs/apk/release/app-release-unsigned.apk) |"
+            echo ""
+            echo '```'
+            cat release-shrinking-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload R8 mapping and shrinking report
+        uses: actions/upload-artifact@v7
+        with:
+          name: ClinGuard-release-R8-mapping
+          path: |
+            android/app/build/outputs/mapping/release/mapping.txt
+            android/app/build/outputs/mapping/release/usage.txt
+            release-shrinking-report.txt
           retention-days: 30
