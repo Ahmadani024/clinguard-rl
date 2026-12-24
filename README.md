@@ -235,7 +235,7 @@ CI also builds the R8-shrunk release variant and checks that the page's four nat
 
 ### 4. Tests
 ```bash
-pip install -r requirements.txt pytest
+pip install -r requirements.txt pytest fastapi httpx2
 python -m pytest
 ```
 Runs every suite: the verifiers, the clinical-text and lab invariants, the formulary and its Android copy, Python ↔ Android JS parity (needs Node), the Streamlit app, the training pipeline and notebook dry run, and the container, workflow and release-build checks.
