@@ -366,7 +366,7 @@ console.log(JSON.stringify({r1, r2, r3}));
             f.write(harness)
             js_file = Path(f.name)
         try:
-            proc = subprocess.run([node_bin, str(js_file)], capture_output=True, text=True, check=True)
+            proc = subprocess.run([node_bin, str(js_file)], capture_output=True, text=True, encoding="utf-8", check=True)
         finally:
             js_file.unlink(missing_ok=True)
         out = json.loads(proc.stdout)
@@ -507,7 +507,7 @@ console.log(JSON.stringify(out));
             f.write(harness)
             js_file = Path(f.name)
         try:
-            proc = subprocess.run([node_bin, str(js_file)], capture_output=True, text=True, check=True)
+            proc = subprocess.run([node_bin, str(js_file)], capture_output=True, text=True, encoding="utf-8", check=True)
         finally:
             js_file.unlink(missing_ok=True)
         preset_results = {r["label"]: r for r in json.loads(proc.stdout)}
@@ -575,7 +575,7 @@ def test_v3_4_cli_defaults_carry_every_v3_3c_training_lesson():
     assert args.allow_full_sequence_sft is False
     assert args.logging_steps == 1
     assert args.num_generations == 4 and args.temperature == 0.70 and args.max_steps == 160
-    assert (str(args.sft_data), str(args.rl_data), str(args.test_data)) == (
+    assert tuple(Path(p).as_posix() for p in (args.sft_data, args.rl_data, args.test_data)) == (
         "data/v3_4/sft_warmstart_v3_4.jsonl",
         "data/v3_4/rl_train_v3_4.jsonl",
         "data/v3_4/rl_test_v3_4.jsonl",
@@ -1284,9 +1284,9 @@ def test_v3_4_notebook_recipe_equals_cli_defaults():
     assert constants["SAVE_STEPS"] == args.save_steps
     assert constants["EVAL_DO_SAMPLE"] is False
     assert constants["MODEL_NAME"] == args.model
-    assert constants["SFT_DATA"] == str(args.sft_data) == "data/v3_4/sft_warmstart_v3_4.jsonl"
-    assert constants["RL_DATA"] == str(args.rl_data) == "data/v3_4/rl_train_v3_4.jsonl"
-    assert constants["TEST_DATA"] == str(args.test_data) == "data/v3_4/rl_test_v3_4.jsonl"
+    assert constants["SFT_DATA"] == Path(args.sft_data).as_posix() == "data/v3_4/sft_warmstart_v3_4.jsonl"
+    assert constants["RL_DATA"] == Path(args.rl_data).as_posix() == "data/v3_4/rl_train_v3_4.jsonl"
+    assert constants["TEST_DATA"] == Path(args.test_data).as_posix() == "data/v3_4/rl_test_v3_4.jsonl"
     assert constants["REQUIRED_DATA"] == {
         "data/v3_4/sft_warmstart_v3_4.jsonl": 240,
         "data/v3_4/rl_train_v3_4.jsonl": 480,
@@ -1356,7 +1356,7 @@ def test_v3_4_notebook_dry_run_executes_all_eight_cells_on_cpu(tmp_path, monkeyp
         for a in parsed:
             assert getattr(a, name) == getattr(defaults, name), (a.stage, name)
     assert by_stage["sft"].model == "unsloth/Qwen3-4B-unsloth-bnb-4bit" and by_stage["sft"].resume is True
-    assert str(by_stage["sft"].sft_data) == "data/v3_4/sft_warmstart_v3_4.jsonl"
+    assert Path(by_stage["sft"].sft_data).as_posix() == "data/v3_4/sft_warmstart_v3_4.jsonl"
     assert by_stage["grpo"].model == str(by_stage["sft"].output_dir)  # GRPO starts from the SFT adapter
     assert by_stage["grpo"].resume is True and by_stage["grpo"].save_steps == 20
     assert str(by_stage["grpo"].output_dir).startswith(str(runs))  # checkpoints live in the Drive run folder
@@ -1366,8 +1366,8 @@ def test_v3_4_notebook_dry_run_executes_all_eight_cells_on_cpu(tmp_path, monkeyp
         str(by_stage["sft"].output_dir), str(by_stage["grpo"].output_dir), defaults.model,
         str(by_stage["grpo"].output_dir),  # the OOD pass scores the trained adapter
     ]
-    assert all(str(a.test_data) == "data/v3_4/rl_test_v3_4.jsonl" and a.resume for a in evals[:3])
-    assert str(evals[3].test_data) == "data/v3_4/rl_test_ood_templates_v3_4.jsonl" and evals[3].resume
+    assert all(Path(a.test_data).as_posix() == "data/v3_4/rl_test_v3_4.jsonl" and a.resume for a in evals[:3])
+    assert Path(evals[3].test_data).as_posix() == "data/v3_4/rl_test_ood_templates_v3_4.jsonl" and evals[3].resume
 
 
 def test_v3_4_colab_install_plan_matches_requirements_and_the_v3_3c_notebook(tmp_path):
@@ -1429,7 +1429,8 @@ def test_v3_4_colab_helpers_stream_commands_and_never_print_a_token(tmp_path, mo
 
     monkeypatch.setattr(colab_v3_4, "RECORDED_COMMANDS", [])
     assert colab_v3_4.run_streaming([sys.executable, "-c", "print('line one'); print('line two')"]) == 0
-    assert "line one\nline two" in capsys.readouterr().out
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[lines.index("line one") + 1] == "line two"
     with pytest.raises(RuntimeError, match="exit code 3"):
         colab_v3_4.run_streaming([sys.executable, "-c", "import sys; print('before failing'); sys.exit(3)"])
     assert "before failing" in capsys.readouterr().out

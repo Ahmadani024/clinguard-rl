@@ -2,7 +2,7 @@
 
 The December 2026 audit found the pass state reading "CLEAR / Orders verified safe" while
 the rules themselves were six hazard archetypes with no interaction table, no dose ceilings
-and no allergy class beyond penicillin (docs/AUDIT_2026-12.md, findings 2 and 3). The
+and, then, no allergy class beyond penicillin (docs/AUDIT_2026-12.md, findings 2 and 3). The
 wording now says "NO RULE FIRED" and lists the checks that ran. These strings live in
 src/rewards/rule_scope.py; this test holds the Streamlit app, the Android page, the README
 and the technical brief to them, so the four cannot drift apart again.

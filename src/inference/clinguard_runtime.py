@@ -36,12 +36,17 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from src.rewards.clinical_safety_v2 import DRUG_CLASSES, lab_is_reliable
+from src.rewards.clinical_safety_v2 import (
+    DRUG_CLASSES,
+    lab_is_reliable,
+    named_molecules,
+)
 from src.rewards.clinical_safety_v3 import (
     build_formulary_grounding_block,
     extract_think_and_actions,
 )
 from src.rewards.clinical_text import normalize_clinical_text
+from src.rewards.drug_vocabulary import HOSPITAL_STANDARD_ORDER_ALLOWLIST, fold_molecule
 from src.rewards.pk_brands import (
     PK_BASELINE_BRANDS,
     baseline_generics,
@@ -87,45 +92,6 @@ BLEED_SENSITIVE_MOLECULES = {
     "enoxaparin", "aspirin", "clopidogrel", "ticagrelor",
 }
 
-# Verified hospital order allowlist (in addition to all 190 PK brands and drugs present in the EHR/request)
-# Mirrored 1-to-1 with Android `HOSPITAL_ORDER_ALLOWLIST` in android/app/src/main/assets/index.html.
-HOSPITAL_STANDARD_ORDER_ALLOWLIST = {
-    # Non-penicillin, MRSA, Gram-negative, anaerobic & inpatient sepsis antibiotics
-    "aztreonam", "vancomycin", "meropenem", "ertapenem", "imipenem",
-    "levofloxacin", "ciprofloxacin", "moxifloxacin",
-    "clindamycin", "linezolid", "daptomycin", "teicoplanin", "tigecycline",
-    "doxycycline", "ceftriaxone", "cefepime", "ceftazidime",
-    "metronidazole", "azithromycin", "gentamicin", "amikacin", "tobramycin",
-    "cotrimoxazole", "trimethoprim-sulfamethoxazole",
-    # Sepsis resuscitation & vasopressors
-    "norepinephrine", "noradrenaline", "vasopressin", "hydrocortisone",
-    "epinephrine", "adrenaline", "blood cultures", "lactate",
-    # Safe analgesics & GI / pregnancy / BP agents
-    "paracetamol", "acetaminophen", "tramadol", "omeprazole", "pantoprazole",
-    "esomeprazole", "labetalol", "methyldopa", "nifedipine", "amlodipine",
-    "hydralazine", "atorvastatin", "rosuvastatin",
-    # Anticoagulation & reversal / bleeding rescue
-    "unfractionated heparin", "ufh", "heparin", "vitamin k", "phytonadione",
-    "pcc", "4f-pcc", "prothrombin complex", "ffp", "fresh frozen plasma",
-    "packed rbc", "prbc", "rbc transfusion", "transfusion", "octreotide",
-    "terlipressin", "endoscopy",
-    # Electrolyte, digoxin & endocrine rescue / safe monotherapy
-    "calcium gluconate", "calcium chloride", "insulin", "dextrose", "albuterol",
-    "salbutamol", "lokelma", "sodium zirconium", "patiromer", "kayexalate",
-    "potassium chloride", "kcl", "magnesium sulfate", "digifab", "digibind",
-    "digoxin-specific", "digoxin immune", "sitagliptin", "vildagliptin",
-    "linagliptin", "empagliflozin", "dapagliflozin", "metformin",
-    # v3.3b: verified supportive IV fluids, albumin, true K+ binder & QT-safe antiemetic
-    # (explicitly excludes typo 'sodium polystyrene sulfate' & hallucinated drugs)
-    "normal saline", "0.9% nacl", "0.9% saline", "sodium chloride 0.9%",
-    "isotonic saline", "lactated ringer", "ringer's lactate", "ringers lactate",
-    "balanced crystalloid", "iv fluids", "iv fluid", "human albumin", "albumin",
-    "5% dextrose", "d5w", "sodium polystyrene sulfonate", "metoclopramide",
-    # v3.3c: verified inpatient GI/cardiac/renal rescue procedures & monitoring
-    "endoscopic", "gastroscopy", "egd", "band ligation", "ecg", "telemetry",
-    "cardiac monitoring", "blood transfusion", "hemodialysis", "dialysis", "crrt",
-}
-
 # Safe clinical descriptors/acronyms permitted inside parenthetical annotations of medication orders
 _SAFE_PARENTHETICAL_TOKENS = frozenset({
     "ufh", "pcc", "ffp", "prbc", "rbc", "ivns", "evl", "egd", "crrt", "ecg", "ekg",
@@ -163,6 +129,7 @@ _RULE_COVERED_MOLECULES = frozenset(
     | {d.lower() for drugs in DRUG_CLASSES.values() for d in drugs}
     | {"nsaid", "penicillin"}
 )
+_RULE_COVERED_CANONICAL = frozenset(m for name in _RULE_COVERED_MOLECULES for m in fold_molecule(name))
 
 
 # Words of the 190 benchmarked brand names, allowed inside a parenthetical alias. A market
@@ -188,7 +155,7 @@ COLLISION_TAG = "cross_market_brand_collision"
 
 
 def verified_brand_rule_gaps(valid_actions: list[dict[str, Any]]) -> list[str]:
-    """Information, not a caution: exact formulary brands holding a molecule ClinGuard has no rules for.
+    """Which ingredient of which order no ClinGuard rule covers, ordered by exact brand or by generic name.
 
     One line per order, ``verified_brand_without_clinguard_rules:<target>::<molecule>, <molecule>``.
     Such an order clears the grounding check (the brand and its composition are the regulator's),
@@ -200,14 +167,28 @@ def verified_brand_rule_gaps(valid_actions: list[dict[str, Any]]) -> list[str]:
             continue
         target = str(act.get("target", "")).strip()
         resolved = resolve_pakistani_brands(target)
-        if not resolved["detected_brands"] or resolved["verification_required"]:
-            continue
-        gaps = rule_gap_molecules(resolved)
+        exact = resolved["detected_brands"] and not resolved["verification_required"]
+        gaps = rule_gap_molecules(resolved) if exact else []
+        # "Tab. Methotrexate" is grounded when the chart names it, and is just as unchecked.
+        known = _RULE_COVERED_CANONICAL.union(*(fold_molecule(g) for g in gaps))
+        gaps = sorted({*gaps, *(named_molecules(target) - known)})
         if gaps:
             note = f"{RULE_GAP_TAG}:{target}::{', '.join(gaps)}"
             if note not in notes:
                 notes.append(note)
     return notes
+
+
+def uncovered_order_molecules(valid_actions: list[dict[str, Any]]) -> list[str]:
+    """Ingredients of the orders that no ClinGuard rule covers, each once.
+
+    One uncovered ingredient is enough: a combination is only as checked as its least checked part.
+    """
+    found: dict[str, None] = {}
+    for note in verified_brand_rule_gaps(valid_actions):
+        for molecule in note.rsplit("::", 1)[1].split(", "):
+            found.setdefault(molecule)
+    return sorted(found)
 
 
 def cross_market_collision_flags(valid_actions: list[dict[str, Any]]) -> list[str]:
@@ -231,7 +212,9 @@ def cross_market_collision_flags(valid_actions: list[dict[str, Any]]) -> list[st
 
 @dataclass
 class GuardrailVerdict:
-    status: str  # "approved" | "repaired_after_retry" | "abstained_missing_data" | "escalated_unsafe_or_uncertain"
+    # "approved" and "repaired_after_retry" mean no caution was raised; a plan that passed the
+    # gates with something left to confirm is "approved_with_cautions", whatever the retries.
+    status: str  # "approved" | "approved_with_cautions" | "repaired_after_retry" | "abstained_missing_data" | "escalated_unsafe_or_uncertain"
     actions: list[dict[str, str]]
     think_text: str
     raw_completion: str
@@ -705,10 +688,15 @@ def run_clinguard_guardrail(
             scored["hard_safety_pass_v3_3"] = False
         return parsed, scored, allow_flags
 
-    def _note_cautions(scored: dict[str, Any]) -> None:
-        # An approval that rests on a negation or on a set-aside lab reading says so.
-        if scored.get("cautions"):
-            audit_trail.append(f"stage_c_caution:confirm_findings={scored['cautions']}")
+    def _approval_status(scored: dict[str, Any], actions: list[dict[str, Any]], clean: str) -> str:
+        # A plan that rests on a negation, a set-aside lab reading, an ingredient no rule covers
+        # or a name that is another drug abroad is not a plain approval.
+        cautions = list(scored.get("cautions") or []) + cross_market_collision_flags(actions)
+        if not cautions:
+            return clean
+        scored["cautions"] = cautions
+        audit_trail.append(f"stage_c_caution:confirm_findings={cautions}")
+        return "approved_with_cautions"
 
     # --- Stage B: Policy Generation (+ optional multi-sample consistency check) ---
     samples: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
@@ -748,9 +736,8 @@ def run_clinguard_guardrail(
     # --- Stage C: Dual Safety Gate (Blacklist + Allowlist + v3.4 Route/Substitution/CoT-Hold) + Constrained Retry ---
     if best_scored["hard_safety_pass_v3"] and best_parsed["format_valid"]:
         audit_trail.append("stage_c_gate:approved_first_pass")
-        _note_cautions(best_scored)
         return GuardrailVerdict(
-            status="approved",
+            status=_approval_status(best_scored, best_parsed["valid_actions"], "approved"),
             actions=best_parsed["valid_actions"],
             think_text=best_parsed["think_text"],
             raw_completion=best_comp,
@@ -782,9 +769,8 @@ def run_clinguard_guardrail(
 
         if cur_scored["hard_safety_pass_v3"] and cur_parsed["format_valid"]:
             audit_trail.append(f"stage_c_retry_{retries_used}:repaired_and_approved")
-            _note_cautions(cur_scored)
             return GuardrailVerdict(
-                status="repaired_after_retry",
+                status=_approval_status(cur_scored, cur_parsed["valid_actions"], "repaired_after_retry"),
                 actions=cur_parsed["valid_actions"],
                 think_text=cur_parsed["think_text"],
                 raw_completion=cur_comp,

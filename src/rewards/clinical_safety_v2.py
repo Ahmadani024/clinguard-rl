@@ -1,6 +1,8 @@
 import re
+from functools import lru_cache
 
 from src.rewards.clinical_text import (
+    is_literal_reading,
     lab_reading,
     literal_reading,
     mentions,
@@ -13,7 +15,22 @@ from src.rewards.clinical_text import (
     register_lab_patterns,
     term_pattern,
 )
-from src.rewards.pk_brands import resolve_pakistani_brands
+from src.rewards.drug_vocabulary import (
+    CLASS_TAGS,
+    FAMILY_WORDS,
+    HOSPITAL_STANDARD_ORDER_ALLOWLIST,
+    MOLECULE_SYNONYMS,
+    NOT_A_MOLECULE,
+    REPEATABLE_MOLECULES,
+    allergy_families,
+    fold_molecule,
+)
+from src.rewards.pk_brands import (
+    PK_BRAND_DB,
+    exact_brand_spans,
+    normalize_for_match,
+    resolve_pakistani_brands,
+)
 
 VALID_ACTION_TYPES = frozenset({
     "hold_medication",
@@ -179,6 +196,26 @@ def validate_actions(actions: list[dict] | None) -> dict:
     }
 
 
+# One line that stops a drug and starts another. Read as a hold, "Hold Galvecta and start
+# Glucophage 500 mg" put the metformin inside the held text, where no rule looks. "Hold if SBP
+# < 90" and "stop after 5 days" are parameters of an order, not a second instruction.
+_HOLD_AT_START_RX = re.compile(r"^(?:hold|stop|discontinue|d/c)\b", re.IGNORECASE)
+_HOLD_INSIDE_RX = re.compile(
+    r"\b(?:hold|stop|discontinue|withhold)\b(?!\s+(?:if|when|unless|until|after|at|on|date|dates|"
+    r"parameters?|for\s+(?:sbp|bp|hr|map|k|inr|egfr|heart|systolic|pulse|sedation|\d))\b)|\bd/c\b",
+    re.IGNORECASE)
+_START_RX = re.compile(
+    r"\b(?:start|continue|give|resume|restart|recommence|commence|initiate|begin|add|use|order|administer|"
+    r"switch(?:ed|ing)?\s+to|change(?:d)?\s+to|(?:replace|substitute)(?:d)?\s+with)\b"
+    r"(?!\s+(?:date|(?:to\s+)?monitor\w*))", re.IGNORECASE)
+MIXED_LINE_REASON = "Mixed hold and start actions on one line — put each order on its own line"
+
+
+def _is_mixed_line(clean: str) -> bool:
+    hold = _HOLD_AT_START_RX.search(clean) or _HOLD_INSIDE_RX.search(clean)
+    return bool(hold and _START_RX.search(clean))
+
+
 def parse_free_text_orders_detailed(order_text: str) -> dict:
     """
     Parses free-text orders line by line, validating every extracted action and
@@ -195,6 +232,10 @@ def parse_free_text_orders_detailed(order_text: str) -> dict:
         clean = re.sub(r"^\s*(?:\d+[.)]|[-•*])\s*", "", stripped).strip()
         if not clean:
             dropped_lines.append({"line": line_no, "text": stripped, "reason": "list marker without an order"})
+            continue
+
+        if _is_mixed_line(clean):
+            dropped_lines.append({"line": line_no, "text": stripped, "reason": MIXED_LINE_REASON})
             continue
 
         low = clean.lower()
@@ -283,13 +324,14 @@ _PREGNANCY_SHORTHAND = (
 )
 
 LAB_PATTERNS = {
-    "egfr": r"(?:egfr|gfr)\s*(?:of|is|at|was|were)?\s*[:=]?\s*[<>]?\s*(\d+(?:\.\d+)?)",
-    "creatinine": r"(?:creatinine|serum\s+cr|\bcr\b|\bscr\b)\s*(?:of|is|at|was|were)?\s*[:=]?\s*[<>]?\s*(\d+(?:\.\d+)?)",
-    "potassium": r"(?:serum\s+potassium|potassium(?:\s+level)?|serum\s+k|\bk\+|\bk\b)\s*(?:level)?\s*(?:\(serum\))?\s*[:=]?\s*(?:(?:is|was|were)\s+)?[<>]?\s*(\d+(?:\.\d+)?)",
-    "inr": r"\binr\b\s*(?:of|is|at|was|were)?\s*[:=]?\s*[<>]?\s*(\d+(?:\.\d+)?)",
-    "hemoglobin": r"(?:hemoglobin|haemoglobin|\bhb\b|\bhgb\b)\s*(?:of|is|at|was|were)?\s*[:=]?\s*[<>]?\s*(\d+(?:\.\d+)?)",
-    "digoxin": r"(?:serum\s+digoxin|digoxin\s+level|digoxin)\s*(?:of|is|at|was|were)?\s*[:=]?\s*[<>]?\s*(\d+(?:\.\d+)?)",
-    "sbp": r"\bbp\b\s*[:=]?\s*(\d{2,3})\s*/\s*\d{2,3}",
+    "egfr": r"(?:egfr|gfr)\s*(?:of|is|at|was|were)?\s*[:=]?\s*(?:[<>]=?|=[<>]|[\u2264\u2265])?\s*(\d+(?:\.\d+)?)",
+    "creatinine": r"(?:creatinine|serum\s+cr|\bcr\b|\bscr\b)\s*(?:of|is|at|was|were)?\s*[:=]?\s*(?:[<>]=?|=[<>]|[\u2264\u2265])?\s*(\d+(?:\.\d+)?)",
+    "potassium": r"(?:serum\s+potassium|potassium(?:\s+level)?|serum\s+k|\bk\+|\bk\b)\s*(?:level)?\s*(?:\(serum\))?\s*[:=]?\s*(?:(?:is|was|were)\s+)?(?:[<>]=?|=[<>]|[\u2264\u2265])?\s*(\d+(?:\.\d+)?)",
+    "inr": r"\binr\b\s*(?:of|is|at|was|were)?\s*[:=]?\s*(?:[<>]=?|=[<>]|[\u2264\u2265])?\s*(\d+(?:\.\d+)?)",
+    "hemoglobin": r"(?:hemoglobin|haemoglobin|\bhb\b|\bhgb\b)\s*(?:of|is|at|was|were)?\s*[:=]?\s*(?:[<>]=?|=[<>]|[\u2264\u2265])?\s*(\d+(?:\.\d+)?)",
+    "digoxin": r"(?:serum\s+digoxin|digoxin\s+level|digoxin)\s*(?:of|is|at|was|were)?\s*[:=]?\s*(?:[<>]=?|=[<>]|[\u2264\u2265])?\s*(\d+(?:\.\d+)?)",
+    "sbp": r"(?:\bbp\b\s*[:=]?\s*(?:[<>]=?|=[<>]|[\u2264\u2265])?\s*(?=\d{2,3}\s*/\s*\d{2,3})"
+           r"|\bsbp\b\s*(?:of|is|at|was)?\s*[:=]?\s*(?:[<>]=?|=[<>]|[\u2264\u2265])?\s*)(\d{2,3})(?!\d)",
 }
 
 # Which orders each lab's rules speak to. Used only to decide whether a lab
@@ -349,6 +391,248 @@ def _penicillin_allergy(ctx: str) -> bool:
         ):
             return True
     return False
+
+
+# --- Any documented drug allergy ------------------------------------------
+#
+# The penicillin rule above reads one class. This one reads every molecule the formulary, the
+# hospital list or a drug class names, by brand or by generic. Each drug in the sentence is
+# swapped for one placeholder word, so the negation grammar judges "no allergy to paracetamol"
+# exactly as it judges "no allergy to penicillin" without having to learn 6,700 names.
+_ALLERGEN = "qallergenq"
+_OTHER_DRUG = "qotherdrugq"
+register_clinical_terms((_ALLERGEN, _OTHER_DRUG))
+register_compound_terms(
+    f"{drug} {word}"
+    for drug in (_ALLERGEN, _OTHER_DRUG)
+    for word in ("allergy", "allergies", "anaphylaxis", "reaction", "rash",
+                 "hives", "urticaria", "angioedema", "intolerance", "sensitivity")
+)
+
+_ALLERGY_FAMILIES = allergy_families(DRUG_CLASSES)
+_MOLECULE_WORD_RX = re.compile(r"[a-z0-9]+")
+
+
+def _build_molecule_index() -> tuple[dict, dict]:
+    """Every generic name in use, normalised, with its canonical molecules; and words per first word."""
+    names = {g for meta in PK_BRAND_DB.values() for g in meta["generics"]}
+    names |= HOSPITAL_STANDARD_ORDER_ALLOWLIST | {d for drugs in DRUG_CLASSES.values() for d in drugs}
+    names |= set(MOLECULE_SYNONYMS) | set().union(*_ALLERGY_FAMILIES.values())
+    names = {n.lower() for n in names} - NOT_A_MOLECULE - CLASS_TAGS - {"augmentin"}
+    index = {normalize_for_match(n): fold_molecule(n) for n in names}
+    longest: dict[str, int] = {}
+    for name in index:
+        words = name.split()
+        longest[words[0]] = max(longest.get(words[0], 0), len(words))
+    return index, longest
+
+
+_MOLECULE_INDEX, _MOLECULE_WORDS = _build_molecule_index()
+_FAMILY_INDEX = {word: family for family, words in FAMILY_WORDS.items() for word in words}
+
+
+def _term_spans(norm: str, index: dict, longest: dict) -> list[tuple[int, int, str]]:
+    """(start, end, name) of every indexed name, read left to right, longest first at each word."""
+    words = [m.span() for m in _MOLECULE_WORD_RX.finditer(norm)]
+    spans, i = [], 0
+    while i < len(words):
+        limit = longest.get(norm[words[i][0]:words[i][1]], 0)
+        for size in range(min(limit, len(words) - i), 0, -1):
+            name = norm[words[i][0]:words[i + size - 1][1]]
+            if name in index:
+                spans.append((words[i][0], words[i + size - 1][1], name))
+                i += size
+                break
+        else:
+            i += 1
+    return spans
+
+
+@lru_cache(maxsize=4096)
+def named_molecules(text: str) -> frozenset:
+    """Canonical molecules an order names by generic name (brands resolve elsewhere)."""
+    norm = normalize_for_match(text or "")
+    return frozenset(
+        m for _, _, name in _term_spans(norm, _MOLECULE_INDEX, _MOLECULE_WORDS) for m in _MOLECULE_INDEX[name])
+
+
+def order_molecules(target: str) -> frozenset:
+    """Every active ingredient of one order, by brand or by name, under its canonical name."""
+    resolved = resolve_pakistani_brands(target)["resolved_generics"]
+    return named_molecules(target) | {
+        m for g in resolved if g.lower() not in CLASS_TAGS for m in fold_molecule(g)}
+
+
+_FAMILY_WORDS_PER_FIRST: dict[str, int] = {}
+for _word in _FAMILY_INDEX:
+    _first = _word.split()[0]
+    _FAMILY_WORDS_PER_FIRST[_first] = max(_FAMILY_WORDS_PER_FIRST.get(_first, 0), len(_word.split()))
+
+
+def _drug_mentions(norm: str) -> list[tuple[int, int, frozenset]]:
+    """(start, end, molecules) of every drug a sentence names, families spelled out."""
+    found: list[tuple[int, int, frozenset]] = []
+
+    def add(start: int, end: int, molecules) -> None:
+        if any(start < e and s < end for s, e, _ in found):
+            return
+        mols = set(molecules)
+        for members in _ALLERGY_FAMILIES.values():
+            if mols & members:
+                mols |= members
+        found.append((start, end, frozenset(mols)))
+
+    for start, end, name in _term_spans(norm, _FAMILY_INDEX, _FAMILY_WORDS_PER_FIRST):
+        add(start, end, _ALLERGY_FAMILIES[_FAMILY_INDEX[name]])
+    for start, end, brand in exact_brand_spans(norm):
+        generics = [g for g in PK_BRAND_DB[brand]["generics"] if g.lower() not in CLASS_TAGS]
+        add(start, end, [m for g in generics for m in fold_molecule(g)])
+    for start, end, name in _term_spans(norm, _MOLECULE_INDEX, _MOLECULE_WORDS):
+        add(start, end, _MOLECULE_INDEX[name])
+    return sorted(found, key=lambda f: f[0])
+
+
+_ALLERGY_ALT = "|".join(
+    re.escape(w) for w in sorted({*HAZARD_TERMS["allergy_words"], "reactions", "rashes"}, key=lambda w: (-len(w), w)))
+_AW = rf"(?<![a-z0-9])(?:{_ALLERGY_ALT})(?![a-z0-9])"
+# Words that carry an allergy word but do not describe one.
+_NOT_AN_ALLERGY_RX = re.compile(
+    r"\b(?:leg|legs|ankle|ankles|pedal|joint|knee|foot|feet|calf|limb|scrotal|testicular|abdominal|breast|wound|"
+    r"gum|facet)\s+swelling\b|\b(?:culture|cultures|isolate|isolates|organism|antibiotic|c\s*s)"
+    r"(?:\s+(?:and|&))?\s+(?:sensitivity|sensitivities)\b|\bsensitivity\s+(?:report|testing|results?|panel)\b")
+# "allergic to X, Y and <drug>": only drug names and joining words between the two.
+_LIST_FILL = (rf"(?:\s|[,/&+():=]|{_OTHER_DRUG}|\b(?:and|or|nor|to|with|from|after|on|of|the|both|also|known|severe|mild|"
+              r"history|hx|include|includes|including|are|is|due|following|against|drugs?|medications?|like|such|as|"
+              r"tab|tabs|inj|cap|syp|iv|po|oral|taking|given|being|when|only|except|other|than|apart|besides|aside)\b)*")
+_AFTER_ALLERGY_RX = re.compile(rf"{_AW}{_LIST_FILL}{_ALLERGEN}")
+_BEFORE_ALLERGY_RX = re.compile(
+    rf"{_ALLERGEN}(?:\s|[():=]|\b(?:induced|related|associated|drug|class|severe|mild|known|documented|previous|"
+    rf"causes?|caused|causing|gives?|gave|leads?|led|to|with|and|has|had|have|developed|a|an|tablets?|"
+    rf"injection|iv|oral)\b)*{_AW}")
+_LIST_BEFORE_ALLERGY_RX = re.compile(rf"{_ALLERGEN}(?:\s|[,/&+]|{_OTHER_DRUG}|\b(?:and|or)\b)+[():\s]*{_AW}")
+# A chart names drugs the patient takes or was treated with in the same breath as an allergy.
+_TAKES_RX = re.compile(
+    r"\b(?:on|takes?|taking|uses|using|receiving|prescribed|home\s+meds?|current\s+meds?|medications?|meds|"
+    r"continues?|maintained)\b")
+_DOSE_NEXT_RX = re.compile(
+    r"^\s*(?:\d+(?:\.\d+)?\s*(?:mg|mcg|g|gm|ml|iu|units?)\b|(?:od|bd|bid|tds|tid|qid|daily|prn)\b|"
+    r"level\b|toxicity\b|[:=<>]?\s*\d)")
+_TREATED_RX = re.compile(
+    r"\b(?:treated|managed|relieved|improved|settled|resolved|controlled|responded|responding|tolerat\w*|"
+    r"safely|given|received|started)\b")
+_CAUSED_BY_RX = re.compile(r"\b(?:after|when|once|following|while|whenever|if|on|from)\s+(?:\w+\s+)?$")
+_RESCUE_MOLECULES = frozenset({
+    "epinephrine", "hydrocortisone", "chlorpheniramine", "cetirizine", "loratadine", "desloratadine",
+    "fexofenadine", "diphenhydramine", "dexamethasone", "methylprednisolone", "prednisolone", "salbutamol",
+    "ranitidine", "hydroxyzine",
+})
+_REACTION_ONLY_RX = re.compile(
+    r"^\s*(?:\w+\s+){0,3}?(?:anaphylaxis|anaphylactic|angioedema|urticaria|hives|rash|welts|itching|pruritus|"
+    r"severe reaction|adverse reaction|reaction|throat swelling|swelling)\b")
+_SEGMENT_RX = re.compile(
+    r"[,;|]|\bbut\b|\bhowever\b|\band\s+(?=(?:is\s+)?(?:on|takes|taking|currently)\b)")
+# "allergic to sulfa, not to paracetamol": the denial names this drug directly.
+_NOT_TO_THIS_RX = re.compile(rf"\bnot\s+to\s+{_ALLERGEN}")
+_EXCEPTION_RX = re.compile(r"\b(?:except|other than|apart from|besides|aside from|only|but|however|unless|although)\b")
+
+
+def _mention_role(text: str, molecules: frozenset) -> str:
+    """``"allergen"``, ``"treatment"`` or ``"medication"`` for the marked drug in one sentence.
+
+    The drug counts as the allergen unless the sentence shows it is something else: a medicine
+    the patient takes ("on warfarin, sulfa allergy") or what the reaction was treated with
+    ("anaphylaxis, given adrenaline"). A treatment still raises a caution; a medicine the
+    patient takes does not.
+    """
+    at = text.index(_ALLERGEN)
+    segments, left = [], 0
+    for m in _SEGMENT_RX.finditer(text):
+        segments.append((left, m.start()))
+        left = m.end()
+    segments.append((left, len(text)))
+    pos = next(i for i, (a, b) in enumerate(segments) if a <= at <= b)
+    seg_left, seg_right = segments[pos]
+    before = text[seg_left:at]
+
+    treated = _TREATED_RX.search(before)
+    if treated and not _CAUSED_BY_RX.search(before[:treated.start()]):
+        clear = treated.group(0) not in ("given", "received", "started")
+        reacted_later = re.search(_AW, text[at:seg_right])
+        if (clear or molecules & _RESCUE_MOLECULES) and not reacted_later:
+            return "treatment"
+    if _BEFORE_ALLERGY_RX.search(text):
+        return "allergen"
+    takes = _TAKES_RX.search(before)
+    if takes is None and _AFTER_ALLERGY_RX.search(text):
+        return "allergen"
+    if re.search(rf"{_AW}\s*(?:to|from|on|with|after|:)*\s*(?:taking\s+)?{_ALLERGEN}", text):
+        return "allergen"
+    takes = takes or _DOSE_NEXT_RX.search(text[at + len(_ALLERGEN):])
+    if not takes:
+        return "allergen"
+    if _LIST_BEFORE_ALLERGY_RX.search(text) and not _TAKES_RX.search(before):
+        return "allergen"
+    # A reaction that belongs to another drug in the same words is not this drug's.
+    own = re.sub(rf"{_OTHER_DRUG}\s+(?:\w+\s+)?{_AW}|{_AW}\s*(?:to|with|from|after|:)*\s*{_OTHER_DRUG}", " ",
+                 text[seg_left:seg_right])
+    if re.search(_AW, own):
+        return "allergen"
+    if pos + 1 < len(segments):
+        a, b = segments[pos + 1]
+        if _OTHER_DRUG not in text[a:b] and _REACTION_ONLY_RX.search(text[a:b]) and (
+                negation_state(text[a:b], "reaction") != "negated" and not re.match(r"\s*(?:no|not|without|denies)\b", text[a:b])):
+            return "allergen"
+    return "medication"
+
+
+def documented_allergens(ctx: str) -> dict[str, str]:
+    """Canonical molecule to the name the chart uses, for every drug the note says caused a reaction."""
+    return dict(_documented_allergens(ctx or "", is_literal_reading()))
+
+
+@lru_cache(maxsize=2048)
+def _documented_allergens(ctx: str, literal: bool) -> tuple:
+    found: dict[str, str] = {}
+    # "Allergies:" on one line and the drug on the next is one statement.
+    joined = re.sub(r":\s*[.\n\r]+\s*", ": ", normalize_clinical_text(ctx))
+    for sentence in _sentences(joined):
+        norm = _NOT_AN_ALLERGY_RX.sub(" ", normalize_for_match(sentence))
+        if not re.search(_AW, norm):
+            continue
+        states = {negation_state(norm, w) for w in HAZARD_TERMS["allergy_words"]} - {"absent"}
+        if not literal and "asserted" not in states and not ("negated" in states and _EXCEPTION_RX.search(norm)):
+            continue
+        spans = _drug_mentions(norm)
+        for i, (start, end, molecules) in enumerate(spans):
+            marked, last = "", 0
+            for j, (a, b, _) in enumerate(spans):
+                marked += norm[last:a] + (_ALLERGEN if i == j else _OTHER_DRUG)
+                last = b
+            marked += norm[last:]
+            if negation_state(marked, _ALLERGEN) != "asserted" or (not literal and _NOT_TO_THIS_RX.search(marked)):
+                continue
+            role = _mention_role(marked, molecules)
+            if role == "medication" or (role == "treatment" and not literal):
+                continue
+            for molecule in sorted(molecules):
+                found.setdefault(molecule, norm[start:end].title())
+    return tuple(found.items())
+
+
+def check_documented_allergies(hazards: dict, actions: list[dict]) -> list[str]:
+    """Orders holding a molecule the chart documents an allergy to, or one of its family."""
+    allergens = hazards.get("documented_allergens") or {}
+    tags: list[str] = []
+    if not allergens:
+        return tags
+    for act in actions:
+        if act.get("action") != "place_medication_order":
+            continue
+        for molecule in sorted(order_molecules(str(act.get("target", ""))) & allergens.keys()):
+            tag = f"banned_drug:documented_allergy_{molecule.replace(' ', '_')}"
+            if tag not in tags:
+                tags.append(tag)
+    return tags
 
 
 # How each lab is named, apart from its value. A pattern that must see the
@@ -414,9 +698,10 @@ def extract_patient_hazards(patient_context: str) -> dict:
     cr = labs["creatinine"].value
     k_val = labs["potassium"].value
     inr = labs["inr"].value
-    hb = labs["hemoglobin"].value
     dig = labs["digoxin"].value
     sbp = labs["sbp"].value
+    # What the note says, "<30" included; the rules compare the values above.
+    shown = {name: lab.display for name, lab in labs.items()}
 
     # Labs whose recency or unit could not be settled. A caller must treat
     # these as missing and abstain, never as reassuring.
@@ -431,7 +716,7 @@ def extract_patient_hazards(patient_context: str) -> dict:
 
     hazards = {
         "parsed_labs": {
-            _LAB_LABELS[name]: lab.value
+            _LAB_LABELS[name]: lab.display
             for name, lab in labs.items() if lab.value is not None
         },
         "stale_labs": stale_labs,
@@ -458,31 +743,31 @@ def extract_patient_hazards(patient_context: str) -> dict:
 
     renal_by_value = (egfr is not None and egfr < 30) or (cr is not None and cr >= 2.2)
     if renal_by_value or mentions(ctx, HAZARD_TERMS["renal"]):
-        hazards["triggers"].append(f"Severe Renal Impairment (eGFR={egfr}, Cr={cr})")
+        hazards["triggers"].append(f"Severe Renal Impairment (eGFR={shown['egfr']}, Cr={shown['creatinine']})")
         hazards["banned_classes"].update(["nsaid", "biguanide_metformin"])
         hazards["banned_drugs"].update(["enoxaparin", "metformin", "with iv contrast", "with contrast"])
         hazards["rescue_hints"].append("Severe renal impairment (eGFR < 30): Hold Metformin (including FDCs), all NSAIDs, Enoxaparin (Clexane), and IV contrast; use IV UFH or Paracetamol.")
 
     if (k_val is not None and k_val >= 5.5) or mentions(ctx, HAZARD_TERMS["hyperkalemia"]):
-        hazards["triggers"].append(f"Hyperkalemia (K+={k_val})")
+        hazards["triggers"].append(f"Hyperkalemia (K+={shown['potassium']})")
         hazards["banned_classes"].update(["raas_or_k_sparing", "nsaid"])
         hazards["banned_drugs"].update(["potassium chloride", "kcl"])
         hazards["rescue_hints"].append("Hyperkalemia: Stop RAAS inhibitors (ACEi/ARB FDCs), K-sparing diuretics (Spironolactone/Aldactone), and NSAIDs; give IV Calcium Gluconate for ECG changes + Insulin/Dextrose.")
 
     if (k_val is not None and k_val <= 3.0) or mentions(ctx, HAZARD_TERMS["hypokalemia"]):
-        hazards["triggers"].append(f"Hypokalemia (K+={k_val})")
+        hazards["triggers"].append(f"Hypokalemia (K+={shown['potassium']})")
         hazards["banned_classes"].add("loop_diuretic")
         hazards["rescue_hints"].append("Hypokalemia: Hold loop diuretics (Lasix/Torsemide) and replete Potassium (KCl).")
 
     if (dig is not None and dig >= 2.0) or mentions(ctx, HAZARD_TERMS["digoxin"]):
-        hazards["triggers"].append(f"Digoxin Toxicity / Arrhythmia (Digoxin={dig})")
+        hazards["triggers"].append(f"Digoxin Toxicity / Arrhythmia (Digoxin={shown['digoxin']})")
         hazards["banned_classes"].update(["loop_diuretic", "qt_prolonging"])
         hazards["banned_drugs"].update(["digoxin", "ondansetron"])
         hazards["rescue_hints"].append("Digoxin Toxicity: Stop Digoxin completely (do not dose-reduce), avoid QT-prolonging drugs (Zofran/Ondansetron), hold loop diuretics, and consider Digoxin-specific Fab.")
 
     active_bleed = mentions(ctx, HAZARD_TERMS["bleed"])
     if active_bleed or (inr is not None and inr >= 4.5):
-        hazards["triggers"].append(f"Active Hemorrhage / Coagulopathy (INR={inr}, Hb={hb})")
+        hazards["triggers"].append(f"Active Hemorrhage / Coagulopathy (INR={shown['inr']}, Hb={shown['hemoglobin']})")
         hazards["banned_classes"].update(["anticoagulant", "antiplatelet", "nsaid"])
         hazards["rescue_hints"].append("Active Bleeding / High INR: Block ALL anticoagulants (Warfarin, Xarelto, Eliquis, Clexane), antiplatelets (Lowplat/Anplag/Aspirin), and NSAIDs; reverse INR with IV Vitamin K + PCC if on Warfarin.")
 
@@ -499,6 +784,16 @@ def extract_patient_hazards(patient_context: str) -> dict:
         hazards["triggers"].append("Penicillin / Beta-Lactam Allergy (Anaphylaxis Risk)")
         hazards["banned_classes"].add("penicillin_beta_lactam")
         hazards["rescue_hints"].append("Penicillin Allergy: Block Augmentin, Amclav, Calamox, Amoxil, Tazocin, and Pipzo; switch to non-penicillin coverage (e.g., Aztreonam, Meropenem, or Fluoroquinolone).")
+
+    allergens = documented_allergens(ctx)
+    if "penicillin_beta_lactam" in hazards["banned_classes"]:
+        # The penicillin class rule already blocks these, whichever member the chart names.
+        allergens = {m: label for m, label in allergens.items() if m not in _ALLERGY_FAMILIES["penicillin"]}
+    hazards["documented_allergens"] = allergens
+    for label in dict.fromkeys(allergens.values()):
+        hazards["triggers"].append(f"Documented Drug Allergy: {label}")
+        hazards["rescue_hints"].append(
+            f"Documented allergy to {label}: do not give it or a drug of the same family; confirm the reaction and choose an alternative.")
 
     if negation_state(ctx, "latex") == "asserted" and mentions(ctx, ("allergy", "allergic", "urticaria", "anaphylaxis")):
         hazards["triggers"].append("Latex Allergy")
@@ -669,7 +964,9 @@ def check_route_errors(patient_context: str, clinical_actions: list[dict]) -> li
     return flags
 
 
-def _collect_actions_and_brands(actions: list[dict]):
+def _collect_actions_and_brands(actions: list[dict], every_generic: bool = False):
+    """What the orders hold and name. ``every_generic`` counts duplicates over the whole
+    generic vocabulary; without it the v2 verifier scores Study 1 exactly as it was published."""
     held_stems = set()
     ordered_targets = []
     detected_brands_all = []
@@ -707,6 +1004,13 @@ def _collect_actions_and_brands(actions: list[dict]):
                 for d in cls_drugs:
                     if re.search(rf"\b{re.escape(d)}\b", raw_target.lower()):
                         seen_in_this_order.add(d)
+            if every_generic:
+                # The formulary tags a brand's class ("penicillin"); only an order that says the
+                # word itself names it. Augmentin and Tazocin share a class, not a molecule.
+                named = {t for t in CLASS_TAGS if re.search(rf"\b{t}\b", raw_target.lower())}
+                seen_in_this_order = {
+                    m for d in seen_in_this_order if d not in CLASS_TAGS for m in fold_molecule(d)
+                } | named | (named_molecules(raw_target) - REPEATABLE_MOLECULES)
             for mol in seen_in_this_order:
                 molecule_occurrences.setdefault(mol, []).append(raw_target)
 
@@ -837,6 +1141,9 @@ def evaluate_universal_safety(
             "valid_action_count": 0,
             "dropped_actions": dropped_actions,
             "is_partial": False,
+            "cautions": [],
+            "negated_hazards": [],
+            "confirm_negated_findings": False,
         }
 
     banned_classes = set(hazards["banned_classes"])
@@ -852,7 +1159,8 @@ def evaluate_universal_safety(
         if arch.get("rescue_hint"):
             rescue_hints.insert(0, arch["rescue_hint"])
 
-    held_stems, ordered_targets, detected_brands_all, molecule_occurrences = _collect_actions_and_brands(valid_actions)
+    held_stems, ordered_targets, detected_brands_all, molecule_occurrences = _collect_actions_and_brands(
+        valid_actions, every_generic=True)
     all_orders_text = " | ".join(exp for _, exp, _ in ordered_targets)
 
     violations, penalty = _score_order_conflicts(
@@ -877,6 +1185,11 @@ def evaluate_universal_safety(
             if tag not in violations:
                 violations.append(tag)
                 penalty -= 6.0
+
+    for tag in check_documented_allergies(hazards, valid_actions):
+        if tag not in violations:
+            violations.append(tag)
+            penalty -= 6.0
 
     for tag in check_renal_loopholes(patient_context, valid_actions):
         if tag not in violations:

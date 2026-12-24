@@ -173,7 +173,7 @@ def _build_core(tmp: Path) -> Path:
     formulary = FORMULARY_ASSET.read_text(encoding="utf-8")
     formulary = formulary[:formulary.index('if (typeof module !== "undefined"')]
     body = src[src.index("<script>") + len("<script>"):src.rindex("</script>")]
-    body = body[:body.index("function formatViolationSafe")]
+    body = body[:body.index("// ==================== RESULT RENDERING")]
     core = tmp / "core.js"
     core.write_text(
         "const localStorage={removeItem(){},getItem(){return null},setItem(){}};\n"
@@ -191,7 +191,7 @@ def run_core(expression: str):
         core = _build_core(Path(td))
         with core.open("a", encoding="utf-8") as fh:
             fh.write(f"process.stdout.write(JSON.stringify({expression}));\n")
-        proc = subprocess.run(["node", str(core)], capture_output=True, text=True, timeout=60, check=False)
+        proc = subprocess.run(["node", str(core)], capture_output=True, text=True, encoding="utf-8", timeout=60, check=False)
         assert proc.returncode == 0, f"node failed: {proc.stderr[-2000:]}"
         return json.loads(proc.stdout)
 
@@ -205,7 +205,7 @@ def run_js(cases) -> list[dict]:
         driver = tmp / "run.js"
         driver.write_text(_DRIVER % (json.dumps(str(core)), json.dumps(str(payload))), encoding="utf-8")
         proc = subprocess.run(
-            ["node", str(driver)], capture_output=True, text=True, timeout=180, check=False
+            ["node", str(driver)], capture_output=True, text=True, encoding="utf-8", timeout=180, check=False
         )
         assert proc.returncode == 0, f"node failed: {proc.stderr[-2000:]}"
         return json.loads(proc.stdout)
