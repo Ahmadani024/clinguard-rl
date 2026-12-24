@@ -1,7 +1,7 @@
 import argparse
 import json
 import tempfile
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -64,7 +64,7 @@ def main(argv=None):
     if args.out_dir is None:
         runs_dir = Path("reports/runs")
         runs_dir.mkdir(parents=True, exist_ok=True)
-        prefix = datetime.now().strftime("study1_%Y%m%d_%H%M%S_")
+        prefix = datetime.now(timezone.utc).strftime("study1_%Y%m%d_%H%M%S_")
         out_dir = Path(tempfile.mkdtemp(prefix=prefix, dir=runs_dir))
     else:
         out_dir = args.out_dir

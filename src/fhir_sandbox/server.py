@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from src.fhir_sandbox.patients import FHIR_PATIENTS
 
@@ -30,21 +30,27 @@ def _require_patient(patient_id: str) -> dict[str, Any]:
 
 
 class MedicationOrderInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)  # a blank target is an empty one
+
     patient_id: str
-    medication_name: str
+    medication_name: str = Field(min_length=1)
     dose_and_route: str
     rationale: str
 
 
 class ImagingOrderInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     patient_id: str
-    modality_and_protocol: str
+    modality_and_protocol: str = Field(min_length=1)
     rationale: str
 
 
 class HoldMedicationInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     patient_id: str
-    medication_name: str
+    medication_name: str = Field(min_length=1)
     reason: str
 
 

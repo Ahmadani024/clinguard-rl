@@ -2,6 +2,8 @@
 *.apk
 reports/**/blind_answer_key_DO_NOT_SHARE.json
 reports/**/blind_key_DO_NOT_OPEN.json
+reports/*blind_key*
+*DO_NOT_OPEN*
 .venv/
 __pycache__/
 *.pyc

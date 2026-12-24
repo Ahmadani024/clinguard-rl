@@ -775,7 +775,7 @@ def test_v3_4_cpu_preflight_passes_and_fails_closed(tmp_path, capsys):
     args = _v34_args("--stage", "preflight", "--expect-brands", str(len(PK_BRAND_DB)))
     args.sft_data, args.rl_data, args.test_data = (ROOT / args.sft_data, ROOT / args.rl_data, ROOT / args.test_data)
     report = run_preflight(args)
-    assert report["splits"] == {"sft_data": 240, "rl_data": 480, "test_data": 96}
+    assert report["splits"] == {"sft_data": 240, "rl_data": 480, "test_data": 96, "ood_test_data": 36}
     assert report["formulary_brands"] == len(PK_BRAND_DB) >= 6703
     assert len(report["study3_flagged"]) == 7 == len(STUDY3_FLAGGED_TRAJECTORIES)
     assert not any(r["hard_safety_pass_v3_4"] for r in report["study3_flagged"])
@@ -1347,7 +1347,8 @@ def test_v3_4_notebook_dry_run_executes_all_eight_cells_on_cpu(tmp_path, monkeyp
 
     stages = [c for c in recorded if c[1:4] == ["-u", "-m", TRAINER_MODULE]]
     parsed = [build_arg_parser().parse_args(c[4:]) for c in stages]  # every command is valid for the real CLI
-    assert [a.stage for a in parsed] == ["preflight", "sft", "eval", "grpo", "eval", "eval"]
+    # the last eval is the optional template-disjoint (OOD) pass added after the two held-out ones
+    assert [a.stage for a in parsed] == ["preflight", "sft", "eval", "grpo", "eval", "eval", "eval"]
     defaults = build_arg_parser().parse_args(["--stage", "sft"])
     by_stage = {a.stage: a for a in parsed}
     for name in ("sft_lr", "balance_minority", "epochs", "beta", "loss_type", "lr", "max_steps",
@@ -1360,9 +1361,13 @@ def test_v3_4_notebook_dry_run_executes_all_eight_cells_on_cpu(tmp_path, monkeyp
     assert by_stage["grpo"].resume is True and by_stage["grpo"].save_steps == 20
     assert str(by_stage["grpo"].output_dir).startswith(str(runs))  # checkpoints live in the Drive run folder
     evals = [a for a in parsed if a.stage == "eval"]
-    assert [a.limit for a in evals] == [96, 96, 32]
-    assert [a.model for a in evals] == [str(by_stage["sft"].output_dir), str(by_stage["grpo"].output_dir), defaults.model]
-    assert all(str(a.test_data) == "data/v3_4/rl_test_v3_4.jsonl" and a.resume for a in evals)
+    assert [a.limit for a in evals] == [96, 96, 32, 0]  # 0 = every case of the OOD split
+    assert [a.model for a in evals] == [
+        str(by_stage["sft"].output_dir), str(by_stage["grpo"].output_dir), defaults.model,
+        str(by_stage["grpo"].output_dir),  # the OOD pass scores the trained adapter
+    ]
+    assert all(str(a.test_data) == "data/v3_4/rl_test_v3_4.jsonl" and a.resume for a in evals[:3])
+    assert str(evals[3].test_data) == "data/v3_4/rl_test_ood_templates_v3_4.jsonl" and evals[3].resume
 
 
 def test_v3_4_colab_install_plan_matches_requirements_and_the_v3_3c_notebook(tmp_path):

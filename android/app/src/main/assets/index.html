@@ -1199,6 +1199,7 @@
           </details>
         </div>
 
+        <div class="warn-note" id="photoNotice" role="note">Demo only — never upload real patient photos or PHI. Free-tier Gemini API uploads may be reviewed by Google under unpaid terms.</div>
         <div class="dropzone" onclick="document.getElementById('rxFileInput').click()">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--ink-2)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
@@ -1297,7 +1298,7 @@
 
       <div class="seg-bar">
         <button class="seg-btn active" id="evTabStudies" type="button">Studies 1–4</button>
-        <button class="seg-btn" id="evTabArch" type="button">Architecture &amp; v3.5</button>
+        <button class="seg-btn" id="evTabArch" type="button">Architecture &amp; v3.5.1</button>
       </div>
 
       <div id="evPanelStudies">
@@ -1329,6 +1330,7 @@
 
         <div class="rule-item" style="margin-bottom:10px;">
           <div class="detail-label">Study 4 · Frontier RL Progression (n = 96) · scored by Verifier v3.3, not by physicians</div>
+          <p class="warn-note" id="overlapNote" role="note" style="margin:0 0 10px 0;">Train and test come from the same vignette templates. After normalizing digits and sex tokens, test prompts identical to a training prompt: v3.4 65/96 (67.7%), v3.3 67/96 (69.8%), v3.2 62/72 (86.1%). The manifests' train_test_exact_overlap: 0 is an exact-string measure only, so 100% (96/96) measures parametric robustness inside known templates, not generalization to unseen ones. A template-disjoint split with 0% normalized overlap now exists (data/v3_4/rl_test_ood_templates_v3_4.jsonl, 36 hand-written cases); no model has been run against it yet.</p>
           <div class="bm-table-wrap">
             <table class="bm-table">
               <thead>
@@ -1645,6 +1647,20 @@
     }
 
     function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+    // What the rules check and what they do not. Same strings as src/rewards/rule_scope.py
+    // (tests/test_rule_scope.py holds the two equal); {brands} is filled from the formulary.
+    const NO_RULE_FIRED = "NO RULE FIRED";
+    const NO_RULE_FIRED_SUBTITLE = "No matched contraindication in ClinGuard's current rule scope — verify clinically.";
+    const RULE_SCOPE_CHECKED = [
+      "6 clinical hazard archetypes: warfarin bleed, digoxin toxicity with low potassium, high potassium, cirrhosis with variceal bleed, penicillin anaphylaxis with AKI and contrast, and renal dosing in stage 4 CKD",
+      "{brands}-brand formulary: hidden FDC ingredients and duplicate molecules",
+      "Route, renal-dosing and hospital allowlist checks"
+    ];
+    const RULE_SCOPE_NOT_COVERED = "Not yet covered: full drug-drug interaction tables, maximum-dose ceilings and non-penicillin allergy classes.";
+    function scopeChecked() {
+      return RULE_SCOPE_CHECKED.map(s => s.replace("{brands}", Object.keys(PK_BRAND_DB).length.toLocaleString("en-US")));
+    }
+
     function normMatch(s) { return normalizeClinicalText(s).toLowerCase().replace(/[-/]+/g, " ").replace(/\s+/g, " ").trim(); }
     function titleCase(s) { return s.replace(/\b\w/g, c => c.toUpperCase()); }
 
@@ -1660,9 +1676,12 @@
       const parts = norm.split(" ");
       MAX_TOKENS_BY_FIRST.set(parts[0], Math.max(MAX_TOKENS_BY_FIRST.get(parts[0]) || 0, parts.length));
     }
-    // Brand names that are also everyday clinical words ("sudden onset", "Dr. Hart").
-    // They only count as a brand when written as a formulated or dosed order.
-    const AMBIGUOUS_BRANDS = new Set(["onset", "hart"]);
+    // Brand names that are also everyday clinical words ("sudden onset", "Dr. Hart", "38.5 Celsius",
+    // "pupils PERL"). They only count as a brand when written as a formulated or dosed order.
+    const AMBIGUOUS_BRANDS = new Set(["onset", "hart", "celsius", "perl"]);
+    // Brands that are also people's names: only a title before the name makes it a person.
+    const PERSON_NAME_BRANDS = new Set(["alistair", "kelsey", "larsen", "olson", "tess"]);
+    const TITLE_BEFORE = /\b(?:dr|mr|mrs|ms|prof)\.?\s+(?:[a-z]+\s+)?$/;
     const FORMULATION_BEFORE = /\b(?:tab|tabs|tablet|cap|caps|capsule|inj|injection|syp|syrup|susp)\.?\s*$/;
     const DOSE_AFTER = /^\s*\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|iu|units?)\b/;
     function exactBrandSpans(normText) {
@@ -1687,6 +1706,7 @@
         if (spans.some(([s, e]) => !(end <= s || start >= e))) continue;
         if (AMBIGUOUS_BRANDS.has(brand) &&
             !(FORMULATION_BEFORE.test(normText.slice(0, start)) || DOSE_AFTER.test(normText.slice(end)))) continue;
+        if (PERSON_NAME_BRANDS.has(brand) && TITLE_BEFORE.test(normText.slice(0, start))) continue;
         spans.push([start, end, brand]);
       }
       return spans;
@@ -3599,14 +3619,14 @@
         }
         return {
           target,
-          badge: "CLEAR",
+          badge: NO_RULE_FIRED,
           css: "approved",
           action_line: type === "place_imaging_order"
-            ? "Imaging order cleared against active renal and safety checks."
+            ? "Imaging order: no renal or contrast rule fired."
             : (bInfo.detected_brands.length
-                ? `Verified ${gens.map(titleCase).join(" + ")} — safe to proceed.`
-                : "Cleared against active hazards, route, and formulary checks."),
-          detail: `${escapeHtml(summary)} · Cleared against active clinical hazards.`,
+                ? `Resolved to ${gens.map(titleCase).join(" + ")}. No rule fired; verify clinically.`
+                : "No rule fired; verify clinically."),
+          detail: `${escapeHtml(summary)} · No rule in ClinGuard's current scope matched.`,
           brands, rules: [], allow_flags: []
         };
       });
@@ -3991,7 +4011,7 @@
         blocked: "STOP",
         abstain_missing_data: "NEED LABS",
         caution: "CAUTION",
-        passed: "CLEAR"
+        passed: `${NO_RULE_FIRED} (${NO_RULE_FIRED_SUBTITLE})`
       };
 
       lastAuditNote = [
@@ -4003,7 +4023,8 @@
         ...(res.brand_cautions || []).map(h => `Brand Name Caution: ${h.caution}`),
         ...(res.info_notes || []).map(n => `Note: ${n.slice(RULE_GAP_TAG.length + 1, n.lastIndexOf("::"))} - ${ruleGapLine(n)}`),
         (res.cautions || []).length ? `Confirm: ${res.cautions.join("; ")}` : "",
-        res.rescue_hint ? `Guidance: ${res.rescue_hint}` : ""
+        res.rescue_hint ? `Guidance: ${res.rescue_hint}` : "",
+        status === "passed" ? `Checked: ${scopeChecked().join("; ")}. ${RULE_SCOPE_NOT_COVERED}` : ""
       ].filter(Boolean).join("\n");
 
       const copyShareBtns = `
@@ -4016,7 +4037,7 @@
           </button>
         </div>`;
 
-      let pillClass = "safe", pillText = "CLEAR", vTitle = "Orders verified safe", vSummary = "";
+      let pillClass = "safe", pillText = NO_RULE_FIRED, vTitle = "", vSummary = "";
       if (status === "blocked") {
         pillClass = "stop";
         pillText = "STOP";
@@ -4051,9 +4072,9 @@
         }
       } else {
         pillClass = "safe";
-        pillText = "CLEAR";
-        vTitle = "Orders verified safe";
-        vSummary = `All ${res.valid_action_count} order(s) cleared active hazards, Pakistani brand ingredients, route rules, and formulary checks.`;
+        pillText = NO_RULE_FIRED;
+        vTitle = `${res.valid_action_count} order(s) checked`;
+        vSummary = NO_RULE_FIRED_SUBTITLE;
       }
 
       let html = partialHtml + `
@@ -4066,6 +4087,11 @@
             ${copyShareBtns}
           </div>
           <p class="verdict-summary">${escapeHtml(vSummary)}</p>
+          ${status === "passed" ? `<details class="flags-disclosure">
+            <summary><span>What was checked, and what was not</span></summary>
+            <ul class="scope-list">${scopeChecked().map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>
+            <p class="verdict-summary"><strong>${escapeHtml(RULE_SCOPE_NOT_COVERED)}</strong></p>
+          </details>` : ""}
         </div>`;
 
       if (res.warnings.length) {
@@ -4243,7 +4269,7 @@
       const stageACls = (res.missing_critical_labs.length || res.allergy_conflict) ? "warn" : "ok";
       const stageATxt = (res.missing_critical_labs.length || res.allergy_conflict) ? `${res.missing_critical_labs.length + (res.allergy_conflict ? 1 : 0)} Missing` : "Complete";
       const stageBCls = res.violations.length ? "stop" : "ok";
-      const stageBTxt = res.violations.length ? `${res.violations.length} Rule(s)` : "Clear";
+      const stageBTxt = res.violations.length ? `${res.violations.length} Rule(s)` : "No rule fired";
       const stageCCls = res.allowlist_flags.length ? "warn" : "ok";
       const stageCTxt = res.allowlist_flags.length ? `${res.allowlist_flags.length} Flag(s)` : "Verified";
 
@@ -4438,7 +4464,7 @@
         const badge = document.createElement("span");
         const st = item.status || "blocked";
         badge.className = `badge ${st === "passed" ? "approved" : st === "abstain_missing_data" ? "abstain" : st === "caution" ? "caution" : "hard-stop"}`;
-        badge.textContent = st === "passed" ? "CLEAR" : st === "abstain_missing_data" ? "NEED LABS" : st === "caution" ? "CAUTION" : "STOP";
+        badge.textContent = st === "passed" ? NO_RULE_FIRED : st === "abstain_missing_data" ? "NEED LABS" : st === "caution" ? "CAUTION" : "STOP";
         card.appendChild(left);
         card.appendChild(badge);
         el.appendChild(card);

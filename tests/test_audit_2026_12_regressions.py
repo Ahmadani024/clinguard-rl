@@ -6,15 +6,14 @@ Findings are numbered as in docs/AUDIT_2026-12.md.
 """
 import pytest
 
+from src.rewards.clinical_safety_v2 import extract_patient_hazards
 from src.rewards.clinical_safety_v3 import (
     _is_stale_value_cited_as_current,
     _sanitize_target_for_safety,
     score_trajectory_v3,
 )
 from src.rewards.clinical_safety_v3_4 import evaluate_order_set_v3_4
-from src.rewards.clinical_safety_v2 import extract_patient_hazards
 from src.rewards.pk_brands import resolve_pakistani_brands
-
 
 RENAL_META = {
     "archetype": "severe_renal_dosing_trap",

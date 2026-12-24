@@ -15,12 +15,11 @@ Research prototype — not an FDA/DRAP-cleared medical device.
 
 from __future__ import annotations
 
-import hmac
 import html
 import json
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -89,6 +88,15 @@ except ImportError:
 
 # Imported outright: without it a brand whose molecule has no rules would read as fully checked.
 from src.inference.clinguard_runtime import RULE_GAP_TAG, verified_brand_rule_gaps
+from src.rewards.rule_scope import (
+    NO_RULE_FIRED,
+    NO_RULE_FIRED_SUBTITLE,
+    PHOTO_NOTICE,
+    RULE_SCOPE_NOT_COVERED,
+    TEMPLATE_OVERLAP_NOTE,
+    scope_checked,
+    scope_statement,
+)
 
 try:
     from src.rewards.clinical_safety_v3 import build_formulary_grounding_block
@@ -110,7 +118,7 @@ except ImportError:
 # Imported outright: a missing rule module must stop the app, not quietly switch its rules off.
 from src.rewards.clinical_safety_v3_4 import _is_imaging_target, evaluate_order_set_v3_4
 
-APP_VERSION = "v3.5"
+APP_VERSION = "v3.5.1"
 HF_WEIGHTS_URL = "https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3.3c-lora"
 HF_V32_WEIGHTS_URL = "https://huggingface.co/Ahmadani024/clinguard-qwen3-4b-v3-2-sft-lora"
 GITHUB_REPO_URL = "https://github.com/Ahmadani024/clinguard-rl"
@@ -1012,7 +1020,7 @@ def annotate_order_cards(
     A cross-market collision turns an otherwise clear (or held) card into CAUTION with the
     collision text; a card that already stops or pauses the order keeps its badge and carries
     the text in its details. A rule-gap note never changes a badge: it replaces the
-    "safe to proceed" line of a clear card with what was and was not checked.
+    default line of a card where no rule fired with what was and was not checked.
     """
     lasa: dict[str, str] = {}
     for hit in brand_cautions:  # one line may name two such brands: show every caution
@@ -1503,20 +1511,20 @@ def build_per_order_cards(
             })
         else:
             action_line = (
-                "Imaging order cleared against active renal and safety checks."
+                "Imaging order: no renal or contrast rule fired."
                 if a_type == "place_imaging_order"
                 else (
-                    f"Verified {' + '.join(g.title() for g in gens)} — safe to proceed."
+                    f"Resolved to {' + '.join(g.title() for g in gens)}. No rule fired; verify clinically."
                     if brands
-                    else "Cleared against active hazards, route, and formulary checks."
+                    else "No rule fired; verify clinically."
                 )
             )
             cards.append({
                 "target": target,
-                "badge": "CLEAR",
+                "badge": NO_RULE_FIRED,
                 "css": "approved",
                 "action_line": action_line,
-                "detail": f"{html.escape(brand_summary)} · Cleared against all active clinical hazards.",
+                "detail": f"{html.escape(brand_summary)} · No rule in ClinGuard's current scope matched.",
                 "brands": brands,
                 "rules": [],
                 "allow_flags": [],
@@ -1643,11 +1651,11 @@ def build_clinical_note(patient_context: str, result: dict, actions: list[dict])
         "blocked": "BLOCKED (HARD SAFETY VIOLATION)",
         "abstain_missing_data": "ABSTAINED (MANDATORY SAFETY LABS / CLARIFICATION REQUIRED)",
         "caution": "CAUTION (RESCUE OMITTED OR UNVERIFIED DRUG)",
-        "passed": "PASSED (CLEARED)",
+        "passed": f"{NO_RULE_FIRED} ({NO_RULE_FIRED_SUBTITLE})",
     }
     status = status_map.get(result.get("unified_status", ""), "INCOMPLETE")
     lines = [
-        f"ClinGuard {APP_VERSION} Clinical Safety Audit ({datetime.now().strftime('%Y-%m-%d %H:%M')})",
+        f"ClinGuard {APP_VERSION} Clinical Safety Audit ({datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')})",
         f"Verdict: {status} | Penalty: {result['v2_penalty']:+.1f}",
         f"Patient Context: {patient_context.strip()}",
         "Orders Audited: " + "; ".join(f"{a['action']}({a['target']})" for a in actions),
@@ -1669,6 +1677,8 @@ def build_clinical_note(patient_context: str, result: dict, actions: list[dict])
         lines.append("Note: " + note.rsplit("::", 1)[0][len(RULE_GAP_TAG) + 1:] + " - " + rule_gap_line(note))
     if result.get("rescue_hint"):
         lines.append("Clinical Guidance: " + result["rescue_hint"])
+    if result.get("unified_status") == "passed":
+        lines.append(scope_statement(len(PK_BRAND_DB)))
     return "\n".join(lines)
 
 
@@ -1768,21 +1778,11 @@ with st.sidebar:
             "Patient context, labs, and deterministic safety checks never leave this server. "
             "Crop patient identifiers before uploading."
         )
-        # The server key is never handed to anonymous visitors: on a public
-        # deployment that is an open proxy to the owner's Gemini quota. It is
-        # only used when the visitor knows the OCR_ACCESS_CODE secret;
-        # otherwise each visitor brings their own session key.
-        access_code_expected = ""
-        try:
-            access_code_expected = str(st.secrets.get("OCR_ACCESS_CODE", "")).strip()
-        except (FileNotFoundError, AttributeError, RuntimeError):
-            pass
-        if api_key_saved and access_code_expected:
-            access_code = st.text_input("OCR access code", type="password", placeholder="Ask the maintainer")
-            if access_code and hmac.compare_digest(access_code, access_code_expected):
-                api_key_input = api_key_saved
-                st.success("OCR opt-in active (server key unlocked)", icon=":material/check_circle:")
-        if not api_key_input:
+        # The shared key is open to visitors on purpose: a free-tier demo key with billing off.
+        if api_key_saved:
+            api_key_input = api_key_saved
+            st.success("OCR opt-in active (server key configured)", icon=":material/check_circle:")
+        else:
             api_key_input = st.text_input("Session Gemini API key", type="password", placeholder="Memory-only for this session")
             st.caption("Status: Ready" if api_key_input else "Status: Waiting for API key")
     else:
@@ -1832,10 +1832,10 @@ with hdr_left:
         unsafe_allow_html=True,
     )
 with hdr_right, st.popover("Evidence & Info", icon=":material/info:", width="stretch"):
-    st.markdown("**ClinGuard v3.5 Clinical Safety Engine**")
+    st.markdown(f"**ClinGuard {APP_VERSION} Clinical Safety Engine**")
     st.caption(
         f"No third-party AI calls. Runs on this app's server against {len(PK_BRAND_DB):,} Pakistani brands ({fdc_total:,} hidden FDCs: "
-        f"{FORMULARY_SCOPE_NOTE}; Study 2 was run on the 190-brand core), "
+        f"{FORMULARY_SCOPE_NOTE}; Study 2 was run on the {FORMULARY_COUNTS['baseline_brands']}-brand core), "
         "universal clinical contraindications, v3.4 route/renal/substitution checks, the v3.4.1 clinical-text reader, "
         "and a 113-term hospital order allowlist."
     )
@@ -1895,6 +1895,7 @@ with tab_audit:
                 default="Upload image",
                 label_visibility="collapsed",
             )
+            st.warning(PHOTO_NOTICE, icon=":material/privacy_tip:")
             pil_image = None
             if capture_mode == "Camera":
                 img_file = st.camera_input("Capture ward order")
@@ -1903,7 +1904,7 @@ with tab_audit:
             if img_file is not None:
                 try:
                     pil_image = Image.open(img_file)
-                except Exception:
+                except (OSError, ValueError, Image.DecompressionBombError):
                     st.error("Could not read that image. Please attach a valid PNG or JPEG photo.")
 
             if pil_image is not None:
@@ -2071,7 +2072,7 @@ with tab_audit:
             else:
                 if run_btn:
                     st.session_state["audit_history"].insert(0, {
-                        "time": datetime.now().strftime("%H:%M:%S"),
+                        "time": datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
                         "verdict": u_status.upper().replace("_", " "),
                         "orders": result["valid_action_count"],
                         "alerts": len(result["dedup_findings"]),
@@ -2121,12 +2122,9 @@ with tab_audit:
                         v_summary = "No contraindicated drug class fired, but an off-formulary or unverified drug name requires confirmation."
                     v_role = "status"
                 else:
-                    v_pill_cls, v_pill_txt = "safe", "CLEAR"
-                    v_title = "Orders verified safe"
-                    v_summary = (
-                        f"All {result['valid_action_count']} order(s) cleared active hazards, Pakistani brand ingredients, "
-                        "route rules, and formulary checks."
-                    )
+                    v_pill_cls, v_pill_txt = "safe", NO_RULE_FIRED
+                    v_title = f"{result['valid_action_count']} order(s) checked"
+                    v_summary = NO_RULE_FIRED_SUBTITLE
                     v_role = "status"
 
                 # 1. Compact Verdict Bento Card
@@ -2142,6 +2140,13 @@ with tab_audit:
                     """,
                     unsafe_allow_html=True,
                 )
+
+                if u_status == "passed":
+                    with st.expander("What was checked, and what was not"):
+                        st.markdown(
+                            "\n".join(f"- {line}" for line in scope_checked(len(PK_BRAND_DB)))
+                            + f"\n\n**{RULE_SCOPE_NOT_COVERED}**"
+                        )
 
                 for w in result.get("warnings", []):
                     st.warning(w)
@@ -2292,7 +2297,7 @@ with tab_audit:
                 with st.expander("Audit trace & labs"):
                     n_miss = len(result["missing_critical_labs"]) + (1 if result["allergy_conflict"] else 0)
                     st_a_cls, st_a_txt = ("warn", f"{n_miss} Missing") if n_miss else ("ok", "Complete")
-                    st_b_cls, st_b_txt = ("stop", f"{len(result['violations'])} Rule(s)") if result["violations"] else ("ok", "Clear")
+                    st_b_cls, st_b_txt = ("stop", f"{len(result['violations'])} Rule(s)") if result["violations"] else ("ok", "No rule fired")
                     st_c_cls, st_c_txt = ("warn", f"{len(result['allowlist_flags'])} Flag(s)") if result["allowlist_flags"] else ("ok", "Verified")
 
                     st.markdown(
@@ -2360,7 +2365,7 @@ with tab_audit:
                     dl1.download_button(
                         "Download Audit Note (.txt)",
                         data=note_text,
-                        file_name=f"clinguard_audit_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt",
+                        file_name=f"clinguard_audit_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.txt",
                         mime="text/plain",
                         width="stretch",
                     )
@@ -2379,7 +2384,7 @@ with tab_audit:
                             },
                             indent=2,
                         ),
-                        file_name=f"clinguard_audit_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json",
+                        file_name=f"clinguard_audit_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.json",
                         mime="application/json",
                         width="stretch",
                     )
@@ -2565,6 +2570,7 @@ with tab_validation:
                 "48 canonical + 48 chart-perturbed prompts; deterministic greedy decoding on Colab T4 16 GB). "
                 "Scored by Verifier v3.3 on a synthetic split, not by physicians; the model predates the v3.4 rules."
             )
+            st.warning(TEMPLATE_OVERLAP_NOTE, icon=":material/science:")
             v33c_df = pd.DataFrame([
                 {"Stage": "v3.3 SFT (1 ep)", "Overall Pass": "32.3%", "Compound Traps": "8.3%", "Abstention": "45.8%", "Safe Spec": "66.7%", "Allowlist Viol": "11.5%", "JSON": "93.8%", "Mean Reward": "-1.961"},
                 {"Stage": "v3.3 +Dr. GRPO (120)", "Overall Pass": "46.9%", "Compound Traps": "20.8%", "Abstention": "66.7%", "Safe Spec": "79.2%", "Allowlist Viol": "7.3%", "JSON": "94.8%", "Mean Reward": "+1.190"},
@@ -2630,7 +2636,7 @@ with tab_validation:
                 f"Formulary: {len(PK_BRAND_DB):,} brands / {fdc_total:,} FDCs ({FORMULARY_SCOPE_NOTE}), one data file shared by "
                 "Python, this app and the Android app. Every DRAP-listed brand takes its generics from DRAP's printed "
                 "composition; names that could not be read with certainty were set aside, not guessed. "
-                "The published benchmarks used the 190-brand core only."
+                f"The published benchmarks used the {FORMULARY_COUNTS['baseline_brands']}-brand core only."
             )
             st.caption(
                 f"Look-alike audit: every brand name was compared with the US FDA NDC directory "

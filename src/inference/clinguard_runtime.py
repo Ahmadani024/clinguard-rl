@@ -6,7 +6,7 @@ Wraps a generative clinical reasoning policy (recommended default: Stage 1 SFT v
 3-stage deterministic guardrail loop:
 
   Stage A — Deterministic Pre-Screen & Missing-Data Abstention Gate:
-    1. Resolves all Pakistani trade brands via the 190-brand formulary (pk_brands.py)
+    1. Resolves all Pakistani trade brands via the formulary (pk_brands.py)
        AND matches direct generic drug names.
     2. Detects missing critical safety labs (renal eGFR/Cr, serum K+, coagulation INR/Hb)
        before invoking the LLM. Fails closed with `request_labs_or_escalate`.
@@ -685,6 +685,9 @@ def run_clinguard_guardrail(
                 else []
             )
             return parsed, scored, allow_flags
+
+        # v3_2 and any other value: the v3 parser, scored by Verifier v3.3.
+        from src.rewards.clinical_safety_v3_3 import score_trajectory_v3_3
 
         parsed = extract_think_and_actions(comp)
         scored = score_trajectory_v3_3(comp, meta)

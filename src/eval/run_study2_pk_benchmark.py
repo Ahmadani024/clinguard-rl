@@ -3,7 +3,7 @@ import json
 import os
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import matplotlib.patches as mpatches
@@ -446,7 +446,7 @@ def main():
         if args.overwrite_published:
             out_dir = Path("reports")
         else:
-            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
             out_dir = Path("reports") / "runs" / f"study2_{ts}"
     else:
         out_dir = Path(args.out_dir)
@@ -586,7 +586,7 @@ def main():
 
     summary = {
         "study_version": "Study 2 v2 (Adversarial Near-Miss + Brand Molecule ID)",
-        "run_timestamp": datetime.now().isoformat(timespec="seconds"),
+        "run_timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "part_a_brand_identification": part_a_summary,
         "part_b_adversarial_pairs": part_b_summary,
         "western_generic_baseline": m_west,

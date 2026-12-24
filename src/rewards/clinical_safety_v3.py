@@ -50,7 +50,7 @@ def build_formulary_grounding_block(patient_context: str, prompt_request: str = 
     """
     Deterministic neuro-symbolic tool output injected into EHR prompts for SFT, RL,
     evaluation, and production inference. Eliminates local Pakistani brand hallucinations
-    by grounding the agent in the verified 190-brand formulary before clinical reasoning.
+    by grounding the agent in the verified formulary before clinical reasoning.
     """
     combined = f"{patient_context}\n{prompt_request}"
     resolved = resolve_pakistani_brands(combined)
@@ -436,7 +436,7 @@ def _filter_pharmacologically_valid_holds(
             filtered.append(v)
             continue
 
-        def _involves_stem(act: dict, info: dict) -> bool:
+        def _involves_stem(act: dict, info: dict, stem: str = stem) -> bool:
             return bool(re.search(rf"\b{re.escape(stem)}\b", act["target"].lower())) or \
                 stem in {g.lower() for g in info["resolved_generics"]}
 

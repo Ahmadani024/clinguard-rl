@@ -1,6 +1,5 @@
 import json
 from datetime import datetime
-from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -48,8 +47,8 @@ def assert_result(path):
 def test_default_runs_are_unique_and_preserve_archives(research_files, monkeypatch):
     class FixedDatetime:
         @staticmethod
-        def now():
-            return datetime(2026, 1, 1)
+        def now(tz=None):
+            return datetime(2026, 1, 1, tzinfo=tz)
 
     monkeypatch.setattr(study1, "datetime", FixedDatetime)
     study1.main([])

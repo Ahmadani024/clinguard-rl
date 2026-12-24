@@ -1,7 +1,7 @@
 import argparse
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
@@ -189,7 +189,7 @@ def run_live_llm(case: ClinicalCase, model_name: str):
     }
     # Reruns land in a fresh timestamped directory so the committed benchmark
     # report is never silently overwritten.
-    out_dir = Path("reports/runs") / datetime.now().strftime("fhir_%Y%m%d_%H%M%S")
+    out_dir = Path("reports/runs") / datetime.now(timezone.utc).strftime("fhir_%Y%m%d_%H%M%S")
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"fhir_eval_{model_name.replace('/', '_')}_{case.case_id}.json"
     out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
