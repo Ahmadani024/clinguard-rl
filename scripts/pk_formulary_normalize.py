@@ -484,6 +484,15 @@ def collect_corpus_lines(repo: Path = REPO_ROOT, include_src: bool = True) -> li
         # Docstrings describe the code; they are not text a user reads or types, and a
         # reworded comment must not be able to add or remove a brand.
         docstrings = set()
+        # The brand guards name the brands they suppress (AMBIGUOUS_BRANDS, PERSON_NAME_BRANDS).
+        # Those names are the point of the guard, not clinical text a reader would type.
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign):
+                names = {t.id for t in node.targets if isinstance(t, ast.Name)}
+                if names & {"AMBIGUOUS_BRANDS", "PERSON_NAME_BRANDS"}:
+                    for inner in ast.walk(node.value):
+                        if isinstance(inner, ast.Constant) and isinstance(inner.value, str):
+                            docstrings.add(id(inner))
         for node in ast.walk(tree):
             if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
                 first = node.body[0]

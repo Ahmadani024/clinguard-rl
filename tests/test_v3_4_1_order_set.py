@@ -18,6 +18,7 @@ from src.rewards.clinical_safety_v3_4 import (
     evaluate_order_set_v3_4,
     score_trajectory_v3_4,
 )
+from src.rewards.rule_scope import NO_RULE_FIRED
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -123,7 +124,7 @@ def app():
 
 def _verdict_shown(at) -> str:
     for block in at.markdown:
-        for badge in ("STOP", "CAUTION", "NEED LABS", "CLEAR"):
+        for badge in ("STOP", "CAUTION", "NEED LABS", NO_RULE_FIRED):
             if f">{badge}<" in "".join(block.value.split("\n")).replace("> ", ">").replace(" <", "<"):
                 return badge
     return ""

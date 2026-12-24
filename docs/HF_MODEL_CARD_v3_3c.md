@@ -1,5 +1,5 @@
 ---
-license: apache-2.0
+license: mit
 base_model: unsloth/Qwen3-4B-unsloth-bnb-4bit
 library_name: peft
 tags:

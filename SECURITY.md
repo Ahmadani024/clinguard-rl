@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Security and safety fixes are applied to the latest `0.2.x` release on `main`.
+Security and safety fixes are applied to the latest `3.5.x` release on `main`.
 
 ## Privacy & Data Minimization
 

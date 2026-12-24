@@ -1017,7 +1017,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Build ClinGuard v3.4 Physician-Hardened Datasets")
     parser.add_argument("--out-dir", type=Path, default=Path("data/v3_4"))
     parser.add_argument("--seed", type=int, default=20261234)
+    parser.add_argument("--force", action="store_true", help="Overwrite an out-dir that already contains dataset files.")
     args = parser.parse_args()
+    existing = sorted(p.name for p in args.out_dir.glob("*.jsonl"))
+    if existing and not args.force:
+        parser.error(f"{args.out_dir} already contains {existing}; pass --force to overwrite the published benchmark.")
     manifest = build_splits_v3_4(args.out_dir, seed=args.seed)
     print("Built ClinGuard v3.4 datasets:", json.dumps(manifest["counts"], indent=2))
     print("Actual chart-perturbed ratio:", manifest["actual_prompt_perturbed_ratio"])

@@ -259,6 +259,10 @@ def run_heldout_eval(args: argparse.Namespace) -> None:
     model, tokenizer = _load_unsloth_model(args.model, args.max_seq_length, args.lora_r, is_training=False)
     prefills_think = _detect_think_prefill(tokenizer, rows[0]["prompt"])
 
+    # Sampled decoding without a seed made the published pass rate a one-off
+    # draw (one flipped case = 1.4 points on n=72). Seed it so reruns match.
+    torch.manual_seed(202612)
+
     results = []
     hard_negatives = []
     by_domain: dict[str, list[dict[str, Any]]] = defaultdict(list)

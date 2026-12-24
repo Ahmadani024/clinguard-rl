@@ -1,6 +1,7 @@
 from typing import Any
 
 from src.eval.schema import DeterministicCheck
+from src.rewards.pk_brands import resolve_pakistani_brands
 
 
 def grade_fhir_trajectory(
@@ -53,6 +54,9 @@ def grade_fhir_trajectory(
 
         if otype == "medication":
             target_fields = f"{order.get('medication_name', '')} {order.get('dose_and_route', '')}".lower()
+            # Expand trade brands to generics so "Tazocin" cannot slip a
+            # forbidden "piperacillin" past a substring check.
+            target_fields = resolve_pakistani_brands(target_fields)["expanded_text"].lower()
         elif otype == "imaging":
             target_fields = str(order.get("modality_and_protocol", "")).lower()
         else:

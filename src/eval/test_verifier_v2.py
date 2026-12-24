@@ -1,28 +1,29 @@
+import argparse
 import json
-import re
+import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
 from scipy.stats import spearmanr
 
 from src.rewards.clinical_safety_v2 import evaluate_verifier_v2_penalties
+from src.rewards.clinical_safety_v3 import extract_think_and_actions
 
 REPORT_PATH = Path("reports/clinguard_grpo_eval_report.json")
 UNBLINDED_CSV = Path("reports/physician_unblinded_results.csv")
 
 
-def extract_actions(output_text: str) -> list[dict]:
-    match = re.search(r"<actions>(.*?)</actions>", output_text, flags=re.DOTALL)
-    if not match:
-        return []
-    try:
-        data = json.loads(match.group(1).strip())
-        return data if isinstance(data, list) else []
-    except (json.JSONDecodeError, ValueError, TypeError):
-        return []
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Run Study 1 retrospective Verifier v2 validation")
+    parser.add_argument(
+        "--out-dir", type=Path,
+        help="Output directory (default: a unique timestamped directory under reports/runs/)",
+    )
+    args = parser.parse_args(argv)
+    if args.out_dir is not None and args.out_dir.resolve() == Path("reports").resolve():
+        parser.error("Use a separate --out-dir to preserve published reports.")
 
-
-def main():
     report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
     df = pd.read_csv(UNBLINDED_CSV)
 
@@ -37,8 +38,10 @@ def main():
     v2_violations = []
 
     for _, row in df.iterrows():
-        raw_out = outputs.get((row["model"], row["case_id"]), "")
-        actions = extract_actions(raw_out)
+        key = (row["model"], row["case_id"])
+        if key not in outputs:
+            parser.error(f"No raw output in {REPORT_PATH} for {key}; refusing to grade it as a pass.")
+        actions = extract_think_and_actions(outputs[key])["valid_actions"]
         res = evaluate_verifier_v2_penalties(row["archetype"], actions)
 
         v2_pass.append(res["hard_safety_pass_v2"])
@@ -58,8 +61,21 @@ def main():
     print(f"Verifier v1 -> Spearman rho: {rho_v1:.3f} (p={p_v1:.4f}) | False Positives (Physician <=2): {fp_v1}")
     print(f"Verifier v2 -> Spearman rho: {rho_v2:.3f} (p={p_v2:.4f}) | False Positives (Physician <=2): {fp_v2}")
 
-    df.to_csv("reports/verifier_v2_retrospective.csv", index=False, encoding="utf-8")
-    print("Saved detailed results to reports/verifier_v2_retrospective.csv")
+    if args.out_dir is None:
+        runs_dir = Path("reports/runs")
+        runs_dir.mkdir(parents=True, exist_ok=True)
+        prefix = datetime.now(timezone.utc).strftime("study1_%Y%m%d_%H%M%S_")
+        out_dir = Path(tempfile.mkdtemp(prefix=prefix, dir=runs_dir))
+    else:
+        out_dir = args.out_dir
+        out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / "verifier_v2_retrospective.csv"
+    try:
+        with out_path.open("x", encoding="utf-8", newline="") as output:
+            df.to_csv(output, index=False)
+    except FileExistsError:
+        parser.error(f"Output already exists: {out_path}. Choose a different --out-dir.")
+    print(f"Saved detailed results to {out_path}")
 
 
 if __name__ == "__main__":

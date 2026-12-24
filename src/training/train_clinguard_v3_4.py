@@ -69,6 +69,8 @@ V3_4_DEFAULTS: dict[str, Any] = {
     "sft_data": "data/v3_4/sft_warmstart_v3_4.jsonl",
     "rl_data": "data/v3_4/rl_train_v3_4.jsonl",
     "test_data": "data/v3_4/rl_test_v3_4.jsonl",
+    # Optional second evaluation on the template-disjoint split (docs/AUDIT_2026-12.md, #7).
+    "ood_test_data": "data/v3_4/rl_test_ood_templates_v3_4.jsonl",
     "max_seq_length": 1664,
     "max_prompt_length": 864,
     "max_completion_length": 720,
@@ -918,6 +920,28 @@ def run_heldout_eval_v3_4(args: argparse.Namespace) -> dict[str, Any]:
     return summary
 
 
+def run_ood_eval_v3_4(args: argparse.Namespace) -> dict[str, Any]:
+    """The same evaluation on the template-disjoint split, reported separately.
+
+    The locked split shares vignette templates with its training rows, so its score measures
+    robustness to re-rolled numbers. This split shares none, and its number is the one to
+    quote for generalisation (docs/AUDIT_2026-12.md, finding 7).
+    """
+    path = Path(args.ood_test_data)
+    if not path.exists():
+        _say(f"[eval ood] {path} is missing; build it with scripts/build_ood_templates_v3_4.py")
+        return {}
+    ood_args = argparse.Namespace(**vars(args))
+    ood_args.test_data = path
+    ood_args.tag = f"{args.tag or Path(str(args.model)).name}-ood-templates"
+    ood_args.eval_out = args.eval_out.with_name(args.eval_out.stem + "_ood_templates.json")
+    summary = run_heldout_eval_v3_4(ood_args)
+    summary["split"] = "ood_templates"
+    summary["note"] = "Template-disjoint: zero normalised prompt overlap with the training rows."
+    _say(f"[eval ood] template-disjoint pass rate: {summary.get('hard_safety_pass_v3_4_pct')}%")
+    return summary
+
+
 # ------------------------------------------------------------------------------------------
 # Stage 0 — CPU pre-flight
 # ------------------------------------------------------------------------------------------
@@ -986,6 +1010,9 @@ def run_preflight(args: argparse.Namespace, root: Path = ROOT) -> dict[str, Any]
     report: dict[str, Any] = {"stage": "preflight", "version": "v3.4"}
 
     report["splits"] = verify_split_files(args)
+    ood_path = Path(getattr(args, "ood_test_data", ""))
+    if ood_path.exists():
+        report["splits"]["ood_test_data"] = len(load_jsonl(ood_path))
     _say(f"[preflight] splits: {report['splits']}")
 
     report["formulary_brands"] = len(PK_BRAND_DB)
@@ -1105,6 +1132,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument(
+        "--ood-test-data", type=Path, default=Path(d["ood_test_data"]),
+        help="Template-disjoint held-out split, reported beside the locked one",
+    )
+    parser.add_argument(
+        "--also-eval-ood", action="store_true",
+        help="After the locked split, evaluate the template-disjoint split too and report both",
+    )
+    parser.add_argument(
         "--expect-brands", type=int, default=0,
         help="Pre-flight: fail unless the formulary has exactly this many brands",
     )
@@ -1130,6 +1165,8 @@ def main(argv: list[str] | None = None) -> None:
         run_drgrpo_v3_4(args)
     else:
         run_heldout_eval_v3_4(args)
+        if args.also_eval_ood:
+            run_ood_eval_v3_4(args)
 
 
 if __name__ == "__main__":

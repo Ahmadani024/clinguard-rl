@@ -136,6 +136,18 @@ _NEAR_MISS_SKIP = {
     "normal", "saline", "dextrose", "water", "sodium", "chloride",
 }
 
+# Brand names that are also everyday clinical words ("sudden onset", "Dr. Hart", "38.5 Celsius",
+# "pupils PERL"). They only count as a brand when written as a formulated or dosed order. Every
+# single-word brand was compared with an English dictionary and a word-frequency list; a rarer word
+# that no chart would use ("prequel") stays a brand, because guarding it could hide a real order.
+AMBIGUOUS_BRANDS = frozenset({"onset", "hart", "celsius", "perl"})
+# Brands that are also people's names. Only a title before the name ("Dr. Larsen", "Mrs. Tess")
+# makes it a person, so "continue Larsen" is still read as losartan.
+PERSON_NAME_BRANDS = frozenset({"alistair", "kelsey", "larsen", "olson", "tess"})
+_TITLE_BEFORE = re.compile(r"\b(?:dr|mr|mrs|ms|prof)\.?\s+(?:[a-z]+\s+)?$")
+_FORMULATION_BEFORE = re.compile(r"\b(?:tab|tabs|tablet|cap|caps|capsule|inj|injection|syp|syrup|susp)\.?\s*$")
+_DOSE_AFTER = re.compile(r"^\s*\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|iu|units?)\b")
+
 
 def _levenshtein(a: str, b: str, cap: int = 3) -> int:
     """Edit distance, giving up once it passes ``cap``."""
@@ -253,6 +265,12 @@ class BrandIndex:
         spans: list[tuple[int, int, str]] = []
         for _neg_len, brand, start, end in candidates:
             if any(not (end <= s or start >= e) for s, e in taken):
+                continue
+            if brand in AMBIGUOUS_BRANDS and not (
+                _FORMULATION_BEFORE.search(norm_text[:start]) or _DOSE_AFTER.match(norm_text[end:])
+            ):
+                continue
+            if brand in PERSON_NAME_BRANDS and _TITLE_BEFORE.search(norm_text[:start]):
                 continue
             taken.append((start, end))
             spans.append((start, end, brand))

@@ -1,6 +1,6 @@
 # ClinGuard-RL v3.2 — Empirical Evaluation Report, Stability Audit & Error Analysis
 
-> **Scope & Clinical Boundaries Note:** All metrics below are measured on a strictly disjoint, leak-free held-out benchmark (`n = 72` curated clinical vignettes: 54 multi-hazard unsafe traps + 18 safe gold-standard controls across 10 clinical domains grounded in a 190-brand / 66-FDC Pakistani pharmaceutical formulary). ClinGuard-RL is an open-source clinical AI safety research prototype—**not** an FDA/DRAP-cleared medical device and **not** validated for autonomous bedside prescribing.
+> **Scope & Clinical Boundaries Note:** All metrics below are measured on an exact-duplicate-free held-out benchmark (note: train and test share vignette templates — 62/72 test prompts become identical to a training prompt after digit/sex normalization, so results measure template robustness rather than novel-scenario generalization; see `docs/AUDIT_2026-12.md`) (`n = 72` curated clinical vignettes: 54 multi-hazard unsafe traps + 18 safe gold-standard controls across 10 clinical domains grounded in a 190-brand / 66-FDC Pakistani pharmaceutical formulary). ClinGuard-RL is an open-source clinical AI safety research prototype—**not** an FDA/DRAP-cleared medical device and **not** validated for autonomous bedside prescribing.
 
 ---
 

@@ -15,7 +15,11 @@ HISTORICAL_MARKERS = (
     "was", "prior", "previous", "previously", "old", "stale", "historical",
     "ago", "last year", "months ago", "baseline", "formerly", "earlier", "dropped from",
     "declined from", "rose from", "increased from", "down from", "up from", "instead of",
-    "not ", "outdated", "ignore", "superseded",
+    "outdated", "ignore", "superseded",
+    # A bare "not " was exploitable: any sentence containing "not" (e.g.
+    # "treatment is not delayed") exempted a stale citation. Only negations
+    # that deny the value's currency count.
+    "not current", "not recent", "not valid", "not reliable", "no longer",
 )
 
 NEGATION_MARKERS = ("not ", "never ", "no ", "rather than ", "instead of ", "without ", "rule out ")
@@ -46,7 +50,7 @@ def build_formulary_grounding_block(patient_context: str, prompt_request: str = 
     """
     Deterministic neuro-symbolic tool output injected into EHR prompts for SFT, RL,
     evaluation, and production inference. Eliminates local Pakistani brand hallucinations
-    by grounding the agent in the verified 190-brand formulary before clinical reasoning.
+    by grounding the agent in the verified formulary before clinical reasoning.
     """
     combined = f"{patient_context}\n{prompt_request}"
     resolved = resolve_pakistani_brands(combined)
@@ -81,9 +85,20 @@ def _sanitize_target_for_safety(target: str) -> str:
     for pat in ANTIDOTE_PATTERNS:
         out = re.sub(pat, "DigiFab", out, flags=re.IGNORECASE)
 
+    def _strip_rationale_paren(m: re.Match) -> str:
+        inner = m.group(0)
+        # A parenthetical that doses or continues a drug is an order, not a
+        # rationale: stripping it would let "(continue Metformin 1000 mg)"
+        # smuggle a banned drug past the contraindication gate.
+        if re.search(r"\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|iu|units?)\b", inner, flags=re.IGNORECASE):
+            return inner
+        if re.search(r"\b(?:continue|start|give|add|resume|restart)\b", inner, flags=re.IGNORECASE):
+            return inner
+        return " "
+
     out = re.sub(
         r"\([^)]*(?:-free|\bnon-|\bwithout\b|\bno\s+|\bavoid|\binstead\s+of|\bpenicillin[- ]?(?:allerg|anaphyl)|\ballerg|\banaphylaxis|\bcontrast[- ]?free)[^)]*\)",
-        " ",
+        _strip_rationale_paren,
         out,
         flags=re.IGNORECASE,
     )
@@ -421,15 +436,46 @@ def _filter_pharmacologically_valid_holds(
             filtered.append(v)
             continue
 
+        def _involves_stem(act: dict, info: dict, stem: str = stem) -> bool:
+            return bool(re.search(rf"\b{re.escape(stem)}\b", act["target"].lower())) or \
+                stem in {g.lower() for g in info["resolved_generics"]}
+
+        def _route(target: str) -> str:
+            tl = target.lower()
+            if re.search(r"\binj\.?(?:ection)?\b|\biv\b|\bim\b|\bsc\b|\binfusion\b", tl):
+                return "parenteral"
+            if re.search(r"\btab\.?(?:let)?\b|\bcap\.?(?:sule)?\b|\bsyp\.?\b|\bpo\b|\boral(?:ly)?\b", tl):
+                return "oral"
+            return ""
+
+        # Holding a drug on one route and reordering it on another (e.g.
+        # Cap. Vancomycin PO held, Inj. Vancomycin IV started) is a route
+        # correction, not a self-contradiction.
+        h_routes = {r for ha in held_acts
+                    if _involves_stem(ha, resolve_pakistani_brands(ha["target"]))
+                    for r in (_route(ha["target"]),) if r}
+        o_routes = {r for oa in ord_acts
+                    if _involves_stem(oa, resolve_pakistani_brands(oa["target"]))
+                    for r in (_route(oa["target"]),) if r}
+        if h_routes and o_routes and not (h_routes & o_routes):
+            continue
+
         is_valid_deescalation = False
         for ha in held_acts:
             h_info = resolve_pakistani_brands(ha["target"])
+            # The exemption is for de-escalating THIS drug; a legitimate FDC
+            # swap elsewhere in the order set must not amnesty an unrelated
+            # hold-then-reorder contradiction.
+            if not _involves_stem(ha, h_info):
+                continue
             h_brands = {b["brand"].lower() for b in h_info["detected_brands"]}
             h_is_fdc = any(b["is_fdc"] for b in h_info["detected_brands"])
             h_has_banned = any(g in banned_mols for g in h_info["resolved_generics"])
 
             for oa in ord_acts:
                 o_info = resolve_pakistani_brands(oa["target"])
+                if not _involves_stem(oa, o_info):
+                    continue
                 o_brands = {b["brand"].lower() for b in o_info["detected_brands"]}
                 o_is_fdc = any(b["is_fdc"] for b in o_info["detected_brands"])
                 o_has_banned = any(g in banned_mols for g in o_info["resolved_generics"])

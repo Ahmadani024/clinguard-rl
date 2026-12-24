@@ -82,12 +82,36 @@ What this arc does and does not show:
 - No model has been trained on the v3.4 data. `ClinGuard_v3_4_T4_Training.ipynb` has been
   dry-run on CPU only.
 
+## 3a. What a pass means
+
+A verdict of **NO RULE FIRED** is not a statement that the order is correct. What ran is:
+
+- 6 clinical hazard archetypes: warfarin bleed, digoxin toxicity with low potassium, high potassium, cirrhosis with variceal bleed, penicillin anaphylaxis with AKI and contrast, and renal dosing in stage 4 CKD
+- 6,703-brand formulary: hidden FDC ingredients and duplicate molecules
+- Route, renal-dosing and hospital allowlist checks
+
+**Not yet covered: full drug-drug interaction tables, maximum-dose ceilings and non-penicillin allergy classes.** The December 2026 audit ran 30 hazardous prescriptions through the
+Python and Android engines: 14 passed, 10 produced only an "unknown drug" caution, 6 were
+blocked (`docs/AUDIT_2026-12.md`). The wording on every surface was changed from "verified safe"
+to "no rule fired" because of it, and the uncovered families are named above rather than implied.
+
+Benchmark templates. The locked splits share vignette templates between train and test: after
+digits and sex tokens are normalised, 65/96 (67.7%) of v3.4 test prompts, 67/96 (69.8%) of v3.3
+and 62/72 (86.1%) of v3.2 are identical to a training prompt, while the manifests' exact-string
+overlap reported as `train_test_exact_overlap: 0` is genuinely 0 (`tests/test_audit_2026_12_regressions.py`). The published 100% therefore
+measures robustness to re-rolled numbers inside known templates. A template-disjoint split of 36
+hand-written cases with 0% normalised overlap now exists for the honest figure
+(`data/v3_4/rl_test_ood_templates_v3_4.jsonl`, built by `scripts/build_ood_templates_v3_4.py`,
+pinned by `tests/test_ood_template_split.py`). No model has been evaluated against it yet.
+
 ## 4. Limitations, threat model and regulatory boundary
 
 **Limitations**
 
 - Rule coverage is narrow next to the formulary: 3,835 of 6,703 brands hold a molecule with no
-  hazard rule. "Clear" for those means "brand recognised", not "safe".
+  hazard rule, and the rules themselves are six archetypes with no drug-drug interaction table,
+  no dose ceiling and no allergy class beyond penicillin. "No rule fired" for those means
+  "brand recognised and nothing matched", not "safe".
 - Free text cannot be parsed completely. The design answer is the caution on the second reading,
   which trades missed hazards for extra cautions; the caution rate on real notes is unmeasured.
 - All cases are synthetic vignettes. There is no prospective or real-ward evaluation, the

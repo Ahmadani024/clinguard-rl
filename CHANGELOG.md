@@ -3,6 +3,35 @@
 All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security & Privacy
+- The shared free-tier `GEMINI_API_KEY` stays open to visitors by the owner's decision (no passcode gate). Instead, a privacy notice beside the Scan Rx control on both surfaces says the demo must never be given real patient photos or PHI, and that free-tier uploads may be reviewed by Google.
+- CI workflows declare least-privilege `permissions`; the release workflow passes the `workflow_dispatch` tag via `env` (no shell interpolation in the keystore-bearing job) and pins `action-gh-release` to a commit SHA.
+
+### Added
+- `src/rewards/rule_scope.py`: one source for the pass-state wording, the list of checks that ran, what is not covered, the photo-privacy notice and the measured template-overlap note. Python, Streamlit and the Android page read the same words (`tests/test_rule_scope.py`).
+- `data/v3_4/rl_test_ood_templates_v3_4.jsonl`: a template-disjoint held-out split of 36 hand-written cases with **0% digit/sex-normalized overlap** against `sft_warmstart_v3_4.jsonl` and `rl_train_v3_4.jsonl`, built by `scripts/build_ood_templates_v3_4.py` and pinned by `tests/test_ood_template_split.py`. Every gold answer passes Verifier v3.4. No model has been evaluated against it yet. The locked splits are untouched.
+- Optional out-of-distribution reporting: `--ood-test-data` / `--also-eval-ood` in `src/training/train_clinguard_v3_4.py` and an OOD pass in `ClinGuard_v3_4_T4_Training.ipynb` cell 7.
+- `tests/test_audit_fixes_runtime_and_fhir.py`: every `verifier_version` runs (the `v3_2` path used to raise `UnboundLocalError`), and FHIR orders with a blank drug or modality are rejected.
+
+### Changed
+- The pass state is now **`NO RULE FIRED`** ("No matched contraindication in ClinGuard's current rule scope — verify clinically") instead of "CLEAR / Orders verified safe". The verdict card, the Android page and the exported note enumerate the checks that ran (6 hazard archetypes, the full-formulary FDC and duplicate resolution, route/renal/allowlist) and say plainly that full drug-drug interaction tables, maximum-dose ceilings and non-penicillin allergy classes are not covered. README and the technical brief carry the same statement.
+- Scientific honesty note extended on every surface (README, technical brief, Streamlit `Validation` tab, Android `Evidence` drawer) with the measured normalized template overlap — v3.4 65/96 (67.7%), v3.3 67/96 (69.8%), v3.2 62/72 (86.1%) — beside the manifests' exact-string `train_test_exact_overlap: 0`.
+- Brand resolution: `onset`, `hart`, `celsius` and `perl` need a formulation or dose cue, and five brand names that are also people's names are ignored after a title (Python and Android JS alike). All 6,703 brands were checked against an English dictionary and a word-frequency list for the same collision.
+- Version metadata aligned to `3.5.1` (`pyproject.toml`, `SECURITY.md`, `android/app/build.gradle`, the release workflow default tag); licence declared MIT everywhere, including the Hugging Face model card.
+
+### Fixed (December 2026 external audit — see `docs/AUDIT_2026-12.md`)
+- Verifier: parentheticals that dose or continue a drug are no longer stripped by the sanitizer (closed a reward-hack path that smuggled banned orders, Python + Android JS); "Onset"/"Hart" only resolve as brands with a formulation cue (Python + Android JS); the FDC de-escalation amnesty is scoped to the contradicted drug, with an explicit exemption for same-drug route corrections; a bare "not" near a stale-lab citation no longer exempts it.
+- Study 1 retrospective reuses the shared `<actions>` parser (code fences, case-insensitivity, validation) and errors on missing outputs instead of grading them as passes; the duplicated v2 scoring core is extracted into `_score_order_conflicts`.
+- FHIR grader expands Pakistani trade brands before forbidden-order matching; FHIR eval reruns write to `reports/runs/<timestamp>/`; dataset builders require `--force` to overwrite existing splits; the v3.2 held-out eval is seeded.
+- The raw-split disjointness test compares prompt text and skips loudly when data is absent; a new test pins the measured train/test near-duplicate rate (v3.4: 65/96 after digit/sex normalization), now also documented in the README honesty note.
+- `run_clinguard_guardrail(verifier_version="v3_2")` raised `UnboundLocalError`; the v3 parser now imports the v3.3 scorer it uses.
+- FHIR sandbox order models reject empty or whitespace-only drug names and imaging modalities (`Field(min_length=1)` with whitespace stripping).
+- All naive `datetime.now()` calls are timezone-aware (ruff DTZ005); `reports/blind_key_DO_NOT_OPEN.json` is untracked and ignored along with `*.egg-info/`; stray control bytes and broken LaTeX escapes removed from the ablation report; hardcoded "190 brands" interface strings read the formulary counts.
+- Corrupt image uploads show an error instead of a traceback; removed the unused v1 dataset builder and dead `PK_BRAND_MAP`; untracked `clinguard.egg-info`.
+- Write Study 1 retrospective reruns to unique directories under `reports/runs/`, add `--out-dir`, and refuse to overwrite published or existing results.
+
 ## [Unreleased] - v3.5.1 (training pipeline, verification, documentation)
 
 No verifier rule, formulary entry, locked split or physician file changes in this entry. No model was trained: v3.3c is still the latest trained model.

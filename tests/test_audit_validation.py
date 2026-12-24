@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from src.rewards.clinical_safety_v2 import (
     evaluate_universal_safety,
     parse_free_text_orders_detailed,
@@ -113,11 +115,19 @@ def test_android_asset_security_and_formulary_guard():
 
 
 def test_dataset_schema_and_split_disjointness():
+    # Case ids are constructed per-slice and can never collide, so the real
+    # leakage check is on the user-prompt text itself.
     train_p = Path("data/raw/rl_train.jsonl")
     test_p = Path("data/raw/rl_test.jsonl")
     if not (train_p.exists() and test_p.exists()):
-        return
-    train_ids = {json.loads(line)["case_id"] for line in train_p.read_text(encoding="utf-8").splitlines() if line.strip()}
-    test_ids = {json.loads(line)["case_id"] for line in test_p.read_text(encoding="utf-8").splitlines() if line.strip()}
-    assert len(train_ids) > 0 and len(test_ids) > 0
-    assert train_ids.isdisjoint(test_ids), f"Leakage between train and test: {train_ids & test_ids}"
+        pytest.skip("data/raw datasets not built")
+
+    def user_prompts(path):
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return {next(m["content"] for m in r["prompt"] if m["role"] == "user") for r in rows}
+
+    train_prompts = user_prompts(train_p)
+    test_prompts = user_prompts(test_p)
+    assert len(train_prompts) > 0 and len(test_prompts) > 0
+    overlap = train_prompts & test_prompts
+    assert not overlap, f"{len(overlap)} identical prompts shared between train and test"

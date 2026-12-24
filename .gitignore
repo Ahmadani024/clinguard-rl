@@ -2,6 +2,8 @@
 *.apk
 reports/**/blind_answer_key_DO_NOT_SHARE.json
 reports/**/blind_key_DO_NOT_OPEN.json
+reports/*blind_key*
+*DO_NOT_OPEN*
 .venv/
 __pycache__/
 *.pyc
@@ -9,6 +11,9 @@ __pycache__/
 .streamlit/secrets.toml
 .env
 *.DS_Store
+
+# Build artifacts
+*.egg-info/
 
 # Formulary scrape cache (raw pages are never committed)
 .cache/

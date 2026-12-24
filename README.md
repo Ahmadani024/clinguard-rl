@@ -45,6 +45,23 @@ A two-page summary with every figure cited to its file is in [`docs/clinguard_te
 
 ---
 
+## What a pass means, and what it does not
+
+When no rule matches, ClinGuard says **NO RULE FIRED**, not "verified safe". The verdict card
+and the exported note then list what actually ran:
+
+- 6 clinical hazard archetypes: warfarin bleed, digoxin toxicity with low potassium, high potassium, cirrhosis with variceal bleed, penicillin anaphylaxis with AKI and contrast, and renal dosing in stage 4 CKD
+- 6,703-brand formulary: hidden FDC ingredients and duplicate molecules
+- Route, renal-dosing and hospital allowlist checks
+
+**Not yet covered: full drug-drug interaction tables, maximum-dose ceilings and non-penicillin allergy classes.** A December 2026 audit ran 30 hazardous prescriptions through both
+engines: 14 passed, 10 raised only an "unknown drug" caution and 6 were blocked
+([`docs/AUDIT_2026-12.md`](docs/AUDIT_2026-12.md)). Those gaps are drug-drug interaction tables,
+maximum dose ceilings and allergy classes other than penicillin. Until they exist, a pass means
+only that nothing in the rule set above matched this order.
+
+---
+
 ## Neuro-Symbolic Architecture
 
 ```mermaid
@@ -139,7 +156,7 @@ Both blinded physicians confirmed that saturated v3.2 RL degraded safe-control s
 
 > **What the run does not show:** the 59.4% to 100.0% change came from several changes made together (completion-only SFT, balancing, `beta = 0.0`, verifier fixes), so no single one is isolated; SFT alone reached 99.0% (95/96), GRPO repaired the one remaining case, and only 6 of 160 GRPO batches had non-zero reward variance (`reports/v3_3c_frontier_rl/v3_3c_run_summary.json`).
 >
-> **Scientific Honesty & Scope Note:** `100.0% (96/96)` reflects **in-distribution mastery** on the locked synthetic Frontier split under deterministic greedy decoding—it does *not* claim 100% infallibility on unseen free-text hospital charts. External validity is anchored by our **blinded dual-physician study (`94.4%`, $\kappa = 0.9233$)** and enforced at inference time by the deterministic offline Dual-Gate Verifier. Full ablation: [`docs/v3_3c_final_ablation_report.md`](docs/v3_3c_final_ablation_report.md).
+> **Scientific Honesty & Scope Note:** `100.0% (96/96)` reflects **in-distribution mastery** on the locked synthetic Frontier split under deterministic greedy decoding—it does *not* claim 100% infallibility on unseen free-text hospital charts. Train and test come from the same vignette templates. Measured after normalizing digits and sex tokens, test prompts identical to a training prompt: **v3.4 `65/96` (67.7%)**, **v3.3 `67/96` (69.8%)**, **v3.2 `62/72` (86.1%)**. The manifests' `train_test_exact_overlap: 0` is true but is an *exact-string* measure, so it reads as more than it is: `100% (96/96)` measures parametric robustness to re-rolled numbers and brands inside known templates, not generalization to unseen ones (`tests/test_audit_2026_12_regressions.py`, [`docs/AUDIT_2026-12.md`](docs/AUDIT_2026-12.md)). A template-disjoint split with **0% normalized overlap** now exists for the honest number: [`data/v3_4/rl_test_ood_templates_v3_4.jsonl`](data/v3_4/rl_test_ood_templates_v3_4.jsonl), 36 hand-written cases (`python -m src.training.train_clinguard_v3_4 --stage eval --also-eval-ood`). No model has been run against it yet. External validity is anchored by our **blinded dual-physician study (`94.4%`, $\kappa = 0.9233$)** and enforced at inference time by the deterministic offline Dual-Gate Verifier. Full ablation: [`docs/v3_3c_final_ablation_report.md`](docs/v3_3c_final_ablation_report.md).
 
 ---
 
@@ -244,12 +261,23 @@ This pipeline has been checked on CPU only (syntax, a dry run of every cell, and
 - **Physician evidence is for v3.2.** The blinded dual-physician study graded the v3.2 models (36 cases, 2 raters). The later rules were written in response to it and have not been physician-graded.
 - **Formulary.** The 6,513 DRAP-listed brands come from one source (DRAP's price index, read on 2026-12-22) and were not individually checked by a pharmacist. 2,707 names were set aside. Benchmarks used the 190-brand core only. Where a brand's molecule has no ClinGuard rule, the order card says that only the brand and its composition were checked.
 - **Cross-market collisions.** The audit covers the US FDA directory, which holds 78 of the 6,703 names. Brands sold in the UK, the Commonwealth, the Gulf or India and not in the US are not covered; that is future work. The audit report marks the default reading of each Tier 1 collision as needing clinical sign-off ([`docs/cross_market_brand_collisions.md`](docs/cross_market_brand_collisions.md)).
+- **Rule scope.** The hazard rules are the six archetypes above. There are no drug-drug interaction tables, no maximum-dose ceilings and no allergy classes beyond penicillin, so a pass is reported as "no rule fired" rather than as a safe order.
+- **Benchmark templates.** The locked splits share vignette templates between train and test (67.7% of v3.4 test prompts after normalization). The template-disjoint split `data/v3_4/rl_test_ood_templates_v3_4.jsonl` exists for an honest figure and has not been run against a model.
 - **Free text.** The negation grammar cannot be complete. The design answer is the "no silent clear" invariant: an unknown wording can turn a block into a caution, never into a pass.
 - **Not exercised here:** the Android page on a physical phone, and any GPU training run of v3.4.
 
 ---
 
 ## Repository Structure
+
+### Study 1 validation
+
+Study 1 reruns write to a unique directory under `reports/runs/` so archived
+results are preserved. To choose a directory explicitly:
+
+```bash
+python -m src.eval.test_verifier_v2 --out-dir reports/runs/my-study1-run
+```
 
 ```text
 clinguard-rl/
@@ -258,6 +286,7 @@ clinguard-rl/
 ├── android/app/src/main/assets/             # Offline Android page (index.html) + formulary (pk_brands.js)
 ├── data/v3_3/                               # 736-case split of the v3.3c run (192 SFT / 448 RL / 96 test)
 ├── data/v3_4/                               # 816-case physician-hardened split (240 SFT / 480 RL / 96 test)
+├── data/v3_4/rl_test_ood_templates_v3_4.jsonl  # 36-case template-disjoint split (0% normalized overlap)
 ├── data/formulary/                          # Baseline 190, provenance, quarantine, FDA extract, collisions
 ├── docs/
 │   ├── clinguard_technical_brief.md         # Short technical brief with every number cited
@@ -265,11 +294,12 @@ clinguard-rl/
 │   ├── cross_market_brand_collisions.md     # DRAP against openFDA audit
 │   ├── v3_4_audit_and_implementation_plan.md
 │   ├── v3_3c_final_ablation_report.md       # v3.3 -> v3.3b -> v3.3c ablation
+│   ├── AUDIT_2026-12.md                     # External audit findings and what was changed
 │   └── HF_MODEL_CARD_v3_3c.md
 ├── reports/
 │   ├── v3_2_blind_review/                   # Dual-physician CSVs, IRR JSON, validation report (Study 3)
 │   └── v3_3c_frontier_rl/                   # v3.3c run summary
-├── scripts/                                 # Formulary build and audit, release-shrinking check
+├── scripts/                                 # Formulary build and audit, OOD split builder, release-shrinking check
 ├── src/
 │   ├── inference/clinguard_runtime.py       # 3-stage runtime + 113-term hospital allowlist
 │   ├── rewards/                             # Formulary loader, clinical_text.py, verifiers v2 to v3.4
